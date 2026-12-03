@@ -1,19 +1,19 @@
 package com.example.ui.components
 
+import android.graphics.Typeface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,11 +22,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
@@ -38,21 +38,14 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.ShowChart
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -71,12 +64,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,18 +79,22 @@ import com.example.engine.ElliottWaveEngine
 import com.example.model.CalculatedCandle
 import com.example.model.ChartTimeframe
 import com.example.model.ElliottWaveResult
-import com.example.model.InviolableRuleCheck
-import com.example.model.ReliabilityGuidelineCheck
+import com.example.model.MarketType
 import com.example.model.Stock
-import com.example.model.WavePatternType
 import com.example.model.WavePhase
 import com.example.model.WavePoint
-import com.example.ui.theme.DarkBorder
-import com.example.ui.theme.DarkOledBackground
-import com.example.ui.theme.DarkSurface
-import com.example.ui.theme.DarkSurfaceVariant
+import com.example.ui.theme.BrandPrimary
+import com.example.ui.theme.ClayBorder
+import com.example.ui.theme.ClayButter
+import com.example.ui.theme.ClayCoral
+import com.example.ui.theme.ClayLavender
+import com.example.ui.theme.ClayMint
+import com.example.ui.theme.ClayOuterShadow
+import com.example.ui.theme.ClaySky
+import com.example.ui.theme.ClaySurface
+import com.example.ui.theme.ClaySurfaceBright
+import com.example.ui.theme.ClaySurfaceRecessed
 import com.example.ui.theme.IndicatorBollinger
-import com.example.ui.theme.IndicatorMA120
 import com.example.ui.theme.IndicatorMA20
 import com.example.ui.theme.IndicatorMA5
 import com.example.ui.theme.IndicatorMA60
@@ -109,11 +108,11 @@ import com.example.ui.theme.NeonPurple
 import com.example.ui.theme.NeonRed
 import com.example.ui.theme.StockBlue
 import com.example.ui.theme.StockRed
-import com.example.ui.theme.TabularRateBadge
 import com.example.ui.theme.TextDim
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.getNotoSansKrTypeface
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -135,11 +134,17 @@ fun CandlestickChart(
     onTimeframeSelected: (ChartTimeframe) -> Unit,
     customDays: Int = 3,
     onCustomDaysChanged: (Int) -> Unit = {},
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetryLoad: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val customTypeface = remember(context) { getNotoSansKrTypeface(context) }
+
     var showMA by remember { mutableStateOf(false) }
     var showBollinger by remember { mutableStateOf(false) }
-    var showElliottWave by remember { mutableStateOf(true) } // Elliott wave enabled by default
+    var showElliottWave by remember { mutableStateOf(true) }
     var selectedSubIndicator by remember { mutableStateOf(SubIndicatorType.VOLUME) }
     var scrubIndex by remember { mutableStateOf<Int?>(null) }
     var isElliottDetailsExpanded by remember { mutableStateOf(false) }
@@ -162,27 +167,26 @@ fun CandlestickChart(
         )
     }
 
-    Column(
+    ClayCard(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(DarkSurface)
-            .border(1.dp, DarkBorder, RoundedCornerShape(16.dp))
-            .padding(12.dp)
-            .testTag("candlestick_chart_container")
+            .testTag("candlestick_chart_container"),
+        cornerRadius = 24.dp,
+        baseColor = ClaySurface,
+        elevation = 8.dp,
+        contentPadding = PaddingValues(14.dp)
     ) {
-        // Timeframe selector row & Sub-Indicator Tabs
+        // 1. Timeframe Pills & Sub-Indicator Pills
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Timeframe Pills
             Row(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ChartTimeframe.values().forEach { tf ->
@@ -190,76 +194,72 @@ fun CandlestickChart(
                     val isCustom = tf == ChartTimeframe.CUSTOM_DAYS
                     val label = if (isCustom) "${customDays}일" else tf.label
 
-                    Surface(
+                    ClayChip(
+                        selected = isSelected,
                         onClick = {
                             if (isCustom) {
-                                if (isSelected) {
-                                    showCustomDaysDialog = true
-                                } else {
-                                    onTimeframeSelected(tf)
-                                }
+                                if (isSelected) showCustomDaysDialog = true else onTimeframeSelected(tf)
                             } else {
                                 onTimeframeSelected(tf)
                             }
                         },
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isSelected) NeonCyan else DarkSurfaceVariant,
-                        border = if (isCustom && !isSelected) androidx.compose.foundation.BorderStroke(1.dp, NeonCyan.copy(alpha = 0.5f)) else null,
+                        selectedColor = BrandPrimary,
+                        unselectedColor = ClaySurfaceBright,
+                        selectedContentColor = Color.White,
+                        unselectedContentColor = if (isCustom) BrandPrimary else TextSecondary,
+                        cornerRadius = 11.dp,
+                        contentPadding = PaddingValues(horizontal = if (isCustom) 8.dp else 9.dp, vertical = 5.dp),
                         modifier = Modifier.testTag("tf_button_${tf.name}")
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = if (isCustom) 6.dp else 7.dp, vertical = 4.dp)
-                        ) {
-                            if (isCustom) {
-                                Icon(
-                                    imageVector = Icons.Filled.Tune,
-                                    contentDescription = "설정",
-                                    tint = if (isSelected) Color.Black else NeonCyan,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                            }
-                            Text(
-                                text = label,
-                                color = if (isSelected) Color.Black else if (isCustom) NeonCyan else TextSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        if (isCustom) {
+                            Icon(
+                                imageVector = Icons.Filled.Tune,
+                                contentDescription = "설정",
+                                modifier = Modifier.size(11.dp)
                             )
+                            Spacer(modifier = Modifier.width(3.dp))
                         }
+                        Text(
+                            text = label,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected || isCustom) FontWeight.Bold else FontWeight.Medium
+                        )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.width(6.dp))
 
-            // Sub Indicator Floating Pills (VOL, RSI, MACD)
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                modifier = Modifier
+                    .clayRecessed(cornerRadius = 12.dp, baseColor = ClaySurfaceRecessed)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 SubIndicatorType.values().forEach { sub ->
                     val isSelected = sub == selectedSubIndicator
-                    Surface(
-                        onClick = { selectedSubIndicator = sub },
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isSelected) NeonCyan.copy(alpha = 0.2f) else Color.Transparent,
-                        border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, NeonCyan) else null,
-                        modifier = Modifier.testTag("sub_indicator_${sub.name}")
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (isSelected) ClaySurfaceBright else Color.Transparent)
+                            .clickable { selectedSubIndicator = sub }
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                            .testTag("sub_indicator_${sub.name}")
                     ) {
                         Text(
                             text = sub.label,
-                            color = if (isSelected) NeonCyan else TextMuted,
+                            color = if (isSelected) BrandPrimary else TextMuted,
                             fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 4.dp)
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Floating Pill Buttons for Technical Overlay Indicators (Elliott Wave, MA, Bollinger)
+        // 2. Technical Overlay Indicator Clay Pills
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -267,58 +267,58 @@ fun CandlestickChart(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Elliott Wave Toggle Pill
-            Surface(
+            ClayChip(
+                selected = showElliottWave,
                 onClick = { showElliottWave = !showElliottWave },
-                shape = RoundedCornerShape(20.dp),
-                color = if (showElliottWave) NeonCyan.copy(alpha = 0.22f) else DarkSurfaceVariant,
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (showElliottWave) NeonCyan else DarkBorder),
+                selectedColor = ClaySky,
+                unselectedColor = ClaySurfaceBright,
+                selectedContentColor = BrandPrimary,
+                unselectedContentColor = TextSecondary,
+                cornerRadius = 18.dp,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                 modifier = Modifier.testTag("toggle_elliott_pill")
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)) {
-                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(if (showElliottWave) NeonCyan else TextMuted))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = "🌊 엘리엇 파동 (1-5/ABC)",
-                        fontSize = 11.sp,
-                        color = if (showElliottWave) NeonCyan else TextSecondary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(if (showElliottWave) BrandPrimary else TextMuted))
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(text = "🌊 엘리엇 파동 (1-5/ABC)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
 
-            Surface(
+            ClayChip(
+                selected = showMA,
                 onClick = { showMA = !showMA },
-                shape = RoundedCornerShape(20.dp),
-                color = if (showMA) IndicatorMA5.copy(alpha = 0.2f) else DarkSurfaceVariant,
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (showMA) IndicatorMA5 else DarkBorder),
+                selectedColor = ClayButter,
+                unselectedColor = ClaySurfaceBright,
+                selectedContentColor = IndicatorMA5,
+                unselectedContentColor = TextMuted,
+                cornerRadius = 18.dp,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                 modifier = Modifier.testTag("toggle_ma_pill")
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (showMA) IndicatorMA5 else TextMuted))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("MA (5/20/60)", fontSize = 11.sp, color = if (showMA) IndicatorMA5 else TextMuted, fontWeight = FontWeight.Bold)
-                }
+                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (showMA) IndicatorMA5 else TextMuted))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("MA (5/20/60)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
 
-            Surface(
+            ClayChip(
+                selected = showBollinger,
                 onClick = { showBollinger = !showBollinger },
-                shape = RoundedCornerShape(20.dp),
-                color = if (showBollinger) IndicatorBollinger.copy(alpha = 0.2f) else DarkSurfaceVariant,
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (showBollinger) IndicatorBollinger else DarkBorder),
+                selectedColor = ClayLavender,
+                unselectedColor = ClaySurfaceBright,
+                selectedContentColor = IndicatorBollinger,
+                unselectedContentColor = TextMuted,
+                cornerRadius = 18.dp,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                 modifier = Modifier.testTag("toggle_bb_pill")
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (showBollinger) IndicatorBollinger else TextMuted))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("볼린저밴드", fontSize = 11.sp, color = if (showBollinger) IndicatorBollinger else TextMuted, fontWeight = FontWeight.Bold)
-                }
+                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (showBollinger) IndicatorBollinger else TextMuted))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("볼린저밴드", fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Scrub Info Tooltip Badge
+        // 3. Scrub Info Tooltip Badge
         if (scrubIndex != null && scrubIndex!! in visibleCandles.indices) {
             val scrubbed = visibleCandles[scrubIndex!!]
             val datePattern = when (selectedTimeframe) {
@@ -329,35 +329,37 @@ fun CandlestickChart(
                 else -> "MM.dd HH:mm"
             }
             val dateStr = SimpleDateFormat(datePattern, Locale.KOREA).format(Date(scrubbed.candle.timestamp))
-            Card(
-                colors = CardDefaults.cardColors(containerColor = DarkSurfaceVariant),
-                shape = RoundedCornerShape(8.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, DarkBorder),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+                    .clayRecessed(cornerRadius = 12.dp, baseColor = ClaySurfaceRecessed)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(dateStr, color = TextSecondary, fontSize = 11.sp)
-                    Text("시: %,.0f".format(scrubbed.candle.open), color = TextPrimary, fontSize = 11.sp)
-                    Text("고: %,.0f".format(scrubbed.candle.high), color = StockRed, fontSize = 11.sp)
-                    Text("저: %,.0f".format(scrubbed.candle.low), color = StockBlue, fontSize = 11.sp)
-                    Text("종: %,.0f".format(scrubbed.candle.close), color = if (scrubbed.candle.isBullish) StockRed else StockBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("량: %,d".format(scrubbed.candle.volume), color = TextSecondary, fontSize = 11.sp)
+                val fmtPrice: (Double) -> String = { p ->
+                    if (stock.market == MarketType.US) "$%,.2f".format(p) else "%,.0f".format(p)
                 }
+                Text(dateStr, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("시: ${fmtPrice(scrubbed.candle.open)}", color = TextPrimary, fontSize = 11.sp)
+                Text("고: ${fmtPrice(scrubbed.candle.high)}", color = StockRed, fontSize = 11.sp)
+                Text("저: ${fmtPrice(scrubbed.candle.low)}", color = StockBlue, fontSize = 11.sp)
+                Text("종: ${fmtPrice(scrubbed.candle.close)}", color = if (scrubbed.candle.isBullish) StockRed else StockBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
 
-        // Main Chart Canvas (Candlestick + Overlays + Elliott Waves) & Sub-chart Canvas
+        // 4. Recessed Clay Chart Well (Candlestick + Overlays + Elliott Waves + Sub-chart)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(310.dp)
+                .clayRecessed(cornerRadius = 20.dp, baseColor = ClaySurfaceRecessed.copy(alpha = 0.72f))
+                .padding(8.dp)
                 .pointerInput(visibleCandles) {
                     detectTapGestures(
                         onTap = { offset ->
+                            if (visibleCandles.isEmpty()) return@detectTapGestures
                             val candleWidth = size.width / visibleCandles.size
                             val idx = (offset.x / candleWidth).toInt().coerceIn(0, visibleCandles.lastIndex)
                             scrubIndex = idx
@@ -367,6 +369,7 @@ fun CandlestickChart(
                 .pointerInput(visibleCandles) {
                     detectDragGestures(
                         onDragStart = { offset ->
+                            if (visibleCandles.isEmpty()) return@detectDragGestures
                             val candleWidth = size.width / visibleCandles.size
                             val idx = (offset.x / candleWidth).toInt().coerceIn(0, visibleCandles.lastIndex)
                             scrubIndex = idx
@@ -374,6 +377,7 @@ fun CandlestickChart(
                         onDragEnd = { scrubIndex = null },
                         onDragCancel = { scrubIndex = null },
                         onDrag = { change, _ ->
+                            if (visibleCandles.isEmpty()) return@detectDragGestures
                             val candleWidth = size.width / visibleCandles.size
                             val idx = (change.position.x / candleWidth).toInt().coerceIn(0, visibleCandles.lastIndex)
                             scrubIndex = idx
@@ -381,6 +385,38 @@ fun CandlestickChart(
                     )
                 }
         ) {
+            if (visibleCandles.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isLoading) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(color = BrandPrimary, modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                            Text("실제 차트 데이터를 불러오는 중...", fontSize = 12.sp, color = TextSecondary)
+                        }
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = errorMessage ?: "실제 차트 데이터가 아직 없습니다.",
+                                fontSize = 12.sp,
+                                color = TextMuted
+                            )
+                            if (onRetryLoad != null) {
+                                ClayPillButton(
+                                    onClick = onRetryLoad,
+                                    containerColor = BrandPrimary,
+                                    contentColor = Color.White,
+                                    cornerRadius = 14.dp,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text("다시 불러오기", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             Canvas(modifier = Modifier.fillMaxSize()) {
                 if (visibleCandles.isEmpty()) return@Canvas
 
@@ -396,18 +432,17 @@ fun CandlestickChart(
                     showBollinger = showBollinger,
                     showElliottWave = showElliottWave,
                     elliottResult = elliottWaveResult,
-                    scrubIndex = scrubIndex
+                    scrubIndex = scrubIndex,
+                    customTypeface = customTypeface
                 )
 
-                // Sub indicator chart
                 when (selectedSubIndicator) {
                     SubIndicatorType.VOLUME -> {
                         drawVolumeSubChart(
                             candles = visibleCandles,
                             width = size.width,
                             top = subTop,
-                            height = subHeight,
-                            scrubIndex = scrubIndex
+                            height = subHeight
                         )
                     }
                     SubIndicatorType.RSI -> {
@@ -415,8 +450,7 @@ fun CandlestickChart(
                             candles = visibleCandles,
                             width = size.width,
                             top = subTop,
-                            height = subHeight,
-                            scrubIndex = scrubIndex
+                            height = subHeight
                         )
                     }
                     SubIndicatorType.MACD -> {
@@ -424,20 +458,18 @@ fun CandlestickChart(
                             candles = visibleCandles,
                             width = size.width,
                             top = subTop,
-                            height = subHeight,
-                            scrubIndex = scrubIndex
+                            height = subHeight
                         )
                     }
                 }
             }
         }
 
-        // Elliott Wave Live Analysis & Fibonacci Strategy Diagnostic Card
+        // 5. Elliott Wave Live Analysis & Drawing UX Blueprint Card
         if (showElliottWave && elliottWaveResult.points.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             ElliottWaveAnalysisCard(
                 result = elliottWaveResult,
-                currentPrice = stock.currentPrice,
                 isExpanded = isElliottDetailsExpanded,
                 onToggleExpand = { isElliottDetailsExpanded = !isElliottDetailsExpanded }
             )
@@ -448,334 +480,307 @@ fun CandlestickChart(
 @Composable
 private fun ElliottWaveAnalysisCard(
     result: ElliottWaveResult,
-    currentPrice: Double,
     isExpanded: Boolean,
     onToggleExpand: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkSurfaceVariant),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (result.isStrictlyValid) NeonCyan.copy(alpha = 0.5f) else NeonRed.copy(alpha = 0.6f)
-        ),
+    ClayCard(
+        cornerRadius = 20.dp,
+        baseColor = ClaySurfaceBright,
+        elevation = 5.dp,
+        accentBorder = if (result.isStrictlyValid) BrandPrimary else NeonRed,
+        contentPadding = PaddingValues(14.dp),
         modifier = Modifier.fillMaxWidth().testTag("elliott_analysis_card")
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            // Header Row: Phase Badge, Validity & Confidence
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = when (result.currentPhase) {
-                            WavePhase.WAVE_3_IMPULSE -> NeonGreen.copy(alpha = 0.2f)
-                            WavePhase.WAVE_1_START, WavePhase.WAVE_2_PULLBACK, WavePhase.WAVE_4_CONSOLIDATION -> NeonCyan.copy(alpha = 0.2f)
-                            WavePhase.WAVE_5_CLIMAX -> NeonAmber.copy(alpha = 0.25f)
-                            else -> NeonRed.copy(alpha = 0.2f)
-                        },
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            when (result.currentPhase) {
-                                WavePhase.WAVE_3_IMPULSE -> NeonGreen
-                                WavePhase.WAVE_5_CLIMAX -> NeonAmber
-                                WavePhase.WAVE_A_CORRECTION, WavePhase.WAVE_C_COMPLETION -> NeonRed
-                                else -> NeonCyan
-                            }
-                        )
-                    ) {
-                        Text(
-                            text = result.currentPhase.title,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = when (result.currentPhase) {
-                                WavePhase.WAVE_3_IMPULSE -> NeonGreen
-                                WavePhase.WAVE_5_CLIMAX -> NeonAmber
-                                WavePhase.WAVE_A_CORRECTION, WavePhase.WAVE_C_COMPLETION -> NeonRed
-                                else -> NeonCyan
-                            },
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    // Invalidation / Pattern Type Tag
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = Color(result.patternType.badgeColorHex).copy(alpha = 0.15f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(result.patternType.badgeColorHex).copy(alpha = 0.7f))
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (result.isStrictlyValid) Icons.Filled.Verified else Icons.Filled.ErrorOutline,
-                                contentDescription = null,
-                                tint = Color(result.patternType.badgeColorHex),
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = if (result.isStrictlyValid) "3대원칙 준수" else "원칙 위배(무효)",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(result.patternType.badgeColorHex)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(6.dp))
+        // Header Row: Phase Badge, Validity & Confidence
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                val (phaseBg, phaseFg) = when (result.currentPhase) {
+                    WavePhase.WAVE_3_IMPULSE -> ClayMint to NeonGreen
+                    WavePhase.WAVE_5_CLIMAX -> ClayButter to NeonAmber
+                    WavePhase.WAVE_A_CORRECTION, WavePhase.WAVE_C_COMPLETION -> ClayCoral to NeonRed
+                    else -> ClaySky to BrandPrimary
+                }
+                Surface(shape = RoundedCornerShape(10.dp), color = phaseBg) {
                     Text(
-                        text = "신뢰도 ${result.confidenceScore}%",
+                        text = result.currentPhase.title,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = if (result.confidenceScore >= 80) NeonGreen else if (result.confidenceScore >= 60) NeonCyan else NeonRed
+                        color = phaseFg,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
 
-                IconButton(onClick = onToggleExpand, modifier = Modifier.size(24.dp)) {
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                        contentDescription = "파동 상세",
-                        tint = NeonCyan
-                    )
-                }
-            }
+                Spacer(modifier = Modifier.width(6.dp))
 
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Summary description
-            Text(
-                text = result.summary,
-                fontSize = 12.sp,
-                color = TextPrimary,
-                fontWeight = FontWeight.Medium
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Strategy Tip
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(
-                    imageVector = Icons.Filled.TrendingUp,
-                    contentDescription = null,
-                    tint = NeonAmber,
-                    modifier = Modifier.size(14.dp).padding(top = 2.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "전략 가이드: ${result.strategyTip}",
-                    fontSize = 11.sp,
-                    color = NeonAmber,
-                    lineHeight = 15.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Target, Support & Resistance Key Levels
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                LevelBadge(label = "예상 목표가", price = result.targetPrice, color = NeonGreen)
-                LevelBadge(label = "핵심 지지선", price = result.supportPrice, color = NeonCyan)
-                LevelBadge(label = "상단 저항선", price = result.resistancePrice, color = NeonRed)
-            }
-
-            // Expandable Wave Breakdown & 3 Absolute Rules & Guidelines
-            AnimatedVisibility(visible = isExpanded) {
-                Column(modifier = Modifier.padding(top = 10.dp)) {
-                    HorizontalDivider(color = DarkBorder)
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // 1. 절대 불가변 3대 원칙 (필요조건) 상태 섹션
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (result.isStrictlyValid) ClayMint else ClayCoral
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Security,
+                            imageVector = if (result.isStrictlyValid) Icons.Filled.Verified else Icons.Filled.ErrorOutline,
                             contentDescription = null,
                             tint = if (result.isStrictlyValid) NeonGreen else NeonRed,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(11.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
-                            text = "엘리엇 충격파 3대 절대 불가변 법칙 (필요조건 검증)",
-                            fontSize = 11.sp,
+                            text = if (result.isStrictlyValid) "3대원칙 준수" else "원칙 위배",
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (result.isStrictlyValid) NeonGreen else NeonRed
                         )
                     }
-                    Spacer(modifier = Modifier.height(5.dp))
+                }
 
-                    result.inviolableRules.forEach { rule ->
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (rule.isSatisfied) DarkSurface else NeonRed.copy(alpha = 0.12f),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (rule.isSatisfied) DarkBorder else NeonRed.copy(alpha = 0.5f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp)
-                        ) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "${result.confidenceScore}%",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (result.confidenceScore >= 80) NeonGreen else if (result.confidenceScore >= 60) BrandPrimary else NeonRed
+                )
+            }
+
+            IconButton(
+                onClick = onToggleExpand,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed)
+            ) {
+                Icon(
+                    imageVector = if (isExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = "파동 상세",
+                    tint = BrandPrimary
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Drawing UX: Visual Wave Schematic Blueprint highlighting current phase
+        ElliottWaveBlueprintCanvas(
+            result = result,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(84.dp)
+                .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed.copy(alpha = 0.65f))
+                .padding(4.dp)
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = result.summary,
+            fontSize = 12.sp,
+            color = TextPrimary,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(
+                imageVector = Icons.Filled.TrendingUp,
+                contentDescription = null,
+                tint = NeonAmber,
+                modifier = Modifier.size(14.dp).padding(top = 2.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = "전략 가이드: ${result.strategyTip}",
+                fontSize = 11.sp,
+                color = NeonAmber,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 15.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Target, Support & Resistance Key Level Clay Pills
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LevelBadge(label = "예상 목표가", price = result.targetPrice, color = NeonGreen, bg = ClayMint, modifier = Modifier.weight(1f))
+            LevelBadge(label = "핵심 지지선", price = result.supportPrice, color = BrandPrimary, bg = ClaySky, modifier = Modifier.weight(1f))
+            LevelBadge(label = "상단 저항선", price = result.resistancePrice, color = NeonRed, bg = ClayCoral, modifier = Modifier.weight(1f))
+        }
+
+        // Expandable 3 Absolute Rules (with Drawing UX mini schematics) & Guidelines
+        AnimatedVisibility(visible = isExpanded) {
+            Column(modifier = Modifier.padding(top = 12.dp)) {
+                HorizontalDivider(color = ClayBorder)
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Icon(
+                        imageVector = Icons.Filled.Security,
+                        contentDescription = null,
+                        tint = if (result.isStrictlyValid) NeonGreen else NeonRed,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "엘리엇 충격파 3대 절대 불가변 법칙 (도해 검증)",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (result.isStrictlyValid) NeonGreen else NeonRed
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+
+                result.inviolableRules.forEachIndexed { idx, rule ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                            .clayRecessed(
+                                cornerRadius = 14.dp,
+                                baseColor = if (rule.isSatisfied) ClaySurfaceRecessed.copy(alpha = 0.7f) else ClayCoral.copy(alpha = 0.7f)
+                            )
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Drawing UX: Visual geometric schematic for each inviolable rule
+                        InviolableRuleMiniDiagramCanvas(
+                            ruleIndex = idx,
+                            isSatisfied = rule.isSatisfied,
+                            modifier = Modifier.width(56.dp).height(38.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Text(
+                                    text = rule.ruleName,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (rule.isSatisfied) TextPrimary else NeonRed
+                                )
                                 Icon(
                                     imageVector = if (rule.isSatisfied) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
                                     contentDescription = null,
                                     tint = if (rule.isSatisfied) NeonGreen else NeonRed,
-                                    modifier = Modifier.size(13.dp)
+                                    modifier = Modifier.size(14.dp)
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = rule.ruleName,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (rule.isSatisfied) TextPrimary else NeonRed
-                                        )
-                                        if (rule.metricValueText.isNotBlank()) {
-                                            Text(
-                                                text = rule.metricValueText,
-                                                fontSize = 9.sp,
-                                                fontFamily = FontFamily.Monospace,
-                                                color = if (rule.isSatisfied) NeonCyan else NeonRed
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = rule.reason,
-                                        fontSize = 9.5.sp,
-                                        color = TextSecondary,
-                                        lineHeight = 13.sp
-                                    )
-                                }
                             }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // 2. 신뢰도 보조 지침 (충분조건 가이드) 섹션
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Rule,
-                            contentDescription = null,
-                            tint = NeonCyan,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "파동 신뢰도 보조 지침 (충분조건 분석)",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = NeonCyan
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(5.dp))
-
-                    result.reliabilityGuidelines.forEach { guide ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Icon(
-                                imageVector = if (guide.isSatisfied) Icons.Filled.CheckCircleOutline else Icons.Filled.Info,
-                                contentDescription = null,
-                                tint = if (guide.isSatisfied) NeonGreen else TextMuted,
-                                modifier = Modifier.size(12.dp).padding(top = 1.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = guide.guidelineName,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (guide.isSatisfied) TextPrimary else TextSecondary
-                                    )
-                                    Text(
-                                        text = guide.scoreImpactText,
-                                        fontSize = 9.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = if (guide.isSatisfied) NeonGreen else TextDim
-                                    )
-                                }
+                            if (rule.metricValueText.isNotBlank()) {
                                 Text(
-                                    text = guide.description,
-                                    fontSize = 9.5.sp,
-                                    color = TextSecondary,
-                                    lineHeight = 13.sp
+                                    text = rule.metricValueText,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (rule.isSatisfied) BrandPrimary else NeonRed
                                 )
                             }
+                            Text(
+                                text = rule.reason,
+                                fontSize = 10.sp,
+                                color = TextSecondary,
+                                lineHeight = 13.sp
+                            )
                         }
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HorizontalDivider(color = DarkBorder)
-                    Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                    // 3. 각 파동별 피보나치 변동 상세 테이블
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Icon(imageVector = Icons.Filled.Rule, contentDescription = null, tint = BrandPrimary, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = "각 파동별 구간 분석 및 피보나치 비율",
+                        text = "파동 신뢰도 보조 지침 (충분조건 분석)",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextSecondary
+                        color = BrandPrimary
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                }
+                Spacer(modifier = Modifier.height(5.dp))
 
-                    result.waveDetails.forEach { detail ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                result.reliabilityGuidelines.forEach { guide ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = if (guide.isSatisfied) Icons.Filled.CheckCircleOutline else Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = if (guide.isSatisfied) NeonGreen else TextMuted,
+                            modifier = Modifier.size(13.dp).padding(top = 1.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(
+                                    text = guide.guidelineName,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (guide.isSatisfied) TextPrimary else TextSecondary
+                                )
+                                Text(
+                                    text = guide.scoreImpactText,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (guide.isSatisfied) NeonGreen else TextDim
+                                )
+                            }
                             Text(
-                                text = detail.waveName,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = NeonCyan,
-                                modifier = Modifier.width(78.dp)
-                            )
-                            Text(
-                                text = "%,.0f원 → %,.0f원".format(detail.startPrice, detail.endPrice),
+                                text = guide.description,
                                 fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = detail.fibRatioText,
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                color = if (detail.changePercent >= 0) NeonGreen else NeonRed
+                                color = TextSecondary,
+                                lineHeight = 13.sp
                             )
                         }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = ClayBorder)
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "각 파동별 구간 분석 및 피보나치 비율",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextSecondary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                result.waveDetails.forEach { detail ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = detail.waveName,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = BrandPrimary,
+                            modifier = Modifier.width(78.dp)
+                        )
+                        Text(
+                            text = "%,.0f → %,.0f".format(detail.startPrice, detail.endPrice),
+                            fontSize = 10.sp,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = detail.fibRatioText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (detail.changePercent >= 0) NeonGreen else NeonRed
+                        )
                     }
                 }
             }
@@ -784,13 +789,22 @@ private fun ElliottWaveAnalysisCard(
 }
 
 @Composable
-private fun LevelBadge(label: String, price: Double, color: Color) {
-    Column {
+private fun LevelBadge(
+    label: String,
+    price: Double,
+    color: Color,
+    bg: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .background(bg, RoundedCornerShape(12.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
         Text(text = label, fontSize = 10.sp, color = TextSecondary)
         Text(
             text = "%,.0f원".format(price),
             fontSize = 12.sp,
-            fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             color = color
         )
@@ -805,7 +819,8 @@ private fun DrawScope.drawMainCandlestickChart(
     showBollinger: Boolean,
     showElliottWave: Boolean,
     elliottResult: ElliottWaveResult,
-    scrubIndex: Int?
+    scrubIndex: Int?,
+    customTypeface: Typeface?
 ) {
     var minPrice = candles.minOf { it.candle.low }
     var maxPrice = candles.maxOf { it.candle.high }
@@ -830,20 +845,18 @@ private fun DrawScope.drawMainCandlestickChart(
 
     val priceRange = if (maxPrice - minPrice > 0) maxPrice - minPrice else 1.0
     val candleWidth = width / candles.size
-    val bodyWidth = candleWidth * 0.68f
+    val bodyWidth = candleWidth * 0.65f
 
     fun priceToY(price: Double): Float {
         return (height - ((price - minPrice) / priceRange * (height - 30f)) - 15f).toFloat()
     }
 
-    // Grid lines & price labels
-    val gridLines = 4
+    // Soft Clay Grid lines
     val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
-    for (i in 0..gridLines) {
-        val y = height * (i.toFloat() / gridLines)
-        val p = maxPrice - (i.toDouble() / gridLines * priceRange)
+    for (i in 0..4) {
+        val y = height * (i.toFloat() / 4)
         drawLine(
-            color = Color(0x2294A3B8),
+            color = ClayOuterShadow.copy(alpha = 0.35f),
             start = Offset(0f, y),
             end = Offset(width, y),
             strokeWidth = 1f,
@@ -851,12 +864,11 @@ private fun DrawScope.drawMainCandlestickChart(
         )
     }
 
-    // Draw Bollinger Bands
+    // Bollinger Bands
     if (showBollinger) {
         val upperPath = Path()
         val lowerPath = Path()
         val fillPath = Path()
-
         var firstValid = true
         val upperPoints = mutableListOf<Offset>()
         val lowerPoints = mutableListOf<Offset>()
@@ -888,35 +900,33 @@ private fun DrawScope.drawMainCandlestickChart(
             lowerPoints.reversed().forEach { fillPath.lineTo(it.x, it.y) }
             fillPath.close()
 
-            drawPath(path = fillPath, color = IndicatorBollinger.copy(alpha = 0.08f))
-            drawPath(path = upperPath, color = IndicatorBollinger.copy(alpha = 0.6f), style = Stroke(width = 1.5f))
-            drawPath(path = lowerPath, color = IndicatorBollinger.copy(alpha = 0.6f), style = Stroke(width = 1.5f))
+            drawPath(path = fillPath, color = IndicatorBollinger.copy(alpha = 0.10f))
+            drawPath(path = upperPath, color = IndicatorBollinger.copy(alpha = 0.65f), style = Stroke(width = 1.6f))
+            drawPath(path = lowerPath, color = IndicatorBollinger.copy(alpha = 0.65f), style = Stroke(width = 1.6f))
         }
     }
 
-    // Draw Candlesticks
+    // Candlesticks
     candles.forEachIndexed { i, c ->
         val candle = c.candle
         val x = i * candleWidth + candleWidth / 2f
-        val isBull = candle.isBullish
-        val candleColor = if (isBull) StockRed else StockBlue
+        val candleColor = if (candle.isBullish) StockRed else StockBlue
 
         val openY = priceToY(candle.open)
         val closeY = priceToY(candle.close)
         val highY = priceToY(candle.high)
         val lowY = priceToY(candle.low)
 
-        // Wick
         drawLine(
             color = candleColor,
             start = Offset(x, highY),
             end = Offset(x, lowY),
-            strokeWidth = 1.5f
+            strokeWidth = 1.8f,
+            cap = StrokeCap.Round
         )
 
-        // Body
         val topY = min(openY, closeY)
-        val bodyHeight = max(kotlin.math.abs(openY - closeY), 2f)
+        val bodyHeight = max(kotlin.math.abs(openY - closeY), 2.5f)
         drawRect(
             color = candleColor,
             topLeft = Offset(x - bodyWidth / 2f, topY),
@@ -924,43 +934,44 @@ private fun DrawScope.drawMainCandlestickChart(
         )
     }
 
-    // Draw Moving Averages
+    // Moving Averages
     if (showMA) {
-        drawIndicatorLine(candles, candleWidth, { it.indicators.ma5 }, IndicatorMA5, 1.8f) { priceToY(it) }
-        drawIndicatorLine(candles, candleWidth, { it.indicators.ma20 }, IndicatorMA20, 2.0f) { priceToY(it) }
-        drawIndicatorLine(candles, candleWidth, { it.indicators.ma60 }, IndicatorMA60, 2.0f) { priceToY(it) }
+        drawIndicatorLine(candles, candleWidth, { it.indicators.ma5 }, IndicatorMA5, 2.0f) { priceToY(it) }
+        drawIndicatorLine(candles, candleWidth, { it.indicators.ma20 }, IndicatorMA20, 2.2f) { priceToY(it) }
+        drawIndicatorLine(candles, candleWidth, { it.indicators.ma60 }, IndicatorMA60, 2.2f) { priceToY(it) }
     }
 
-    // Draw Automatic Elliott Wave Overlay
+    // Automatic Elliott Wave Overlay
     if (showElliottWave && elliottResult.points.isNotEmpty()) {
         drawElliottWaveOverlay(
             result = elliottResult,
             candleWidth = candleWidth,
-            height = height,
-            priceToY = { priceToY(it) }
+            priceToY = { priceToY(it) },
+            customTypeface = customTypeface
         )
     }
 
-    // Crosshair scrub
+    // Crosshair scrub (High-contrast slate ink on light clay well)
     if (scrubIndex != null && scrubIndex in candles.indices) {
         val scrubX = scrubIndex * candleWidth + candleWidth / 2f
         val candle = candles[scrubIndex].candle
         val closeY = priceToY(candle.close)
 
         drawLine(
-            color = Color.White.copy(alpha = 0.7f),
+            color = TextPrimary.copy(alpha = 0.55f),
             start = Offset(scrubX, 0f),
             end = Offset(scrubX, height),
             strokeWidth = 1.5f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f), 0f)
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
         )
         drawLine(
-            color = Color.White.copy(alpha = 0.7f),
+            color = TextPrimary.copy(alpha = 0.55f),
             start = Offset(0f, closeY),
             end = Offset(width, closeY),
             strokeWidth = 1.5f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f), 0f)
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
         )
+        drawCircle(color = ClaySurfaceBright, radius = 6f, center = Offset(scrubX, closeY))
         drawCircle(
             color = if (candle.isBullish) StockRed else StockBlue,
             radius = 4f,
@@ -972,8 +983,8 @@ private fun DrawScope.drawMainCandlestickChart(
 private fun DrawScope.drawElliottWaveOverlay(
     result: ElliottWaveResult,
     candleWidth: Float,
-    height: Float,
-    priceToY: (Double) -> Float
+    priceToY: (Double) -> Float,
+    customTypeface: Typeface?
 ) {
     val points = result.points
     if (points.isEmpty()) return
@@ -1001,7 +1012,6 @@ private fun DrawScope.drawElliottWaveOverlay(
         nodeOffsets.add(Triple(offset, p, nodeColor))
 
         if (!isCorrection && i <= 5) {
-            // Impulse Waves (0 to 5)
             if (!impulseStarted) {
                 pathImpulse.moveTo(x, y)
                 impulseStarted = true
@@ -1009,9 +1019,7 @@ private fun DrawScope.drawElliottWaveOverlay(
                 pathImpulse.lineTo(x, y)
             }
         } else {
-            // Correction Waves (5 to C)
             if (!correctionStarted) {
-                // Connect from Wave 5
                 val lastImpulse = nodeOffsets.getOrNull(5)?.first ?: offset
                 pathCorrection.moveTo(lastImpulse.x, lastImpulse.y)
                 pathCorrection.lineTo(x, y)
@@ -1022,37 +1030,16 @@ private fun DrawScope.drawElliottWaveOverlay(
         }
     }
 
-    // 1. Draw Glowing Outer Polyline for Impulse Waves
     if (impulseStarted) {
-        // Outer glow
-        drawPath(
-            path = pathImpulse,
-            color = NeonCyan.copy(alpha = 0.25f),
-            style = Stroke(width = 6f)
-        )
-        // Core line
-        drawPath(
-            path = pathImpulse,
-            color = NeonCyan,
-            style = Stroke(width = 2.5f)
-        )
+        drawPath(path = pathImpulse, color = NeonCyan.copy(alpha = 0.22f), style = Stroke(width = 7f, cap = StrokeCap.Round))
+        drawPath(path = pathImpulse, color = NeonCyan, style = Stroke(width = 2.8f, cap = StrokeCap.Round))
     }
 
-    // 2. Draw Polyline for Correction Waves (A-B-C)
     if (correctionStarted) {
-        drawPath(
-            path = pathCorrection,
-            color = NeonAmber.copy(alpha = 0.25f),
-            style = Stroke(width = 6f)
-        )
-        drawPath(
-            path = pathCorrection,
-            color = NeonAmber,
-            style = Stroke(width = 2.5f)
-        )
+        drawPath(path = pathCorrection, color = NeonAmber.copy(alpha = 0.22f), style = Stroke(width = 7f, cap = StrokeCap.Round))
+        drawPath(path = pathCorrection, color = NeonAmber, style = Stroke(width = 2.8f, cap = StrokeCap.Round))
     }
 
-    // 3. Draw Future Projected Target Line (Dashed)
     result.projectedNextPoint?.let { nextP ->
         val lastNode = nodeOffsets.lastOrNull()?.first
         if (lastNode != null) {
@@ -1060,83 +1047,65 @@ private fun DrawScope.drawElliottWaveOverlay(
             val nextY = priceToY(nextP.price)
             val nextOffset = Offset(nextX, nextY)
 
-            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
             drawLine(
                 color = NeonPurple,
                 start = lastNode,
                 end = nextOffset,
-                strokeWidth = 2.2f,
-                pathEffect = dashEffect
+                strokeWidth = 2.4f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
             )
 
-            // Target Node Ring
-            drawCircle(color = NeonPurple.copy(alpha = 0.3f), radius = 16f, center = nextOffset)
-            drawCircle(color = DarkOledBackground, radius = 10f, center = nextOffset)
-            drawCircle(color = NeonPurple, radius = 10f, center = nextOffset, style = Stroke(width = 2f))
+            drawCircle(color = NeonPurple.copy(alpha = 0.22f), radius = 16f, center = nextOffset)
+            drawCircle(color = ClaySurfaceBright, radius = 10f, center = nextOffset)
+            drawCircle(color = NeonPurple, radius = 10f, center = nextOffset, style = Stroke(width = 2.2f))
 
-            // Label
             val targetPaint = android.graphics.Paint().apply {
-                color = android.graphics.Color.WHITE
+                color = NeonPurple.toArgb()
                 textSize = 24f
                 isFakeBoldText = true
                 textAlign = android.graphics.Paint.Align.CENTER
                 isAntiAlias = true
+                typeface = customTypeface
             }
             drawContext.canvas.nativeCanvas.drawText(
                 nextP.label,
                 nextOffset.x,
-                nextOffset.y - 14f,
+                nextOffset.y - 16f,
                 targetPaint
             )
         }
     }
 
-    // 4. Draw Interactive Wave Node Badges (⓪, ①, ②, ③, ④, ⑤, Ⓐ, Ⓑ, Ⓒ)
     val textPaint = android.graphics.Paint().apply {
-        color = android.graphics.Color.BLACK
-        textSize = 28f
+        color = android.graphics.Color.WHITE
+        textSize = 24f
         isFakeBoldText = true
         textAlign = android.graphics.Paint.Align.CENTER
         isAntiAlias = true
+        typeface = customTypeface
     }
 
     val ratioPaint = android.graphics.Paint().apply {
-        color = android.graphics.Color.WHITE
-        textSize = 22f
+        color = TextPrimary.toArgb()
+        textSize = 21f
         isFakeBoldText = true
         textAlign = android.graphics.Paint.Align.CENTER
         isAntiAlias = true
+        typeface = customTypeface
     }
 
     nodeOffsets.forEach { (offset, wavePoint, color) ->
-        // Glow Halo
-        drawCircle(
-            color = color.copy(alpha = 0.35f),
-            radius = 18f,
-            center = offset
-        )
-        // Solid Badge Center
-        drawCircle(
-            color = color,
-            radius = 12f,
-            center = offset
-        )
-        drawCircle(
-            color = Color.White,
-            radius = 12f,
-            center = offset,
-            style = Stroke(width = 1.5f)
-        )
+        drawCircle(color = color.copy(alpha = 0.26f), radius = 18f, center = offset)
+        drawCircle(color = color, radius = 12f, center = offset)
+        drawCircle(color = ClaySurfaceBright, radius = 12f, center = offset, style = Stroke(width = 1.8f))
 
-        // Draw Wave Number/Letter inside badge
         drawContext.canvas.nativeCanvas.drawText(
             wavePoint.label,
             offset.x,
-            offset.y + 9f,
+            offset.y + 8.5f,
             textPaint
         )
 
-        // Draw Fibonacci / Wave ratio tooltip above or below pivot
         if (wavePoint.fibRatioText.isNotBlank()) {
             val labelY = if (wavePoint.isHigh) offset.y - 20f else offset.y + 32f
             drawContext.canvas.nativeCanvas.drawText(
@@ -1159,7 +1128,6 @@ private fun DrawScope.drawIndicatorLine(
 ) {
     val path = Path()
     var isStarted = false
-
     candles.forEachIndexed { i, c ->
         val value = extractor(c)
         if (value != null) {
@@ -1173,9 +1141,8 @@ private fun DrawScope.drawIndicatorLine(
             }
         }
     }
-
     if (isStarted) {
-        drawPath(path = path, color = color, style = Stroke(width = strokeWidth))
+        drawPath(path = path, color = color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
     }
 }
 
@@ -1183,42 +1150,29 @@ private fun DrawScope.drawVolumeSubChart(
     candles: List<CalculatedCandle>,
     width: Float,
     top: Float,
-    height: Float,
-    scrubIndex: Int?
+    height: Float
 ) {
     val maxVol = candles.maxOfOrNull { it.candle.volume }?.toDouble() ?: 1.0
     val candleWidth = width / candles.size
-    val bodyWidth = candleWidth * 0.68f
+    val bodyWidth = candleWidth * 0.65f
 
-    // Separator line
-    drawLine(
-        color = Color(0x3394A3B8),
-        start = Offset(0f, top),
-        end = Offset(width, top),
-        strokeWidth = 1f
-    )
+    drawLine(color = ClayOuterShadow.copy(alpha = 0.45f), start = Offset(0f, top), end = Offset(width, top), strokeWidth = 1f)
 
     candles.forEachIndexed { i, c ->
         val x = i * candleWidth + candleWidth / 2f
         val v = c.candle.volume.toDouble()
         val vHeight = ((v / maxVol) * (height - 10f)).toFloat()
         val vTop = top + height - vHeight
-        val col = if (c.candle.isBullish) StockRed.copy(alpha = 0.7f) else StockBlue.copy(alpha = 0.7f)
-
-        drawRect(
-            color = col,
-            topLeft = Offset(x - bodyWidth / 2f, vTop),
-            size = Size(bodyWidth, vHeight)
-        )
+        val col = if (c.candle.isBullish) StockRed.copy(alpha = 0.72f) else StockBlue.copy(alpha = 0.72f)
+        drawRect(color = col, topLeft = Offset(x - bodyWidth / 2f, vTop), size = Size(bodyWidth, vHeight))
     }
 
-    // Volume MA20
     drawIndicatorLine(
         candles = candles,
         candleWidth = candleWidth,
         extractor = { it.indicators.volumeMa20 },
-        color = Color(0xFFFBBF24),
-        strokeWidth = 1.5f,
+        color = NeonAmber,
+        strokeWidth = 1.6f,
         yCalculator = { v -> (top + height - ((v / maxVol) * (height - 10f))).toFloat() }
     )
 }
@@ -1227,51 +1181,33 @@ private fun DrawScope.drawRsiSubChart(
     candles: List<CalculatedCandle>,
     width: Float,
     top: Float,
-    height: Float,
-    scrubIndex: Int?
+    height: Float
 ) {
     val candleWidth = width / candles.size
+    drawLine(color = ClayOuterShadow.copy(alpha = 0.45f), start = Offset(0f, top), end = Offset(width, top), strokeWidth = 1f)
 
-    // Separator
-    drawLine(color = Color(0x3394A3B8), start = Offset(0f, top), end = Offset(width, top), strokeWidth = 1f)
-
-    fun rsiToY(rsi: Double): Float {
-        return (top + height - (rsi / 100.0 * height)).toFloat()
-    }
+    fun rsiToY(rsi: Double): Float = (top + height - (rsi / 100.0 * height)).toFloat()
 
     val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f), 0f)
     val y70 = rsiToY(70.0)
     val y30 = rsiToY(30.0)
 
-    drawLine(color = StockRed.copy(alpha = 0.5f), start = Offset(0f, y70), end = Offset(width, y70), strokeWidth = 1f, pathEffect = dashEffect)
-    drawLine(color = StockBlue.copy(alpha = 0.5f), start = Offset(0f, y30), end = Offset(width, y30), strokeWidth = 1f, pathEffect = dashEffect)
+    drawLine(color = StockRed.copy(alpha = 0.55f), start = Offset(0f, y70), end = Offset(width, y70), strokeWidth = 1f, pathEffect = dashEffect)
+    drawLine(color = StockBlue.copy(alpha = 0.55f), start = Offset(0f, y30), end = Offset(width, y30), strokeWidth = 1f, pathEffect = dashEffect)
+    drawRect(color = BrandPrimary.copy(alpha = 0.06f), topLeft = Offset(0f, y70), size = Size(width, y30 - y70))
 
-    // Overbought/oversold shaded zone
-    drawRect(color = Color(0x0AFFFFFF), topLeft = Offset(0f, y70), size = Size(width, y30 - y70))
-
-    // RSI line
-    drawIndicatorLine(
-        candles = candles,
-        candleWidth = candleWidth,
-        extractor = { it.indicators.rsi14 },
-        color = IndicatorRSI,
-        strokeWidth = 2.0f,
-        yCalculator = { rsiToY(it) }
-    )
+    drawIndicatorLine(candles, candleWidth, { it.indicators.rsi14 }, IndicatorRSI, 2.2f) { rsiToY(it) }
 }
 
 private fun DrawScope.drawMacdSubChart(
     candles: List<CalculatedCandle>,
     width: Float,
     top: Float,
-    height: Float,
-    scrubIndex: Int?
+    height: Float
 ) {
     val candleWidth = width / candles.size
     val bodyWidth = candleWidth * 0.5f
-
-    // Separator
-    drawLine(color = Color(0x3394A3B8), start = Offset(0f, top), end = Offset(width, top), strokeWidth = 1f)
+    drawLine(color = ClayOuterShadow.copy(alpha = 0.45f), start = Offset(0f, top), end = Offset(width, top), strokeWidth = 1f)
 
     var maxAbs = 1.0
     candles.forEach { c ->
@@ -1281,33 +1217,24 @@ private fun DrawScope.drawMacdSubChart(
     }
 
     val midY = top + height / 2f
-    // Zero reference line
-    drawLine(color = Color(0x4494A3B8), start = Offset(0f, midY), end = Offset(width, midY), strokeWidth = 1f)
+    drawLine(color = ClayOuterShadow.copy(alpha = 0.55f), start = Offset(0f, midY), end = Offset(width, midY), strokeWidth = 1f)
 
-    fun macdToY(v: Double): Float {
-        return (midY - (v / maxAbs * (height / 2f - 4f))).toFloat()
-    }
+    fun macdToY(v: Double): Float = (midY - (v / maxAbs * (height / 2f - 4f))).toFloat()
 
-    // Histograms
     candles.forEachIndexed { i, c ->
         val hist = c.indicators.macdHist
         if (hist != null) {
             val x = i * candleWidth + candleWidth / 2f
             val hY = macdToY(hist)
-            val isPositive = hist >= 0
-            val hColor = if (isPositive) StockRed.copy(alpha = 0.8f) else StockBlue.copy(alpha = 0.8f)
-
-            val bTop = min(midY, hY)
-            val bHeight = max(kotlin.math.abs(midY - hY), 1f)
+            val hColor = if (hist >= 0) StockRed.copy(alpha = 0.8f) else StockBlue.copy(alpha = 0.8f)
             drawRect(
                 color = hColor,
-                topLeft = Offset(x - bodyWidth / 2f, bTop),
-                size = Size(bodyWidth, bHeight)
+                topLeft = Offset(x - bodyWidth / 2f, min(midY, hY)),
+                size = Size(bodyWidth, max(kotlin.math.abs(midY - hY), 1f))
             )
         }
     }
 
-    // MACD line & Signal line
     drawIndicatorLine(candles, candleWidth, { it.indicators.macd }, IndicatorMACD, 1.8f) { macdToY(it) }
     drawIndicatorLine(candles, candleWidth, { it.indicators.macdSignal }, IndicatorSignal, 1.8f) { macdToY(it) }
 }
@@ -1334,20 +1261,23 @@ fun CustomDaysIntervalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = DarkSurface,
+        containerColor = ClaySurface,
+        shape = RoundedCornerShape(28.dp),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Filled.CalendarMonth,
-                    contentDescription = null,
-                    tint = NeonCyan,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+                ClayIconSphere(color = BrandPrimary, size = 34.dp) {
+                    Icon(
+                        imageVector = Icons.Filled.CalendarMonth,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = "원하는 Days(일) 간격 설정",
                     color = TextPrimary,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -1362,30 +1292,23 @@ fun CustomDaysIntervalDialog(
                 Text(
                     text = "원하는 일봉 간격을 직접 조절하거나 프리셋을 선택하여 멀티 데이 캔들 차트를 구성합니다.",
                     color = TextSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
                 )
 
-                // Stepper Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(DarkOledBackground)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .clayRecessed(cornerRadius = 18.dp, baseColor = ClaySurfaceRecessed)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = {
-                            if (tempDays > 1) {
-                                tempDays--
-                            }
-                        },
+                        onClick = { if (tempDays > 1) tempDays-- },
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(DarkSurfaceVariant)
+                            .size(38.dp)
+                            .claySurface(cornerRadius = 19.dp, baseColor = ClaySurfaceBright, elevation = 4.dp)
                             .testTag("custom_days_minus_btn")
                     ) {
                         Icon(imageVector = Icons.Filled.Remove, contentDescription = "감소", tint = TextPrimary)
@@ -1394,10 +1317,9 @@ fun CustomDaysIntervalDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "$tempDays",
-                            color = NeonCyan,
+                            color = BrandPrimary,
                             fontSize = 28.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = FontFamily.Monospace
+                            fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
@@ -1409,22 +1331,16 @@ fun CustomDaysIntervalDialog(
                     }
 
                     IconButton(
-                        onClick = {
-                            if (tempDays < 365) {
-                                tempDays++
-                            }
-                        },
+                        onClick = { if (tempDays < 365) tempDays++ },
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(DarkSurfaceVariant)
+                            .size(38.dp)
+                            .claySurface(cornerRadius = 19.dp, baseColor = ClaySurfaceBright, elevation = 4.dp)
                             .testTag("custom_days_plus_btn")
                     ) {
                         Icon(imageVector = Icons.Filled.Add, contentDescription = "증가", tint = TextPrimary)
                     }
                 }
 
-                // Slider
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1436,19 +1352,16 @@ fun CustomDaysIntervalDialog(
                     }
                     Slider(
                         value = tempDays.toFloat().coerceIn(1f, 120f),
-                        onValueChange = {
-                            tempDays = it.toInt().coerceIn(1, 365)
-                        },
+                        onValueChange = { tempDays = it.toInt().coerceIn(1, 365) },
                         valueRange = 1f..120f,
                         colors = SliderDefaults.colors(
-                            thumbColor = NeonCyan,
-                            activeTrackColor = NeonCyan,
-                            inactiveTrackColor = DarkBorder
+                            thumbColor = BrandPrimary,
+                            activeTrackColor = BrandPrimary,
+                            inactiveTrackColor = ClaySurfaceRecessed
                         )
                     )
                 }
 
-                // Quick Presets
                 Column {
                     Text(
                         text = "빠른 일(Days)수 프리셋",
@@ -1463,62 +1376,65 @@ fun CustomDaysIntervalDialog(
                     ) {
                         presetDays.forEach { days ->
                             val isCurrent = tempDays == days
-                            Surface(
-                                onClick = {
-                                    tempDays = days
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isCurrent) NeonCyan else DarkSurfaceVariant,
-                                border = if (isCurrent) null else androidx.compose.foundation.BorderStroke(1.dp, DarkBorder),
+                            ClayChip(
+                                selected = isCurrent,
+                                onClick = { tempDays = days },
+                                selectedColor = BrandPrimary,
+                                unselectedColor = ClaySurfaceBright,
+                                selectedContentColor = Color.White,
+                                unselectedContentColor = TextPrimary,
+                                cornerRadius = 12.dp,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                 modifier = Modifier.testTag("preset_day_${days}_btn")
                             ) {
                                 Text(
                                     text = "${days}일",
-                                    color = if (isCurrent) Color.Black else TextPrimary,
                                     fontSize = 12.sp,
-                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
                         }
                     }
                 }
 
-                // Strategy guide box
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(NeonCyan.copy(alpha = 0.1f))
-                        .border(1.dp, NeonCyan.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
+                        .clayRecessed(cornerRadius = 14.dp, baseColor = ClaySky.copy(alpha = 0.65f))
                         .padding(10.dp)
                 ) {
                     Text(
                         text = "💡 $strategyDescription",
-                        color = NeonCyan,
+                        color = BrandPrimary,
                         fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         lineHeight = 16.sp
                     )
                 }
             }
         },
         confirmButton = {
-            Button(
+            ClayPillButton(
                 onClick = { onApply(tempDays) },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = Color.Black),
-                shape = RoundedCornerShape(8.dp),
+                containerColor = BrandPrimary,
+                contentColor = Color.White,
+                cornerRadius = 14.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.testTag("apply_custom_days_btn")
             ) {
-                Text("${tempDays}일봉 적용", fontWeight = FontWeight.Bold)
+                Text("${tempDays}일봉 적용", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         },
         dismissButton = {
-            OutlinedButton(
+            ClayPillButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(8.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, DarkBorder)
+                containerColor = ClaySurfaceBright,
+                contentColor = TextSecondary,
+                cornerRadius = 14.dp,
+                elevation = 3.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                Text("취소", color = TextSecondary)
+                Text("취소", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
         }
     )

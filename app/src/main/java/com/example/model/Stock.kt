@@ -65,3 +65,23 @@ enum class ChartTimeframe(val label: String, val minutes: Int) {
         }
     }
 }
+
+data class MarketIndex(
+    val symbol: String,
+    val title: String,
+    val price: Double,
+    val changeRate: Double,
+    val sparkline: List<Double> = emptyList()
+) {
+    val isUp: Boolean get() = changeRate >= 0.0
+}
+
+data class MarketSyncStatus(
+    val isLoading: Boolean = false,
+    val lastUpdatedMillis: Long? = null,
+    val nextAutoRefreshMillis: Long? = null,
+    val errorMessage: String? = null,
+    val cooldownNotice: String? = null,
+    val isLiveConnected: Boolean = false
+)
+

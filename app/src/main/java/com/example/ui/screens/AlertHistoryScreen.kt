@@ -1,11 +1,10 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,12 +18,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.NotificationsNone
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,21 +30,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AlertHistory
 import com.example.model.Stock
-import com.example.ui.theme.DarkBorder
-import com.example.ui.theme.DarkOledBackground
-import com.example.ui.theme.DarkSurface
-import com.example.ui.theme.DarkSurfaceVariant
+import com.example.ui.components.ClayCard
+import com.example.ui.components.ClayIconSphere
+import com.example.ui.components.clayRecessed
+import com.example.ui.components.claySurface
+import com.example.ui.theme.BrandPrimary
+import com.example.ui.theme.ClayCanvas
+import com.example.ui.theme.ClayCoral
+import com.example.ui.theme.ClayMint
+import com.example.ui.theme.ClaySky
+import com.example.ui.theme.ClaySurface
+import com.example.ui.theme.ClaySurfaceBright
+import com.example.ui.theme.ClaySurfaceRecessed
 import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.NeonRed
 import com.example.ui.theme.TabularRateBadge
@@ -71,11 +73,10 @@ fun AlertHistoryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(DarkOledBackground)
+            .background(ClayCanvas)
             .padding(16.dp)
             .testTag("alert_history_screen")
     ) {
-        // Top Header & Action Buttons
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -96,15 +97,27 @@ fun AlertHistoryScreen(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (histories.any { !it.isRead }) {
-                    IconButton(onClick = onMarkAllAsRead, modifier = Modifier.size(36.dp).testTag("mark_all_read_btn")) {
-                        Icon(imageVector = Icons.Filled.DoneAll, contentDescription = "모두 읽음", tint = NeonCyan)
+                    IconButton(
+                        onClick = onMarkAllAsRead,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .claySurface(cornerRadius = 19.dp, baseColor = ClaySky, elevation = 4.dp)
+                            .testTag("mark_all_read_btn")
+                    ) {
+                        Icon(imageVector = Icons.Filled.DoneAll, contentDescription = "모두 읽음", tint = BrandPrimary, modifier = Modifier.size(18.dp))
                     }
                 }
                 if (histories.isNotEmpty()) {
-                    IconButton(onClick = onClearAll, modifier = Modifier.size(36.dp).testTag("clear_history_btn")) {
-                        Icon(imageVector = Icons.Filled.DeleteSweep, contentDescription = "전체 삭제", tint = TextMuted)
+                    IconButton(
+                        onClick = onClearAll,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .claySurface(cornerRadius = 19.dp, baseColor = ClaySurfaceBright, elevation = 4.dp)
+                            .testTag("clear_history_btn")
+                    ) {
+                        Icon(imageVector = Icons.Filled.DeleteSweep, contentDescription = "전체 삭제", tint = TextMuted, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -117,136 +130,119 @@ fun AlertHistoryScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Filled.NotificationsNone,
-                        contentDescription = null,
-                        tint = TextMuted,
-                        modifier = Modifier.size(56.dp)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("아직 발동된 알림 내역이 없습니다.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("설정한 온디바이스 조건이 충족되면 여기에 실시간 기록됩니다.", fontSize = 12.sp, color = TextSecondary)
+                ClayCard(
+                    cornerRadius = 26.dp,
+                    baseColor = ClaySurfaceBright,
+                    elevation = 7.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        ClayIconSphere(color = BrandPrimary, size = 56.dp) {
+                            Icon(imageVector = Icons.Filled.NotificationsNone, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text("아직 발동된 알림 내역이 없습니다.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("설정한 온디바이스 조건이 충족되면 여기에 실시간 기록됩니다.", fontSize = 12.sp, color = TextSecondary)
+                    }
                 }
             }
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(histories, key = { it.id }) { alert ->
                     val dateStr = SimpleDateFormat("yyyy.MM.dd HH:mm:ss", Locale.KOREA).format(Date(alert.timestamp))
                     val relatedStock = stocks.find { it.symbol == alert.symbol }
 
-                    Card(
+                    ClayCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                onMarkAsRead(alert.id)
-                                if (relatedStock != null) onSelectStock(relatedStock)
-                            }
                             .testTag("history_item_${alert.id}"),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (!alert.isRead) DarkSurfaceVariant else DarkSurface
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (!alert.isRead) NeonCyan.copy(alpha = 0.6f) else DarkBorder
-                        )
+                        cornerRadius = 22.dp,
+                        baseColor = if (!alert.isRead) ClaySurfaceBright else ClaySurface,
+                        elevation = if (!alert.isRead) 8.dp else 5.dp,
+                        accentBorder = if (!alert.isRead) BrandPrimary else null,
+                        onClick = {
+                            onMarkAsRead(alert.id)
+                            if (relatedStock != null) onSelectStock(relatedStock)
+                        }
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (!alert.isRead) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .background(NeonAmber, CircleShape)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                    }
-                                    Text(
-                                        text = alert.stockName,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = TextPrimary
-                                    )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (!alert.isRead) {
+                                    Box(modifier = Modifier.size(9.dp).background(NeonAmber, CircleShape))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = DarkOledBackground
-                                    ) {
-                                        Text(
-                                            text = alert.ruleName,
-                                            fontSize = 10.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            color = NeonCyan,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
                                 }
-
-                                Text(
-                                    text = dateStr,
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = TextMuted
-                                )
+                                Text(text = alert.stockName, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Surface(shape = RoundedCornerShape(8.dp), color = ClaySky) {
+                                    Text(
+                                        text = alert.ruleName,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BrandPrimary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(text = dateStr, fontSize = 10.sp, color = TextMuted)
+                        }
 
-                            Text(
-                                text = alert.message,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = TextPrimary
-                            )
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = alert.message,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextPrimary
+                        )
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clayRecessed(cornerRadius = 14.dp, baseColor = ClaySurfaceRecessed.copy(alpha = 0.7f))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "발동가 %,.0f원".format(alert.triggeredPrice),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextSecondary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (alert.changeRate >= 0) ClayMint else ClayCoral
+                                ) {
                                     Text(
-                                        text = "발동가: %,.0f원".format(alert.triggeredPrice),
-                                        fontSize = 12.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextSecondary
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "(%+,.2f%%)".format(alert.changeRate),
+                                        text = "%+,.2f%%".format(alert.changeRate),
                                         style = TabularRateBadge,
-                                        color = if (alert.changeRate >= 0) NeonGreen else NeonRed
+                                        color = if (alert.changeRate >= 0) NeonGreen else NeonRed,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
+                            }
 
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "차트 보기",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = NeonCyan
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Filled.ArrowForward,
-                                        contentDescription = null,
-                                        tint = NeonCyan,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = "차트 보기", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BrandPrimary)
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = BrandPrimary, modifier = Modifier.size(14.dp))
                             }
                         }
                     }
@@ -255,4 +251,3 @@ fun AlertHistoryScreen(
         }
     }
 }
-

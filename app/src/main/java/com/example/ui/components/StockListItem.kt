@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,8 +21,6 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,23 +34,27 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.MarketType
 import com.example.model.Stock
 import com.example.ui.theme.AccentGold
-import com.example.ui.theme.DarkBorder
-import com.example.ui.theme.DarkOledBackground
-import com.example.ui.theme.DarkSurfaceVariant
+import com.example.ui.theme.BrandPrimary
+import com.example.ui.theme.ClayCoral
+import com.example.ui.theme.ClayLavender
+import com.example.ui.theme.ClayMint
+import com.example.ui.theme.ClaySky
+import com.example.ui.theme.ClaySurface
+import com.example.ui.theme.ClaySurfaceBright
+import com.example.ui.theme.ClaySurfaceRecessed
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
+import com.example.ui.theme.NeonPurple
 import com.example.ui.theme.NeonRed
-import com.example.ui.theme.StockBlue
-import com.example.ui.theme.StockRed
 import com.example.ui.theme.TabularPriceMedium
 import com.example.ui.theme.TabularRateBadge
 import com.example.ui.theme.TextMuted
@@ -65,211 +68,227 @@ fun StockListItem(
     onToggleFavorite: () -> Unit,
     onQuickAddAlert: () -> Unit,
     onQuickTrade: (() -> Unit)? = null,
+    sparkline: List<Double> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val isUp = stock.isRising
     val trendColor = if (isUp) NeonGreen else if (stock.isFalling) NeonRed else TextMuted
-    val heatmapBg = if (isUp) NeonGreen.copy(alpha = 0.15f) else if (stock.isFalling) NeonRed.copy(alpha = 0.15f) else DarkSurfaceVariant
+    val badgeBg = if (isUp) ClayMint else if (stock.isFalling) ClayCoral else ClaySurfaceRecessed
 
-    Card(
+    val (marketBg, marketText) = when (stock.market) {
+        MarketType.KOSPI -> ClaySky to BrandPrimary
+        MarketType.KOSDAQ -> ClayMint to NeonGreen
+        MarketType.US -> ClayLavender to NeonPurple
+        else -> ClaySurfaceRecessed to TextSecondary
+    }
+
+    ClayCard(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
             .testTag("stock_item_${stock.symbol}"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkSurfaceVariant),
-        border = androidx.compose.foundation.BorderStroke(1.dp, DarkBorder)
+        cornerRadius = 22.dp,
+        baseColor = ClaySurface,
+        elevation = 6.dp,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left: Favorite star & Name/Symbol/Market with Heatmap Accent indicator
+            // Left: Favorite star & Name/Symbol/Market
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1.1f)
             ) {
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.size(32.dp).testTag("fav_btn_${stock.symbol}")
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clayRecessed(cornerRadius = 18.dp, baseColor = ClaySurfaceRecessed)
+                        .clip(CircleShape)
+                        .clickable(onClick = onToggleFavorite)
+                        .testTag("fav_btn_${stock.symbol}"),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (stock.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                         contentDescription = "관심종목 토글",
                         tint = if (stock.isFavorite) AccentGold else TextMuted,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stock.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            maxLines = 1
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stock.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        maxLines = 1
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = when (stock.market) {
-                                MarketType.KOSPI -> Color(0xFF1E3A8A)
-                                MarketType.KOSDAQ -> Color(0xFF065F46)
-                                MarketType.US -> Color(0xFF581C87)
-                                else -> Color(0xFF334155)
-                            }
+                            shape = RoundedCornerShape(8.dp),
+                            color = marketBg
                         ) {
                             Text(
                                 text = stock.market.name,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                color = marketText,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stock.symbol,
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = TextSecondary
+                            color = TextMuted
                         )
                     }
                 }
             }
 
-            // Middle: High-Contrast Gradient Sparkline (3초 즉시 인지 미니멀 차트)
+            // Middle: Smooth Clay Bezier Sparkline with Glowing Bead
             Box(
                 modifier = Modifier
-                    .width(64.dp)
-                    .height(30.dp)
-                    .padding(horizontal = 2.dp)
+                    .width(62.dp)
+                    .height(34.dp)
+                    .clayRecessed(cornerRadius = 12.dp, baseColor = ClaySurfaceRecessed.copy(alpha = 0.7f))
+                    .padding(horizontal = 6.dp, vertical = 5.dp)
             ) {
-                Canvas(modifier = Modifier.fillMaxWidth().height(30.dp)) {
-                    val path = Path()
-                    val fillPath = Path()
+                Canvas(modifier = Modifier.fillMaxWidth().height(24.dp)) {
                     val w = size.width
                     val h = size.height
-
-                    if (isUp) {
-                        path.moveTo(0f, h * 0.85f)
-                        path.lineTo(w * 0.35f, h * 0.65f)
-                        path.lineTo(w * 0.65f, h * 0.75f)
-                        path.lineTo(w, h * 0.15f)
-
-                        fillPath.moveTo(0f, h * 0.85f)
-                        fillPath.lineTo(w * 0.35f, h * 0.65f)
-                        fillPath.lineTo(w * 0.65f, h * 0.75f)
-                        fillPath.lineTo(w, h * 0.15f)
-                        fillPath.lineTo(w, h)
-                        fillPath.lineTo(0f, h)
-                        fillPath.close()
+                    val pts = if (sparkline.size >= 2) {
+                        val minP = sparkline.minOrNull() ?: 0.0
+                        val maxP = sparkline.maxOrNull() ?: 1.0
+                        val range = (maxP - minP).takeIf { it > 0.0 } ?: 1.0
+                        val stepX = w / (sparkline.size - 1).coerceAtLeast(1)
+                        sparkline.mapIndexed { idx, price ->
+                            val norm = ((price - minP) / range).toFloat().coerceIn(0f, 1f)
+                            Offset(idx * stepX, h * 0.86f - norm * (h * 0.70f))
+                        }
+                    } else if (isUp) {
+                        listOf(
+                            Offset(0f, h * 0.85f),
+                            Offset(w * 0.35f, h * 0.60f),
+                            Offset(w * 0.65f, h * 0.70f),
+                            Offset(w, h * 0.16f)
+                        )
                     } else {
-                        path.moveTo(0f, h * 0.15f)
-                        path.lineTo(w * 0.35f, h * 0.35f)
-                        path.lineTo(w * 0.65f, h * 0.25f)
-                        path.lineTo(w, h * 0.85f)
-
-                        fillPath.moveTo(0f, h * 0.15f)
-                        fillPath.lineTo(w * 0.35f, h * 0.35f)
-                        fillPath.lineTo(w * 0.65f, h * 0.25f)
-                        fillPath.lineTo(w, h * 0.85f)
-                        fillPath.lineTo(w, h)
-                        fillPath.lineTo(0f, h)
-                        fillPath.close()
+                        listOf(
+                            Offset(0f, h * 0.18f),
+                            Offset(w * 0.35f, h * 0.40f),
+                            Offset(w * 0.65f, h * 0.28f),
+                            Offset(w, h * 0.86f)
+                        )
                     }
-
-                    // Draw Gradient Fill Area
+                    val path = Path().apply {
+                        moveTo(pts.first().x, pts.first().y)
+                        for (i in 0 until pts.lastIndex) {
+                            val p0 = pts[i]
+                            val p1 = pts[i + 1]
+                            val mx = (p0.x + p1.x) / 2f
+                            cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
+                        }
+                    }
+                    val fillPath = Path().apply {
+                        addPath(path)
+                        lineTo(w, h)
+                        lineTo(0f, h)
+                        close()
+                    }
                     drawPath(
                         path = fillPath,
                         brush = Brush.verticalGradient(
-                            colors = listOf(trendColor.copy(alpha = 0.25f), Color.Transparent)
+                            colors = listOf(trendColor.copy(alpha = 0.22f), Color.Transparent)
                         )
                     )
-
-                    // Draw Line
                     drawPath(
                         path = path,
                         color = trendColor,
-                        style = Stroke(width = 2.5f)
+                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
                     )
+                    drawCircle(color = ClaySurfaceBright, radius = 3.dp.toPx(), center = pts.last())
+                    drawCircle(color = trendColor, radius = 2.dp.toPx(), center = pts.last())
                 }
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
-            // Right: Price (Tabular Monospace), Change Rate Heatmap Badge, Action Triggers
+            // Right: Price, Rate Pill & Tactile Clay Quick Action Spheres
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End
             ) {
                 Column(horizontalAlignment = Alignment.End) {
-                    val priceText = if (stock.market == MarketType.US) {
-                        "$%,.2f".format(stock.currentPrice)
-                    } else {
-                        "%,.0f원".format(stock.currentPrice)
+                    val priceText = when {
+                        stock.currentPrice <= 0.0 -> "조회 중..."
+                        stock.market == MarketType.US -> "$%,.2f".format(stock.currentPrice)
+                        else -> "%,.0f원".format(stock.currentPrice)
                     }
                     Text(
                         text = priceText,
                         style = TabularPriceMedium,
-                        color = TextPrimary
+                        color = if (stock.currentPrice <= 0.0) TextMuted else TextPrimary
                     )
 
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
 
-                    val changeText = "%+,.2f%%".format(stock.changeRate)
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = heatmapBg,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, trendColor.copy(alpha = 0.3f))
+                    val changeText = if (stock.currentPrice <= 0.0) "--%" else "%+,.2f%%".format(stock.changeRate)
+                    Box(
+                        modifier = Modifier
+                            .background(badgeBg, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = changeText,
                             style = TabularRateBadge,
-                            color = trendColor,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            color = trendColor
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
-                // Quick Order Trigger Button (⚡)
                 if (onQuickTrade != null) {
                     IconButton(
                         onClick = onQuickTrade,
-                        modifier = Modifier.size(30.dp).testTag("quick_trade_btn_${stock.symbol}")
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clayPill(color = ClaySky, cornerRadius = 17.dp, elevation = 3.dp)
+                            .testTag("quick_trade_btn_${stock.symbol}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = "퀵 주문",
                             tint = NeonCyan,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.width(4.dp))
                 }
 
                 IconButton(
                     onClick = onQuickAddAlert,
-                    modifier = Modifier.size(30.dp).testTag("quick_alert_btn_${stock.symbol}")
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clayPill(color = ClaySurfaceBright, cornerRadius = 17.dp, elevation = 3.dp)
+                        .testTag("quick_alert_btn_${stock.symbol}")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.NotificationsActive,
                         contentDescription = "알림 설정",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
+                        tint = BrandPrimary,
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
         }
     }
 }
-

@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ElectricBolt
@@ -30,17 +27,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,25 +42,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.StockDataManager
-import com.example.model.MarketType
 import com.example.model.RuleType
 import com.example.model.Stock
-import com.example.ui.theme.DarkBorder
-import com.example.ui.theme.DarkOledBackground
-import com.example.ui.theme.DarkSurface
-import com.example.ui.theme.DarkSurfaceVariant
-import com.example.ui.theme.IndicatorMA5
+import com.example.ui.components.ClayCard
+import com.example.ui.components.ClayIconSphere
+import com.example.ui.components.ClayPillButton
+import com.example.ui.components.RuleConditionBlueprintCanvas
+import com.example.ui.theme.BrandPrimary
+import com.example.ui.theme.ClayCanvas
+import com.example.ui.theme.ClayCoral
+import com.example.ui.theme.ClayMint
+import com.example.ui.theme.ClaySky
+import com.example.ui.theme.ClaySurface
+import com.example.ui.theme.ClaySurfaceBright
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.NeonRed
-import com.example.ui.theme.StockBlue
-import com.example.ui.theme.StockRed
 import com.example.ui.theme.TabularRateBadge
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -95,22 +90,22 @@ fun ConditionScannerScreen(
 ) {
     val presets = remember {
         listOf(
-            ScanPreset("p_elliott_3", "🌊 엘리엇 3파 급등 포착", "피보나치 1.618x 주도 상승 추진파 진입 종목", Icons.Filled.TrendingUp, NeonGreen, RuleType.ELLIOTT_WAVE_3_IMPULSE, 0.0),
-            ScanPreset("p_elliott_4", "🌊 엘리엇 4파 눌림목 매수", "1파 고점 상단 지지선에서 반등 준비 종목", Icons.Filled.ShowChart, NeonCyan, RuleType.ELLIOTT_WAVE_4_PULLBACK, 0.0),
-            ScanPreset("p1", "골든크로스 발생", "5일 이평선이 20일 이평선을 상향 돌파한 종목", Icons.Filled.TrendingUp, NeonGreen, RuleType.MA_GOLDEN_CROSS, 0.0, 5, 20),
-            ScanPreset("p2", "RSI 30 이하 과매도", "단기 과매도 구간으로 기술적 반등 유력 종목", Icons.Filled.Bolt, NeonAmber, RuleType.RSI_OVERSOLD, 35.0),
-            ScanPreset("p3", "거래량 2배 폭증", "최근 20일 평균 대비 거래량이 200% 이상 급증", Icons.Filled.ElectricBolt, NeonCyan, RuleType.VOLUME_SURGE, 1.8),
-            ScanPreset("p4", "볼린저밴드 하단 터치", "하단 밴드 지지선에서 저가 매수세 유입 구간", Icons.Filled.FilterAlt, NeonCyan, RuleType.BOLLINGER_LOWER_TOUCH, 0.0),
-            ScanPreset("p5", "당일 +2.5% 이상 급등", "장중 강한 모멘텀으로 전일 대비 급등 중인 종목", Icons.Filled.TrendingUp, NeonGreen, RuleType.CHANGE_RATE_SURGE, 2.0),
-            ScanPreset("p6", "데드크로스 경고", "5일선이 20일선을 하향 이탈한 하락 전환 종목", Icons.Filled.Warning, NeonRed, RuleType.MA_DEAD_CROSS, 0.0, 5, 20)
+            ScanPreset("p_elliott_3", "🌊 엘리엇 3파 급등 포착", "피보나치 1.618x 주도 상승 추진파 진입", Icons.Filled.TrendingUp, NeonGreen, RuleType.ELLIOTT_WAVE_3_IMPULSE, 0.0),
+            ScanPreset("p_elliott_4", "🌊 엘리엇 4파 눌림목 매수", "1파 고점 상단 지지선 반등 준비", Icons.Filled.ShowChart, NeonCyan, RuleType.ELLIOTT_WAVE_4_PULLBACK, 0.0),
+            ScanPreset("p1", "골든크로스 발생", "5일 이평선이 20일선 상향 돌파", Icons.Filled.TrendingUp, NeonGreen, RuleType.MA_GOLDEN_CROSS, 0.0, 5, 20),
+            ScanPreset("p2", "RSI 30 이하 과매도", "단기 과매도 반등 유력 구간", Icons.Filled.Bolt, NeonAmber, RuleType.RSI_OVERSOLD, 35.0),
+            ScanPreset("p3", "거래량 2배 폭증", "평균 대비 거래량 200% 급증", Icons.Filled.ElectricBolt, NeonCyan, RuleType.VOLUME_SURGE, 1.8),
+            ScanPreset("p4", "볼린저밴드 하단 터치", "하단 지지선 저가 매수세 유입", Icons.Filled.FilterAlt, NeonCyan, RuleType.BOLLINGER_LOWER_TOUCH, 0.0),
+            ScanPreset("p5", "당일 +2.5% 이상 급등", "강한 장중 모멘텀 급등 종목", Icons.Filled.TrendingUp, NeonGreen, RuleType.CHANGE_RATE_SURGE, 2.0),
+            ScanPreset("p6", "데드크로스 경고", "5일선이 20일선 하향 이탈", Icons.Filled.Warning, NeonRed, RuleType.MA_DEAD_CROSS, 0.0, 5, 20)
         )
     }
 
     var selectedPreset by remember { mutableStateOf(presets.first()) }
     var scanResults by remember { mutableStateOf<List<Pair<Stock, String>>>(emptyList()) }
+    val candleVersion by dataManager.candleVersion.collectAsStateWithLifecycle()
 
-    // Run initial scan
-    remember(selectedPreset) {
+    LaunchedEffect(selectedPreset, candleVersion) {
         scanResults = dataManager.runPresetScan(
             selectedPreset.ruleType,
             selectedPreset.threshold,
@@ -122,11 +117,10 @@ fun ConditionScannerScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(DarkOledBackground)
+            .background(ClayCanvas)
             .padding(16.dp)
             .testTag("condition_scanner_screen")
     ) {
-        // Header
         Text(
             text = "실시간 온디바이스 조건 검색기",
             style = MaterialTheme.typography.headlineSmall,
@@ -134,93 +128,103 @@ fun ConditionScannerScreen(
             color = TextPrimary
         )
         Text(
-            text = "기술적 지표 및 가격 돌파 조건을 만족하는 종목을 기기 내부에서 실시간 탐색합니다.",
+            text = "선택한 패턴 도해를 기준으로 기기 내부에서 즉시 종목을 포착합니다.",
             fontSize = 12.sp,
             color = TextSecondary,
-            modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
+            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
         )
 
-        // Presets horizontal list
+        // Presets Horizontal Carousel
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(vertical = 4.dp)
         ) {
             items(presets) { preset ->
                 val isSelected = preset.id == selectedPreset.id
-                Card(
+                ClayCard(
                     modifier = Modifier
-                        .width(180.dp)
-                        .clickable {
-                            selectedPreset = preset
-                            scanResults = dataManager.runPresetScan(
-                                preset.ruleType,
-                                preset.threshold,
-                                preset.param1,
-                                preset.param2
-                            )
-                        }
+                        .width(184.dp)
                         .testTag("preset_card_${preset.id}"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) DarkSurfaceVariant else DarkSurface
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        if (isSelected) NeonCyan else DarkBorder
-                    )
+                    cornerRadius = 20.dp,
+                    baseColor = if (isSelected) ClaySky else ClaySurface,
+                    elevation = if (isSelected) 7.dp else 4.dp,
+                    accentBorder = if (isSelected) BrandPrimary else null,
+                    onClick = {
+                        selectedPreset = preset
+                        scanResults = dataManager.runPresetScan(
+                            preset.ruleType,
+                            preset.threshold,
+                            preset.param1,
+                            preset.param2
+                        )
+                    },
+                    contentPadding = PaddingValues(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = preset.icon,
-                                contentDescription = null,
-                                tint = preset.iconColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = preset.title,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = if (isSelected) NeonCyan else TextPrimary
-                            )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ClayIconSphere(color = preset.iconColor, size = 28.dp) {
+                            Icon(imageVector = preset.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = preset.description,
-                            fontSize = 11.sp,
-                            color = TextSecondary,
-                            maxLines = 2
+                            text = preset.title,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = if (isSelected) BrandPrimary else TextPrimary,
+                            maxLines = 1
                         )
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = preset.description,
+                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        maxLines = 2
+                    )
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Drawing UX: Visual Blueprint of Selected Scan Pattern
+        ClayCard(
+            cornerRadius = 20.dp,
+            baseColor = ClaySurfaceBright,
+            elevation = 5.dp,
+            contentPadding = PaddingValues(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            RuleConditionBlueprintCanvas(
+                ruleType = selectedPreset.ruleType,
+                thresholdValue = selectedPreset.threshold,
+                param1 = selectedPreset.param1,
+                param2 = selectedPreset.param2,
+                modifier = Modifier.fillMaxWidth().height(72.dp)
+            )
         }
 
         // Action & Scan Status Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .padding(vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "포착 결과: ",
-                    fontSize = 13.sp,
-                    color = TextSecondary
-                )
-                Text(
-                    text = "${scanResults.size}개 종목",
-                    fontSize = 14.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = NeonCyan
-                )
+                Text(text = "포착 결과 ", fontSize = 13.sp, color = TextSecondary)
+                Surface(shape = RoundedCornerShape(10.dp), color = ClaySky) {
+                    Text(
+                        text = "${scanResults.size}개 종목",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BrandPrimary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
             }
 
-            Button(
+            ClayPillButton(
                 onClick = {
                     scanResults = dataManager.runPresetScan(
                         selectedPreset.ruleType,
@@ -229,128 +233,99 @@ fun ConditionScannerScreen(
                         selectedPreset.param2
                     )
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                containerColor = BrandPrimary,
+                contentColor = Color.White,
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 modifier = Modifier.testTag("refresh_scan_btn")
             ) {
-                Icon(imageVector = Icons.Filled.Search, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("실시간 재스캔", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Icon(imageVector = Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(5.dp))
+                Text("실시간 재스캔", fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
 
-        // Matched Stock List
         if (scanResults.isEmpty()) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        tint = TextMuted,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "현재 조건에 부합하는 종목이 없습니다.",
-                        fontSize = 14.sp,
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = "시세가 변동되면 자동으로 조건이 재검사됩니다.",
-                        fontSize = 12.sp,
-                        color = TextMuted
-                    )
+                ClayCard(cornerRadius = 24.dp, baseColor = ClaySurfaceBright, elevation = 6.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(12.dp)) {
+                        ClayIconSphere(color = BrandPrimary, size = 48.dp) {
+                            Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(text = "현재 조건에 부합하는 종목이 없습니다.", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text(text = "시세가 변동되면 자동으로 조건이 재검사됩니다.", fontSize = 12.sp, color = TextMuted)
+                    }
                 }
             }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 items(scanResults) { (stock, message) ->
-                    Card(
+                    ClayCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelectStock(stock) }
                             .testTag("scan_result_item_${stock.symbol}"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = DarkSurface),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, DarkBorder)
+                        cornerRadius = 22.dp,
+                        baseColor = ClaySurface,
+                        elevation = 6.dp,
+                        onClick = { onSelectStock(stock) },
+                        contentPadding = PaddingValues(14.dp)
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = stock.name,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = TextPrimary
-                                    )
+                                    Text(text = stock.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = DarkSurfaceVariant
-                                    ) {
+                                    Surface(shape = RoundedCornerShape(8.dp), color = ClaySky) {
                                         Text(
                                             text = stock.market.name,
                                             fontSize = 9.sp,
-                                            fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.Bold,
-                                            color = NeonCyan,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                            color = BrandPrimary,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
                                 }
-
                                 Spacer(modifier = Modifier.height(4.dp))
-
-                                Text(
-                                    text = message,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = NeonGreen
-                                )
+                                Text(text = message, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = NeonGreen)
                             }
 
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = "%,.0f원".format(stock.currentPrice),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = TextPrimary
-                                )
-                                Text(
-                                    text = "%+,.2f%%".format(stock.changeRate),
-                                    style = TabularRateBadge,
-                                    color = if (stock.isRising) NeonGreen else NeonRed
-                                )
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
+                                Text(text = "%,.0f원".format(stock.currentPrice), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
                                 Surface(
-                                    onClick = { onAddAlertForRule(stock, selectedPreset.ruleType) },
                                     shape = RoundedCornerShape(8.dp),
-                                    color = NeonCyan
+                                    color = if (stock.isRising) ClayMint else ClayCoral
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Icon(imageVector = Icons.Filled.NotificationsActive, contentDescription = null, tint = Color.Black, modifier = Modifier.size(12.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("알림 등록", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
+                                    Text(
+                                        text = "%+,.2f%%".format(stock.changeRate),
+                                        style = TabularRateBadge,
+                                        color = if (stock.isRising) NeonGreen else NeonRed,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                ClayPillButton(
+                                    onClick = { onAddAlertForRule(stock, selectedPreset.ruleType) },
+                                    containerColor = BrandPrimary,
+                                    contentColor = Color.White,
+                                    cornerRadius = 12.dp,
+                                    elevation = 3.dp,
+                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Filled.NotificationsActive, contentDescription = null, modifier = Modifier.size(12.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("알림 등록", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -360,4 +335,3 @@ fun ConditionScannerScreen(
         }
     }
 }
-

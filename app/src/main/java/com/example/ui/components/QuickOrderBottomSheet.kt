@@ -1,9 +1,6 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -12,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,8 +30,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DoubleArrow
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,18 +56,20 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.MarketType
 import com.example.model.Stock
-import com.example.ui.theme.DarkBorder
-import com.example.ui.theme.DarkOledBackground
-import com.example.ui.theme.DarkSurface
-import com.example.ui.theme.DarkSurfaceVariant
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.BrandPrimary
+import com.example.ui.theme.ClayCoral
+import com.example.ui.theme.ClayMint
+import com.example.ui.theme.ClayOuterShadow
+import com.example.ui.theme.ClaySky
+import com.example.ui.theme.ClaySurface
+import com.example.ui.theme.ClaySurfaceBright
+import com.example.ui.theme.ClaySurfaceRecessed
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.NeonRed
 import com.example.ui.theme.StockBlue
@@ -94,7 +92,7 @@ enum class OrderSide {
 data class OrderBookLevel(
     val price: Double,
     val volume: Int,
-    val ratio: Float, // 0.0 ~ 1.0 gauge ratio
+    val ratio: Float,
     val isAsk: Boolean
 )
 
@@ -115,7 +113,6 @@ fun QuickOrderBottomSheet(
     var orderQuantity by remember { mutableIntStateOf(10) }
     var orderExecuted by remember { mutableStateOf(false) }
 
-    // Mock realistic 5-depth order book relative to current price
     val orderBookLevels = remember(stock, orderPrice) {
         val basePrice = stock.currentPrice
         val step = if (stock.market == MarketType.US) 0.5 else if (basePrice > 100000) 500.0 else 100.0
@@ -141,16 +138,17 @@ fun QuickOrderBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = DarkSurface,
-        scrimColor = Color.Black.copy(alpha = 0.75f),
+        containerColor = ClaySurface,
+        scrimColor = TextPrimary.copy(alpha = 0.35f),
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(vertical = 10.dp)
-                    .width(40.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(DarkBorder)
+                    .padding(vertical = 12.dp)
+                    .width(46.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(ClayOuterShadow)
             )
         },
         modifier = modifier.testTag("quick_order_bottom_sheet")
@@ -177,17 +175,14 @@ fun QuickOrderBottomSheet(
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = DarkSurfaceVariant
-                        ) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(shape = RoundedCornerShape(8.dp), color = ClaySky) {
                             Text(
                                 text = stock.symbol,
                                 fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = NeonCyan,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                fontWeight = FontWeight.Bold,
+                                color = BrandPrimary,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -205,249 +200,244 @@ fun QuickOrderBottomSheet(
                             onDismiss()
                         }
                     },
-                    modifier = Modifier.size(32.dp).testTag("close_order_sheet_btn")
+                    modifier = Modifier
+                        .size(36.dp)
+                        .claySurface(cornerRadius = 18.dp, baseColor = ClaySurfaceBright, elevation = 4.dp)
+                        .testTag("close_order_sheet_btn")
                 ) {
                     Icon(imageVector = Icons.Default.Close, contentDescription = "닫기", tint = TextMuted)
                 }
             }
 
-            // 2. Buy / Sell Tab Buttons (High-contrast Neon)
+            // 2. 3D Segmented Buy / Sell Clay Toggle
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(DarkOledBackground)
-                    .padding(4.dp),
+                    .clayRecessed(cornerRadius = 20.dp, baseColor = ClaySurfaceRecessed)
+                    .padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Buy Tab (Neon Green)
                 val isBuy = selectedSide == OrderSide.BUY
-                Surface(
+                ClayChip(
+                    selected = isBuy,
                     onClick = {
                         selectedSide = OrderSide.BUY
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isBuy) NeonGreen else Color.Transparent,
+                    selectedColor = NeonGreen,
+                    unselectedColor = Color.Transparent,
+                    selectedContentColor = Color.White,
+                    unselectedContentColor = TextSecondary,
+                    cornerRadius = 15.dp,
+                    contentPadding = PaddingValues(vertical = 11.dp),
                     modifier = Modifier.weight(1f).testTag("tab_buy")
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp)) {
-                        Text(
-                            text = "매수 (BUY)",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = if (isBuy) Color.Black else TextSecondary
-                        )
-                    }
+                    Text(text = "매수 (BUY)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
 
-                // Sell Tab (Electric Red)
                 val isSell = selectedSide == OrderSide.SELL
-                Surface(
+                ClayChip(
+                    selected = isSell,
                     onClick = {
                         selectedSide = OrderSide.SELL
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSell) NeonRed else Color.Transparent,
+                    selectedColor = NeonRed,
+                    unselectedColor = Color.Transparent,
+                    selectedContentColor = Color.White,
+                    unselectedContentColor = TextSecondary,
+                    cornerRadius = 15.dp,
+                    contentPadding = PaddingValues(vertical = 11.dp),
                     modifier = Modifier.weight(1f).testTag("tab_sell")
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp)) {
-                        Text(
-                            text = "매도 (SELL)",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = if (isSell) Color.White else TextSecondary
-                        )
-                    }
+                    Text(text = "매도 (SELL)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
 
-            // 3. Mini Order Book (호가창 Depth Gauge)
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = DarkOledBackground),
-                border = androidx.compose.foundation.BorderStroke(1.dp, DarkBorder),
-                modifier = Modifier.fillMaxWidth()
+            // 3. Recessed Clay Mini Order Book
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clayRecessed(cornerRadius = 22.dp, baseColor = ClaySurfaceRecessed.copy(alpha = 0.85f))
+                    .padding(12.dp)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("호가 (매도잔량)", fontSize = 11.sp, color = TextMuted)
-                        Text("수량 잔량 게이지", fontSize = 11.sp, color = TextMuted)
-                        Text("호가 (매수잔량)", fontSize = 11.sp, color = TextMuted)
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("호가 (매도잔량)", fontSize = 11.sp, color = TextMuted)
+                    Text("수량 잔량 게이지", fontSize = 11.sp, color = TextMuted)
+                    Text("호가 (매수잔량)", fontSize = 11.sp, color = TextMuted)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
 
-                    // Asks (매도호가 3개)
-                    orderBookLevels.first.takeLast(3).forEach { ask ->
-                        OrderBookRow(
-                            level = ask,
-                            isSelected = orderPrice == ask.price,
-                            onSelectPrice = {
-                                orderPrice = ask.price
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                        )
-                    }
+                orderBookLevels.first.takeLast(3).forEach { ask ->
+                    OrderBookRow(
+                        level = ask,
+                        isSelected = orderPrice == ask.price,
+                        onSelectPrice = {
+                            orderPrice = ask.price
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    )
+                }
 
-                    // Divider / Current Price Marker
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                            .background(DarkSurfaceVariant, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("현재가", fontSize = 11.sp, color = TextSecondary)
-                        Text(
-                            text = if (stock.market == MarketType.US) "$%,.2f".format(stock.currentPrice) else "%,.0f원".format(stock.currentPrice),
-                            style = TabularPriceMedium,
-                            color = if (stock.isRising) NeonGreen else NeonRed
-                        )
-                        Text(
-                            text = "%+,.2f%%".format(stock.changeRate),
-                            style = TabularRateBadge,
-                            color = if (stock.isRising) NeonGreen else NeonRed
-                        )
-                    }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp)
+                        .claySurface(cornerRadius = 12.dp, baseColor = ClaySurfaceBright, elevation = 3.dp)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("현재가", fontSize = 11.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = if (stock.market == MarketType.US) "$%,.2f".format(stock.currentPrice) else "%,.0f원".format(stock.currentPrice),
+                        style = TabularPriceMedium,
+                        color = if (stock.isRising) NeonGreen else NeonRed
+                    )
+                    Text(
+                        text = "%+,.2f%%".format(stock.changeRate),
+                        style = TabularRateBadge,
+                        color = if (stock.isRising) NeonGreen else NeonRed
+                    )
+                }
 
-                    // Bids (매수호가 3개)
-                    orderBookLevels.second.take(3).forEach { bid ->
-                        OrderBookRow(
-                            level = bid,
-                            isSelected = orderPrice == bid.price,
-                            onSelectPrice = {
-                                orderPrice = bid.price
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                        )
-                    }
+                orderBookLevels.second.take(3).forEach { bid ->
+                    OrderBookRow(
+                        level = bid,
+                        isSelected = orderPrice == bid.price,
+                        onSelectPrice = {
+                            orderPrice = bid.price
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    )
                 }
             }
 
-            // 4. Price & Quantity Stepper Control
+            // 4. Clay Price & Quantity Stepper Cards
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Price Stepper
-                Card(
+                ClayCard(
                     modifier = Modifier.weight(1.2f),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = DarkSurfaceVariant),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkBorder)
+                    cornerRadius = 20.dp,
+                    baseColor = ClaySurfaceBright,
+                    elevation = 5.dp,
+                    contentPadding = PaddingValues(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text("주문 단가", fontSize = 11.sp, color = TextSecondary)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Text("주문 단가", fontSize = 11.sp, color = TextSecondary)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val step = if (stock.market == MarketType.US) 0.5 else if (orderPrice > 100000) 500.0 else 100.0
+                                orderPrice = (orderPrice - step).coerceAtLeast(1.0)
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed)
                         ) {
-                            IconButton(
-                                onClick = {
-                                    val step = if (stock.market == MarketType.US) 0.5 else if (orderPrice > 100000) 500.0 else 100.0
-                                    orderPrice = (orderPrice - step).coerceAtLeast(1.0)
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(Icons.Default.Remove, contentDescription = "감소", tint = TextPrimary)
-                            }
-                            Text(
-                                text = if (stock.market == MarketType.US) "$%,.2f".format(orderPrice) else "%,.0f".format(orderPrice),
-                                style = TabularPriceMedium,
-                                color = TextPrimary
-                            )
-                            IconButton(
-                                onClick = {
-                                    val step = if (stock.market == MarketType.US) 0.5 else if (orderPrice > 100000) 500.0 else 100.0
-                                    orderPrice += step
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "증가", tint = TextPrimary)
-                            }
+                            Icon(Icons.Default.Remove, contentDescription = "감소", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                        }
+                        Text(
+                            text = if (stock.market == MarketType.US) "$%,.2f".format(orderPrice) else "%,.0f".format(orderPrice),
+                            style = TabularPriceMedium,
+                            color = TextPrimary
+                        )
+                        IconButton(
+                            onClick = {
+                                val step = if (stock.market == MarketType.US) 0.5 else if (orderPrice > 100000) 500.0 else 100.0
+                                orderPrice += step
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "증가", tint = TextPrimary, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
 
-                // Quantity Stepper
-                Card(
+                ClayCard(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = DarkSurfaceVariant),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkBorder)
+                    cornerRadius = 20.dp,
+                    baseColor = ClaySurfaceBright,
+                    elevation = 5.dp,
+                    contentPadding = PaddingValues(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text("주문 수량", fontSize = 11.sp, color = TextSecondary)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Text("주문 수량", fontSize = 11.sp, color = TextSecondary)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = {
+                                orderQuantity = (orderQuantity - 5).coerceAtLeast(1)
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed)
                         ) {
-                            IconButton(
-                                onClick = {
-                                    orderQuantity = (orderQuantity - 5).coerceAtLeast(1)
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(Icons.Default.Remove, contentDescription = "수량 감소", tint = TextPrimary)
-                            }
-                            Text(
-                                text = "${orderQuantity}주",
-                                style = TabularPriceMedium,
-                                color = TextPrimary
-                            )
-                            IconButton(
-                                onClick = {
-                                    orderQuantity += 5
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "수량 증가", tint = TextPrimary)
-                            }
+                            Icon(Icons.Default.Remove, contentDescription = "수량 감소", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                        }
+                        Text(
+                            text = "${orderQuantity}주",
+                            style = TabularPriceMedium,
+                            color = TextPrimary
+                        )
+                        IconButton(
+                            onClick = {
+                                orderQuantity += 5
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "수량 증가", tint = TextPrimary, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
             }
 
-            // Quick Percentage Chips (10%, 25%, 50%, 100%)
+            // Quick Percentage Clay Chips
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(10 to "10%", 25 to "25%", 50 to "50%", 100 to "최대").forEach { (qty, label) ->
                     val isSelected = orderQuantity == qty
-                    Surface(
+                    ClayChip(
+                        selected = isSelected,
                         onClick = {
                             orderQuantity = qty
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         },
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isSelected) NeonCyan.copy(alpha = 0.2f) else DarkSurfaceVariant,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) NeonCyan else DarkBorder),
+                        selectedColor = BrandPrimary,
+                        unselectedColor = ClaySurfaceBright,
+                        selectedContentColor = Color.White,
+                        unselectedContentColor = TextSecondary,
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(vertical = 8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp)) {
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) NeonCyan else TextSecondary
-                            )
-                        }
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
                     }
                 }
             }
@@ -468,7 +458,7 @@ fun QuickOrderBottomSheet(
                 )
             }
 
-            // 5. 'Slide to Execute' (스와이프하여 즉시 주문) Interactive Slider
+            // 5. Claymorphic Slide-to-Execute Pill Track
             if (!orderExecuted) {
                 SlideToExecuteSlider(
                     side = selectedSide,
@@ -484,12 +474,13 @@ fun QuickOrderBottomSheet(
                     }
                 )
             } else {
-                // Success Confirmation State
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (selectedSide == OrderSide.BUY) NeonGreen.copy(alpha = 0.15f) else NeonRed.copy(alpha = 0.15f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedSide == OrderSide.BUY) NeonGreen else NeonRed),
-                    modifier = Modifier.fillMaxWidth().height(56.dp)
+                ClayCard(
+                    cornerRadius = 22.dp,
+                    baseColor = if (selectedSide == OrderSide.BUY) ClayMint else ClayCoral,
+                    elevation = 5.dp,
+                    accentBorder = if (selectedSide == OrderSide.BUY) NeonGreen else NeonRed,
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier.fillMaxWidth().height(58.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
@@ -522,69 +513,47 @@ private fun OrderBookRow(
     isSelected: Boolean,
     onSelectPrice: () -> Unit
 ) {
-    val bgGauageColor = if (level.isAsk) NeonRed.copy(alpha = 0.15f) else NeonGreen.copy(alpha = 0.15f)
+    val bgGaugeColor = if (level.isAsk) NeonRed.copy(alpha = 0.14f) else NeonGreen.copy(alpha = 0.14f)
     val textColor = if (level.isAsk) StockRed else StockBlue
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (isSelected) DarkSurfaceVariant else Color.Transparent)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (isSelected) ClaySurfaceBright else Color.Transparent)
             .clickable { onSelectPrice() }
             .padding(vertical = 2.dp)
     ) {
-        // Horizontal depth gauge bar fill
         Box(
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(level.ratio)
                 .align(if (level.isAsk) Alignment.CenterEnd else Alignment.CenterStart)
-                .clip(RoundedCornerShape(3.dp))
-                .background(bgGauageColor)
+                .clip(RoundedCornerShape(6.dp))
+                .background(bgGaugeColor)
         )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (level.isAsk) {
-                Text(
-                    text = "%,.0f".format(level.price),
-                    style = TabularOrderBook,
-                    color = textColor
-                )
-                Text(
-                    text = "${level.volume}",
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = TextMuted
-                )
+                Text(text = "%,.0f".format(level.price), style = TabularOrderBook, color = textColor)
+                Text(text = "${level.volume}", fontSize = 11.sp, color = TextMuted)
                 Text("-", fontSize = 11.sp, color = Color.Transparent)
             } else {
                 Text("-", fontSize = 11.sp, color = Color.Transparent)
-                Text(
-                    text = "${level.volume}",
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = TextMuted
-                )
-                Text(
-                    text = "%,.0f".format(level.price),
-                    style = TabularOrderBook,
-                    color = textColor
-                )
+                Text(text = "${level.volume}", fontSize = 11.sp, color = TextMuted)
+                Text(text = "%,.0f".format(level.price), style = TabularOrderBook, color = textColor)
             }
         }
     }
 }
 
-/**
- * Slide-to-Execute interactive drag bar
- */
 @Composable
 fun SlideToExecuteSlider(
     side: OrderSide,
@@ -592,7 +561,6 @@ fun SlideToExecuteSlider(
     modifier: Modifier = Modifier
 ) {
     var offsetX by remember { mutableFloatStateOf(0f) }
-    val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
 
     val primaryColor = if (side == OrderSide.BUY) NeonGreen else NeonRed
@@ -601,44 +569,39 @@ fun SlideToExecuteSlider(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(58.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(DarkOledBackground)
-            .border(1.dp, primaryColor.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+            .height(60.dp)
+            .clayRecessed(cornerRadius = 30.dp, baseColor = ClaySurfaceRecessed, accentBorder = primaryColor.copy(alpha = 0.45f))
+            .clip(RoundedCornerShape(30.dp))
             .testTag("slide_to_execute_container")
     ) {
-        val widthPx = with(density) { (maxWidth - 58.dp).toPx() }
-
-        // Slider Track Background Gradient
+        val widthPx = with(density) { (maxWidth - 60.dp).toPx() }
         val progress = (offsetX / widthPx).coerceIn(0f, 1f)
+
         Box(
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(progress)
                 .background(
                     Brush.horizontalGradient(
-                        colors = listOf(primaryColor.copy(alpha = 0.1f), primaryColor.copy(alpha = 0.4f))
+                        colors = listOf(primaryColor.copy(alpha = 0.14f), primaryColor.copy(alpha = 0.35f))
                     )
                 )
         )
 
-        // Center Hint Label
         Text(
             text = actionText,
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
-            color = TextPrimary.copy(alpha = (1f - progress * 0.8f).coerceAtLeast(0.2f)),
+            color = TextPrimary.copy(alpha = (1f - progress * 0.7f).coerceAtLeast(0.25f)),
             modifier = Modifier.align(Alignment.Center)
         )
 
-        // Draggable Handle Pill
         Box(
             modifier = Modifier
                 .offset { IntOffset(offsetX.roundToInt(), 0) }
-                .size(56.dp)
-                .padding(4.dp)
-                .clip(CircleShape)
-                .background(primaryColor)
+                .size(60.dp)
+                .padding(5.dp)
+                .clayPill(color = primaryColor, cornerRadius = 25.dp, elevation = 6.dp)
                 .draggable(
                     orientation = Orientation.Horizontal,
                     state = rememberDraggableState { delta ->
@@ -662,7 +625,7 @@ fun SlideToExecuteSlider(
             Icon(
                 imageVector = Icons.Default.DoubleArrow,
                 contentDescription = "밀어서 주문",
-                tint = if (side == OrderSide.BUY) Color.Black else Color.White,
+                tint = Color.White,
                 modifier = Modifier.size(24.dp)
             )
         }

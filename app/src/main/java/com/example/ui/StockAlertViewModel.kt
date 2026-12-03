@@ -8,7 +8,8 @@ import com.example.data.StockRepository
 import com.example.data.local.StockDatabase
 import com.example.model.AlertHistory
 import com.example.model.AlertRule
-import com.example.model.ChartTimeframe
+import com.example.model.MarketIndex
+import com.example.model.MarketSyncStatus
 import com.example.model.RuleType
 import com.example.model.Stock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,9 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     val dataManager = StockDataManager(application, repository)
 
     val stocks: StateFlow<List<Stock>> = dataManager.stocks
+    val marketIndices: StateFlow<List<MarketIndex>> = dataManager.marketIndices
+    val sparklines: StateFlow<Map<String, List<Double>>> = dataManager.sparklines
+    val syncStatus: StateFlow<MarketSyncStatus> = dataManager.syncStatus
     val isMonitoring: StateFlow<Boolean> = dataManager.isMonitoring
     val latestAlert: StateFlow<AlertHistory?> = dataManager.latestAlertEvent
 
@@ -76,6 +80,18 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
 
     fun toggleMonitoring() {
         dataManager.toggleMonitoring()
+    }
+
+    fun refreshMarketData() {
+        dataManager.refreshNow()
+    }
+
+    fun clearCooldownNotice() {
+        dataManager.clearCooldownNotice()
+    }
+
+    suspend fun searchAndAddRemoteStock(query: String): List<Stock> {
+        return dataManager.searchAndAddStock(query)
     }
 
     fun toggleFavorite(symbol: String) {

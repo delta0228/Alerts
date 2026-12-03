@@ -1,22 +1,26 @@
 package com.example.data
 
 import android.content.Context
+import com.example.data.remote.MarketDataRemoteSource
 import com.example.engine.RuleEvaluationEngine
 import com.example.engine.TechnicalAnalysisEngine
 import com.example.model.AlertHistory
 import com.example.model.AlertRule
-import com.example.model.Candle
 import com.example.model.CalculatedCandle
 import com.example.model.ChartTimeframe
+import com.example.model.MarketIndex
+import com.example.model.MarketSyncStatus
 import com.example.model.MarketType
-import com.example.model.RuleCategory
 import com.example.model.RuleScope
 import com.example.model.RuleType
 import com.example.model.Stock
 import com.example.notification.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,20 +28,49 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.random.Random
 
 class StockDataManager(
     private val context: Context,
-    private val repository: StockRepository
+    private val repository: StockRepository,
+    private val remoteSource: MarketDataRemoteSource = MarketDataRemoteSource()
 ) {
-    private val scope = CoroutineScope(Dispatchers.Default + Job())
+    companion object {
+        const val AUTO_REFRESH_INTERVAL_MS = 2L * 60L * 60L * 1000L // 2 hours
+        const val MANUAL_REFRESH_COOLDOWN_MS = 5L * 60L * 1000L   // 5 minutes
+        private const val PREFS_NAME = "market_sync_prefs"
+        private const val KEY_LAST_SYNC_MS = "last_sync_millis"
+        private const val KEY_CACHED_INDICES = "cached_indices"
+    }
+
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val notificationHelper = NotificationHelper(context)
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _stocks = MutableStateFlow<List<Stock>>(emptyList())
     val stocks: StateFlow<List<Stock>> = _stocks.asStateFlow()
 
-    private val candleCache = ConcurrentHashMap<String, MutableMap<String, List<CalculatedCandle>>>()
+    private val _marketIndices = MutableStateFlow<List<MarketIndex>>(emptyList())
+    val marketIndices: StateFlow<List<MarketIndex>> = _marketIndices.asStateFlow()
+
+    private val _sparklines = MutableStateFlow<Map<String, List<Double>>>(emptyMap())
+    val sparklines: StateFlow<Map<String, List<Double>>> = _sparklines.asStateFlow()
+
+    private val _syncStatus = MutableStateFlow(MarketSyncStatus(isLoading = false))
+    val syncStatus: StateFlow<MarketSyncStatus> = _syncStatus.asStateFlow()
+
+    private val candleCache = ConcurrentHashMap<String, MutableMap<String, CachedCandleSeries>>()
+
+    private val _candleVersion = MutableStateFlow(0L)
+    val candleVersion: StateFlow<Long> = _candleVersion.asStateFlow()
+
+    private val _isCandleLoading = MutableStateFlow(false)
+    val isCandleLoading: StateFlow<Boolean> = _isCandleLoading.asStateFlow()
+
+    private val _candleError = MutableStateFlow<String?>(null)
+    val candleError: StateFlow<String?> = _candleError.asStateFlow()
 
     private val _isMonitoring = MutableStateFlow(true)
     val isMonitoring: StateFlow<Boolean> = _isMonitoring.asStateFlow()
@@ -45,40 +78,73 @@ class StockDataManager(
     private val _latestAlertEvent = MutableStateFlow<AlertHistory?>(null)
     val latestAlertEvent: StateFlow<AlertHistory?> = _latestAlertEvent.asStateFlow()
 
+    private val inFlightCandleKeys = ConcurrentHashMap.newKeySet<String>()
+
+    private data class CachedCandleSeries(
+        val candles: List<CalculatedCandle>,
+        val fetchedAtMillis: Long
+    )
+
     init {
         scope.launch {
-            initSeedStocks()
-            startRealtimeMarketSimulation()
+            initWatchlistAndRules()
+            val lastSyncMs = prefs.getLong(KEY_LAST_SYNC_MS, 0L)
+            val cachedIndices = loadCachedIndices()
+            if (cachedIndices.isNotEmpty()) {
+                _marketIndices.value = cachedIndices
+            }
+
+            val now = System.currentTimeMillis()
+            val hasValidPrices = _stocks.value.isNotEmpty() && _stocks.value.all { it.currentPrice > 0.0 }
+            val needsInitialFetch = lastSyncMs == 0L ||
+                (now - lastSyncMs) >= AUTO_REFRESH_INTERVAL_MS ||
+                !hasValidPrices ||
+                cachedIndices.isEmpty()
+
+            if (needsInitialFetch) {
+                refreshAllMarketData()
+                prefetchBaseCandlesForScanner()
+            } else {
+                _syncStatus.value = MarketSyncStatus(
+                    isLoading = false,
+                    lastUpdatedMillis = lastSyncMs,
+                    nextAutoRefreshMillis = lastSyncMs + AUTO_REFRESH_INTERVAL_MS,
+                    errorMessage = null,
+                    cooldownNotice = null,
+                    isLiveConnected = true
+                )
+            }
+
+            startAutoRefreshLoop()
             startConditionMonitoringEngine()
         }
     }
 
-    private suspend fun initSeedStocks() {
-        val initialStocks = listOf(
-            Stock("005930", "삼성전자", MarketType.KOSPI, 74800.0, 1200.0, 1.63, 73900.0, 75200.0, 73800.0, 73600.0, 14230500, 1060000000000L, isFavorite = true),
-            Stock("000660", "SK하이닉스", MarketType.KOSPI, 186500.0, 5500.0, 3.04, 182000.0, 187800.0, 181500.0, 181000.0, 4850200, 905000000000L, isFavorite = true),
-            Stock("373220", "LG에너지솔루션", MarketType.KOSPI, 394500.0, -4500.0, -1.13, 399000.0, 401000.0, 393000.0, 399000.0, 320100, 127000000000L),
-            Stock("005380", "현대차", MarketType.KOSPI, 248500.0, 3500.0, 1.43, 246000.0, 251000.0, 245000.0, 245000.0, 890400, 221000000000L),
-            Stock("035420", "NAVER", MarketType.KOSPI, 178200.0, -2100.0, -1.16, 180500.0, 181200.0, 177500.0, 180300.0, 612400, 109000000000L, isFavorite = true),
-            Stock("068270", "셀트리온", MarketType.KOSPI, 192400.0, 2800.0, 1.48, 190000.0, 194000.0, 189500.0, 189600.0, 720300, 138000000000L),
-            Stock("247540", "에코프로비엠", MarketType.KOSDAQ, 168500.0, -5200.0, -2.99, 174000.0, 175200.0, 167000.0, 173700.0, 1205000, 205000000000L, isFavorite = true),
-            Stock("035720", "카카오", MarketType.KOSPI, 41200.0, -400.0, -0.96, 416500.0, 41900.0, 40950.0, 41600.0, 954000, 39500000000L),
-            Stock("005490", "POSCO홀딩스", MarketType.KOSPI, 362000.0, 4000.0, 1.12, 359000.0, 365000.0, 358000.0, 358000.0, 412000, 149000000000L),
-            Stock("086520", "에코프로", MarketType.KOSDAQ, 84300.0, -3100.0, -3.55, 87600.0, 88200.0, 83900.0, 87400.0, 1850000, 158000000000L),
-            Stock("NVDA", "엔비디아 (NVIDIA)", MarketType.US, 128.50, 4.20, 3.38, 125.00, 129.20, 124.80, 124.30, 42100000, 5400000000L, isFavorite = true),
-            Stock("AAPL", "애플 (Apple)", MarketType.US, 224.80, 1.60, 0.72, 223.50, 225.40, 222.90, 223.20, 31200000, 7000000000L),
-            Stock("TSLA", "테슬라 (Tesla)", MarketType.US, 215.30, -6.80, -3.06, 221.00, 222.50, 214.00, 222.10, 58400000, 12600000000L)
-        )
-
-        _stocks.value = initialStocks
-        repository.insertStocks(initialStocks)
-
-        // Generate initial candles for all stocks
-        initialStocks.forEach { stock ->
-            generateCandlesForStock(stock)
+    private suspend fun initWatchlistAndRules() {
+        val persistedStocks = repository.allStocks.first()
+        val watchlist = if (persistedStocks.isNotEmpty()) {
+            persistedStocks
+        } else {
+            val defaultWatchlist = listOf(
+                Stock("005930", "삼성전자", MarketType.KOSPI, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 100L, isFavorite = true),
+                Stock("000660", "SK하이닉스", MarketType.KOSPI, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 99L, isFavorite = true),
+                Stock("373220", "LG에너지솔루션", MarketType.KOSPI, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 98L),
+                Stock("005380", "현대차", MarketType.KOSPI, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 97L),
+                Stock("035420", "NAVER", MarketType.KOSPI, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 96L, isFavorite = true),
+                Stock("068270", "셀트리온", MarketType.KOSPI, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 95L),
+                Stock("247540", "에코프로비엠", MarketType.KOSDAQ, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 94L, isFavorite = true),
+                Stock("035720", "카카오", MarketType.KOSPI, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 93L),
+                Stock("005490", "POSCO홀딩스", MarketType.KOSPI, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 92L),
+                Stock("086520", "에코프로", MarketType.KOSDAQ, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 91L),
+                Stock("NVDA", "엔비디아 (NVIDIA)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 90L, isFavorite = true),
+                Stock("AAPL", "애플 (Apple)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 89L),
+                Stock("TSLA", "테슬라 (Tesla)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 88L)
+            )
+            repository.insertStocks(defaultWatchlist)
+            defaultWatchlist
         }
+        _stocks.value = watchlist
 
-        // Insert initial default sample alert rules if empty
         val existingRules = repository.allRules.first()
         if (existingRules.isEmpty()) {
             val sampleRules = listOf(
@@ -92,16 +158,6 @@ class StockDataManager(
                     param1 = 5,
                     param2 = 20,
                     cooldownMinutes = 15
-                ),
-                AlertRule(
-                    name = "SK하이닉스 188,000원 돌파 알림",
-                    scope = RuleScope.SPECIFIC,
-                    targetSymbol = "000660",
-                    targetSymbolName = "SK하이닉스",
-                    timeframe = ChartTimeframe.M5,
-                    ruleType = RuleType.PRICE_ABOVE,
-                    thresholdValue = 187000.0,
-                    cooldownMinutes = 30
                 ),
                 AlertRule(
                     name = "코스피 전체 RSI 30 이하 과매도 포착",
@@ -124,164 +180,281 @@ class StockDataManager(
         }
     }
 
-    fun getCandles(symbol: String, timeframe: ChartTimeframe, customDays: Int = 1): List<CalculatedCandle> {
-        val key = if (timeframe == ChartTimeframe.CUSTOM_DAYS) "CUSTOM_DAYS_$customDays" else timeframe.name
-        val stockMap = candleCache.getOrPut(symbol) { ConcurrentHashMap() }
-        return stockMap.getOrPut(key) {
-            val stock = _stocks.value.find { it.symbol == symbol } ?: return emptyList()
-            generateCandles(stock, timeframe, customDays)
+    /**
+     * Manual refresh trigger with 5-minute cooldown enforcement.
+     * Note: If initial connection failed (not yet live-connected or invalid prices), retries are allowed immediately.
+     */
+    fun refreshNow() {
+        val currentStatus = _syncStatus.value
+        if (currentStatus.isLoading) return
+
+        val lastSync = currentStatus.lastUpdatedMillis
+        val hasValidQuotes = _stocks.value.any { it.currentPrice > 0.0 }
+        if (lastSync != null && currentStatus.isLiveConnected && hasValidQuotes) {
+            val elapsed = System.currentTimeMillis() - lastSync
+            if (elapsed in 0 until MANUAL_REFRESH_COOLDOWN_MS) {
+                val remainSec = ((MANUAL_REFRESH_COOLDOWN_MS - elapsed) + 999L) / 1000L
+                val mins = remainSec / 60L
+                val secs = remainSec % 60L
+                val msg = if (mins > 0) {
+                    "수동 갱신은 5분마다 가능합니다. (${mins}분 ${secs}초 후 다시 시도)"
+                } else {
+                    "수동 갱신은 5분마다 가능합니다. (${secs}초 후 다시 시도)"
+                }
+                _syncStatus.value = currentStatus.copy(cooldownNotice = msg)
+                return
+            }
+        }
+
+        _syncStatus.value = currentStatus.copy(cooldownNotice = null)
+        scope.launch {
+            refreshAllMarketData()
+            prefetchBaseCandlesForScanner(forceRefresh = true)
         }
     }
 
-    private fun generateCandlesForStock(stock: Stock) {
-        ChartTimeframe.values().forEach { tf ->
-            val candles = generateCandles(stock, tf, 1)
-            candleCache.getOrPut(stock.symbol) { ConcurrentHashMap() }[tf.name] = candles
+    fun clearCooldownNotice() {
+        if (_syncStatus.value.cooldownNotice != null) {
+            _syncStatus.value = _syncStatus.value.copy(cooldownNotice = null)
         }
     }
 
-    private fun generateCandles(stock: Stock, timeframe: ChartTimeframe, customDays: Int = 1): List<CalculatedCandle> {
-        val count = 80
-        val basePrice = stock.prevClosePrice
-        val now = System.currentTimeMillis()
-        val effectiveMinutes = if (timeframe == ChartTimeframe.CUSTOM_DAYS) {
-            customDays.coerceAtLeast(1) * 1440
-        } else {
-            timeframe.minutes
-        }
-        val intervalMs = effectiveMinutes * 60 * 1000L
-        val rawCandles = mutableListOf<Candle>()
+    suspend fun refreshAllMarketData() {
+        val currentList = _stocks.value
+        if (currentList.isEmpty()) return
 
-        val volatilityFactor = when (timeframe) {
-            ChartTimeframe.M1 -> 0.005
-            ChartTimeframe.M5 -> 0.008
-            ChartTimeframe.M15 -> 0.012
-            ChartTimeframe.H1 -> 0.018
-            ChartTimeframe.DAILY -> 0.025
-            ChartTimeframe.D2 -> 0.030
-            ChartTimeframe.D3 -> 0.035
-            ChartTimeframe.D5 -> 0.042
-            ChartTimeframe.D10 -> 0.055
-            ChartTimeframe.WEEKLY -> 0.045
-            ChartTimeframe.MONTHLY -> 0.075
-            ChartTimeframe.YEARLY -> 0.120
-            ChartTimeframe.CUSTOM_DAYS -> (0.025 * kotlin.math.sqrt(customDays.toDouble().coerceAtLeast(1.0))).coerceIn(0.025, 0.12)
-        }
-
-        val volumeMultiplier = when (timeframe) {
-            ChartTimeframe.M1, ChartTimeframe.M5 -> 1.0
-            ChartTimeframe.M15 -> 2.5
-            ChartTimeframe.H1 -> 8.0
-            ChartTimeframe.DAILY -> 25.0
-            ChartTimeframe.D2 -> 45.0
-            ChartTimeframe.D3 -> 65.0
-            ChartTimeframe.D5 -> 100.0
-            ChartTimeframe.D10 -> 180.0
-            ChartTimeframe.WEEKLY -> 120.0
-            ChartTimeframe.MONTHLY -> 500.0
-            ChartTimeframe.YEARLY -> 4000.0
-            ChartTimeframe.CUSTOM_DAYS -> (25.0 * customDays.coerceAtLeast(1)).coerceAtLeast(25.0)
-        }
-
-        var currentClose = basePrice * (0.88 + Random.nextDouble() * 0.12)
-        for (i in count downTo 0) {
-            val time = now - (i * intervalMs)
-            val volatility = currentClose * volatilityFactor
-            val open = currentClose
-            val delta = (Random.nextDouble() - 0.485) * volatility * 2
-            val close = (open + delta).coerceAtLeast(1.0)
-            val high = maxOf(open, close) + Random.nextDouble() * volatility
-            val low = minOf(open, close) - Random.nextDouble() * volatility
-            val baseVol = ((stock.volume / count) * volumeMultiplier).toLong().coerceAtLeast(100L)
-            val volume = (Random.nextDouble(0.5, 2.5) * baseVol).toLong().coerceAtLeast(100L)
-
-            rawCandles.add(
-                Candle(
-                    timestamp = time,
-                    open = open,
-                    high = high,
-                    low = low,
-                    close = close,
-                    volume = volume
-                )
-            )
-            currentClose = close
-        }
-
-        // Align latest candle with stock current price
-        val last = rawCandles.last()
-        rawCandles[rawCandles.lastIndex] = last.copy(
-            close = stock.currentPrice,
-            high = maxOf(last.high, stock.currentPrice),
-            low = minOf(last.low, stock.currentPrice)
+        _syncStatus.value = _syncStatus.value.copy(
+            isLoading = true,
+            errorMessage = null,
+            cooldownNotice = null
         )
+        val semaphore = Semaphore(4)
 
-        return TechnicalAnalysisEngine.calculateIndicators(rawCandles)
+        try {
+            val (quoteResults, indexResults) = coroutineScope {
+                val stockJobs = currentList.map { stock ->
+                    async {
+                        semaphore.withPermit {
+                            remoteSource.fetchLiveQuote(stock)
+                        }
+                    }
+                }
+                val indexDefs = listOf(
+                    "^KS11" to "KOSPI",
+                    "^KQ11" to "KOSDAQ",
+                    "^IXIC" to "NASDAQ",
+                    "^GSPC" to "S&P 500"
+                )
+                val indexJobs = indexDefs.map { (sym, title) ->
+                    async {
+                        semaphore.withPermit {
+                            remoteSource.fetchMarketIndex(sym, title)
+                        }
+                    }
+                }
+                stockJobs.awaitAll() to indexJobs.awaitAll()
+            }
+
+            val sparkMap = _sparklines.value.toMutableMap()
+            var successCount = 0
+            val updatedStocks = currentList.mapIndexed { index, oldStock ->
+                val snapshot = quoteResults.getOrNull(index)
+                if (snapshot != null) {
+                    successCount++
+                    if (snapshot.sparkline.isNotEmpty()) {
+                        sparkMap[oldStock.symbol] = snapshot.sparkline
+                    }
+                    snapshot.stock.copy(isFavorite = oldStock.isFavorite)
+                } else {
+                    oldStock
+                }
+            }
+
+            if (successCount > 0) {
+                _stocks.value = updatedStocks
+                _sparklines.value = sparkMap
+                repository.insertStocks(updatedStocks)
+                updateLatestCandlePrices(updatedStocks)
+            }
+
+            val validIndices = indexResults.filterNotNull()
+            if (validIndices.isNotEmpty()) {
+                _marketIndices.value = validIndices
+                saveCachedIndices(validIndices)
+            }
+
+            if (successCount > 0 || validIndices.isNotEmpty()) {
+                val syncedAt = System.currentTimeMillis()
+                prefs.edit().putLong(KEY_LAST_SYNC_MS, syncedAt).apply()
+                _syncStatus.value = MarketSyncStatus(
+                    isLoading = false,
+                    lastUpdatedMillis = syncedAt,
+                    nextAutoRefreshMillis = syncedAt + AUTO_REFRESH_INTERVAL_MS,
+                    errorMessage = null,
+                    cooldownNotice = null,
+                    isLiveConnected = true
+                )
+            } else {
+                _syncStatus.value = _syncStatus.value.copy(
+                    isLoading = false,
+                    errorMessage = "시세를 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.",
+                    isLiveConnected = false
+                )
+            }
+        } catch (e: Exception) {
+            _syncStatus.value = _syncStatus.value.copy(
+                isLoading = false,
+                errorMessage = "시세 동기화 오류: ${e.message ?: "연결 실패"}",
+                isLiveConnected = false
+            )
+        }
+    }
+
+    private suspend fun prefetchBaseCandlesForScanner(forceRefresh: Boolean = false) {
+        val currentList = _stocks.value
+        val semaphore = Semaphore(3)
+        coroutineScope {
+            currentList.map { stock ->
+                async {
+                    semaphore.withPermit {
+                        ensureCandlesLoaded(stock.symbol, ChartTimeframe.M5, 1, forceRefresh = forceRefresh)
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    private fun updateLatestCandlePrices(updatedStocks: List<Stock>) {
+        var changed = false
+        updatedStocks.forEach { stock ->
+            if (stock.currentPrice <= 0.0) return@forEach
+            val map = candleCache[stock.symbol] ?: return@forEach
+            map.forEach { (key, series) ->
+                if (series.candles.isNotEmpty()) {
+                    val raw = series.candles.map { it.candle }.toMutableList()
+                    val last = raw.last()
+                    raw[raw.lastIndex] = last.copy(
+                        close = stock.currentPrice,
+                        high = maxOf(last.high, stock.currentPrice),
+                        low = minOf(last.low, stock.currentPrice)
+                    )
+                    map[key] = series.copy(candles = TechnicalAnalysisEngine.calculateIndicators(raw))
+                    changed = true
+                }
+            }
+        }
+        if (changed) {
+            _candleVersion.value++
+        }
+    }
+
+    private fun cacheKey(timeframe: ChartTimeframe, customDays: Int): String {
+        return if (timeframe == ChartTimeframe.CUSTOM_DAYS) "CUSTOM_DAYS_$customDays" else timeframe.name
+    }
+
+    fun getCandles(symbol: String, timeframe: ChartTimeframe, customDays: Int = 1): List<CalculatedCandle> {
+        val key = cacheKey(timeframe, customDays)
+        val cached = candleCache[symbol]?.get(key)?.candles
+        if (!cached.isNullOrEmpty()) return cached
+
+        val flightKey = "${symbol}_$key"
+        if (inFlightCandleKeys.add(flightKey)) {
+            scope.launch {
+                try {
+                    ensureCandlesLoaded(symbol, timeframe, customDays)
+                } finally {
+                    inFlightCandleKeys.remove(flightKey)
+                }
+            }
+        }
+        return emptyList()
+    }
+
+    private fun getCachedCandlesOrNull(symbol: String, timeframe: ChartTimeframe, customDays: Int = 1): List<CalculatedCandle> {
+        return candleCache[symbol]?.get(cacheKey(timeframe, customDays))?.candles.orEmpty()
+    }
+
+    suspend fun ensureCandlesLoaded(
+        symbol: String,
+        timeframe: ChartTimeframe,
+        customDays: Int = 1,
+        forceRefresh: Boolean = false
+    ): List<CalculatedCandle> {
+        val key = cacheKey(timeframe, customDays)
+        val existing = candleCache[symbol]?.get(key)
+        val ttlMs = if (timeframe.minutes < 1440) MANUAL_REFRESH_COOLDOWN_MS else AUTO_REFRESH_INTERVAL_MS
+        val now = System.currentTimeMillis()
+
+        if (!forceRefresh && existing != null && existing.candles.isNotEmpty() && (now - existing.fetchedAtMillis) < ttlMs) {
+            return existing.candles
+        }
+
+        val stock = _stocks.value.find { it.symbol == symbol } ?: return existing?.candles ?: emptyList()
+        _isCandleLoading.value = true
+        _candleError.value = null
+
+        return try {
+            val raw = remoteSource.fetchCandles(stock, timeframe, customDays)
+            if (raw.isNotEmpty()) {
+                val calculated = TechnicalAnalysisEngine.calculateIndicators(raw)
+                candleCache.getOrPut(symbol) { ConcurrentHashMap() }[key] =
+                    CachedCandleSeries(calculated, System.currentTimeMillis())
+                _candleVersion.value++
+                _isCandleLoading.value = false
+                calculated
+            } else {
+                _isCandleLoading.value = false
+                if (existing?.candles.isNullOrEmpty()) {
+                    _candleError.value = "해당 주기의 실제 차트 데이터를 가져오지 못했습니다."
+                }
+                existing?.candles ?: emptyList()
+            }
+        } catch (e: Exception) {
+            _isCandleLoading.value = false
+            _candleError.value = "차트 데이터 로드 실패: ${e.message ?: "네트워크 오류"}"
+            existing?.candles ?: emptyList()
+        }
+    }
+
+    suspend fun searchAndAddStock(query: String): List<Stock> {
+        val remoteMatches = remoteSource.searchRemoteStocks(query)
+        if (remoteMatches.isNotEmpty()) {
+            val existingSymbols = _stocks.value.map { it.symbol }.toSet()
+            val newOnes = remoteMatches.filter { it.symbol !in existingSymbols }
+            if (newOnes.isNotEmpty()) {
+                val merged = _stocks.value + newOnes
+                _stocks.value = merged
+                repository.insertStocks(newOnes)
+            }
+        }
+        return remoteMatches
     }
 
     /**
-     * Real-time tick oscillation simulation loop
+     * 2-hour periodic auto-refresh loop when monitoring is active
      */
-    private fun startRealtimeMarketSimulation() {
+    private fun startAutoRefreshLoop() {
         scope.launch {
             while (isActive) {
-                delay(2500) // Update tick every 2.5s
-                val currentList = _stocks.value
-                if (currentList.isEmpty()) continue
-
-                val updatedList = currentList.map { stock ->
-                    val tickDelta = (Random.nextDouble() - 0.49) * (stock.currentPrice * 0.0025)
-                    val newPrice = (stock.currentPrice + tickDelta).let {
-                        if (stock.market == MarketType.US) (it * 100).toLong() / 100.0
-                        else ((it / 100).toLong() * 100).toDouble()
-                    }
-                    val newChangePrice = newPrice - stock.prevClosePrice
-                    val newChangeRate = (newChangePrice / stock.prevClosePrice) * 100
-                    val newHigh = maxOf(stock.highPrice, newPrice)
-                    val newLow = minOf(stock.lowPrice, newPrice)
-                    val volIncrement = Random.nextLong(100, 3000)
-
-                    stock.copy(
-                        currentPrice = newPrice,
-                        changePrice = newChangePrice,
-                        changeRate = newChangeRate,
-                        highPrice = newHigh,
-                        lowPrice = newLow,
-                        volume = stock.volume + volIncrement
-                    )
-                }
-
-                _stocks.value = updatedList
-
-                // Update latest candle in cache
-                updatedList.forEach { stock ->
-                    val map = candleCache[stock.symbol] ?: return@forEach
-                    map.forEach { (tf, candles) ->
-                        if (candles.isNotEmpty()) {
-                            val lastCalculated = candles.last()
-                            val updatedLastCandle = lastCalculated.candle.copy(
-                                close = stock.currentPrice,
-                                high = maxOf(lastCalculated.candle.high, stock.currentPrice),
-                                low = minOf(lastCalculated.candle.low, stock.currentPrice),
-                                volume = lastCalculated.candle.volume + 50
-                            )
-                            val mutableList = candles.toMutableList()
-                            mutableList[mutableList.lastIndex] = lastCalculated.copy(candle = updatedLastCandle)
-                            map[tf] = TechnicalAnalysisEngine.calculateIndicators(mutableList.map { it.candle })
-                        }
-                    }
+                delay(60_000L) // Check every minute without hitting network
+                if (!_isMonitoring.value) continue
+                val lastSync = _syncStatus.value.lastUpdatedMillis ?: 0L
+                val elapsed = System.currentTimeMillis() - lastSync
+                if (elapsed >= AUTO_REFRESH_INTERVAL_MS) {
+                    refreshAllMarketData()
+                    prefetchBaseCandlesForScanner(forceRefresh = true)
                 }
             }
         }
     }
 
     /**
-     * Continuous Condition Monitoring Engine loop
+     * Continuous Condition Monitoring Engine loop (evaluates cached data in memory)
      */
     private fun startConditionMonitoringEngine() {
         scope.launch {
             while (isActive) {
-                delay(4000) // Evaluate rules every 4s
+                delay(10_000L)
                 if (!_isMonitoring.value) continue
 
                 val activeRules = repository.getActiveRules()
@@ -292,7 +465,9 @@ class StockDataManager(
 
                 for (rule in activeRules) {
                     for (stock in currentStocks) {
-                        val candles = getCandles(stock.symbol, rule.timeframe)
+                        if (stock.currentPrice <= 0.0) continue
+                        val candles = getCachedCandlesOrNull(stock.symbol, rule.timeframe)
+                        if (candles.isEmpty()) continue
                         val alertHistory = RuleEvaluationEngine.evaluateRule(
                             rule = rule,
                             stock = stock,
@@ -301,7 +476,6 @@ class StockDataManager(
                         )
 
                         if (alertHistory != null) {
-                            // Rule triggered!
                             val insertedId = repository.insertHistory(alertHistory)
                             repository.updateRuleLastTriggered(rule.id, now)
 
@@ -312,6 +486,28 @@ class StockDataManager(
                     }
                 }
             }
+        }
+    }
+
+    private fun saveCachedIndices(indices: List<MarketIndex>) {
+        val serialized = indices.joinToString(";") { idx ->
+            val spark = idx.sparkline.joinToString(",")
+            "${idx.symbol}|${idx.title}|${idx.price}|${idx.changeRate}|$spark"
+        }
+        prefs.edit().putString(KEY_CACHED_INDICES, serialized).apply()
+    }
+
+    private fun loadCachedIndices(): List<MarketIndex> {
+        val raw = prefs.getString(KEY_CACHED_INDICES, null) ?: return emptyList()
+        return raw.split(";").mapNotNull { entry ->
+            val parts = entry.split("|")
+            if (parts.size < 4) return@mapNotNull null
+            val symbol = parts[0]
+            val title = parts[1]
+            val price = parts[2].toDoubleOrNull() ?: return@mapNotNull null
+            val rate = parts[3].toDoubleOrNull() ?: 0.0
+            val spark = parts.getOrNull(4)?.split(",")?.mapNotNull { it.toDoubleOrNull() }.orEmpty()
+            MarketIndex(symbol, title, price, rate, spark)
         }
     }
 
@@ -335,7 +531,7 @@ class StockDataManager(
     }
 
     /**
-     * Run manual full-market scan for preset or rule
+     * Run manual full-market scan on cached M5 candles
      */
     fun runPresetScan(ruleType: RuleType, threshold: Double, param1: Int = 5, param2: Int = 20): List<Pair<Stock, String>> {
         val results = mutableListOf<Pair<Stock, String>>()
@@ -349,7 +545,9 @@ class StockDataManager(
         )
 
         _stocks.value.forEach { stock ->
+            if (stock.currentPrice <= 0.0) return@forEach
             val candles = getCandles(stock.symbol, ChartTimeframe.M5)
+            if (candles.isEmpty()) return@forEach
             val alert = RuleEvaluationEngine.evaluateRule(dummyRule, stock, candles)
             if (alert != null) {
                 results.add(stock to alert.message)
