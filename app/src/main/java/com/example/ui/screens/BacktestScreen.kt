@@ -77,12 +77,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ai.AgentGenerationState
 import com.example.data.StockDataManager
+import com.example.engine.AttachedModulePipeline
 import com.example.engine.BacktestConfig
 import com.example.engine.BacktestEngine
 import com.example.engine.BacktestResult
 import com.example.engine.BacktestTrade
+import com.example.engine.BuiltInConditionModules
 import com.example.engine.EquityPoint
+import com.example.engine.LogicalCombinator
+import com.example.engine.ModularConditionSpec
 import com.example.engine.StrategyPreset
 import com.example.model.AlertRule
 import com.example.model.ChartTimeframe
@@ -95,6 +100,7 @@ import com.example.ui.components.ClayCard
 import com.example.ui.components.ClayChip
 import com.example.ui.components.ClayIconSphere
 import com.example.ui.components.ClayPillButton
+import com.example.ui.components.ModularStrategyBuilderCard
 import com.example.ui.components.RuleConditionBlueprintCanvas
 import com.example.ui.components.WinRateDonutGaugeCanvas
 import com.example.ui.components.clayPill
@@ -139,6 +145,17 @@ fun BacktestScreen(
     dataManager: StockDataManager,
     initialStock: Stock? = null,
     initialRuleType: RuleType? = null,
+    availableModules: List<ModularConditionSpec> = BuiltInConditionModules.ALL,
+    attachedModuleIds: List<String> = listOf(BuiltInConditionModules.RSI_30_MODULE.id),
+    pipelineCombinator: LogicalCombinator = LogicalCombinator.AND,
+    agentState: AgentGenerationState = AgentGenerationState.Idle,
+    onToggleModuleAttached: (String) -> Unit = {},
+    onSelectExclusiveModule: (String) -> Unit = {},
+    onSetPipelineCombinator: (LogicalCombinator) -> Unit = {},
+    onSaveCustomModule: (ModularConditionSpec) -> Unit = {},
+    onDeleteCustomModule: (String) -> Unit = {},
+    onGenerateModuleWithAgent: (String) -> Unit = {},
+    onClearAgentState: () -> Unit = {},
     onSaveRule: (AlertRule) -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -156,7 +173,7 @@ fun BacktestScreen(
     }
 
     var selectedTimeframe by remember { mutableStateOf(ChartTimeframe.M5) }
-    var selectedRuleType by remember { mutableStateOf(initialRuleType ?: RuleType.MA_GOLDEN_CROSS) }
+    var selectedRuleType by remember { mutableStateOf(initialRuleType ?: RuleType.RSI_OVERSOLD) }
     var param1 by remember { mutableIntStateOf(5) }
     var param2 by remember { mutableIntStateOf(20) }
     var thresholdValue by remember { mutableDoubleStateOf(30.0) }
@@ -167,9 +184,18 @@ fun BacktestScreen(
     var exitOnOpposite by remember { mutableStateOf(true) }
     val initialCapital by remember { mutableDoubleStateOf(10_000_000.0) }
 
-    var isConfigExpanded by remember { mutableStateOf(true) }
-    var selectedPresetId by remember { mutableStateOf<String?>("ma_golden_cross") }
+    var isConfigExpanded by remember { mutableStateOf(false) }
+    var selectedPresetId by remember { mutableStateOf<String?>("rsi_oversold_bounce") }
+    var useModularPipeline by remember { mutableStateOf(true) }
     var backtestResult by remember { mutableStateOf<BacktestResult?>(null) }
+
+    val attachedModules = remember(availableModules, attachedModuleIds) {
+        attachedModuleIds.mapNotNull { id -> availableModules.find { it.id == id } }
+            .ifEmpty { listOf(BuiltInConditionModules.RSI_30_MODULE) }
+    }
+    val activePipeline = remember(attachedModules, pipelineCombinator) {
+        AttachedModulePipeline(modules = attachedModules, combinator = pipelineCombinator)
+    }
 
     LaunchedEffect(stocks) {
         val updated = stocks.find { it.symbol == selectedStock.symbol }
@@ -178,11 +204,31 @@ fun BacktestScreen(
         }
     }
 
+    LaunchedEffect(initialRuleType) {
+        if (initialRuleType != null) {
+            val mappedModuleId = when (initialRuleType) {
+                RuleType.RSI_OVERSOLD -> BuiltInConditionModules.RSI_30_MODULE.id
+                RuleType.MA_GOLDEN_CROSS -> BuiltInConditionModules.MA_GOLDEN_CROSS_MODULE.id
+                RuleType.BOLLINGER_LOWER_TOUCH -> BuiltInConditionModules.BOLLINGER_LOWER_MODULE.id
+                RuleType.VOLUME_SURGE -> BuiltInConditionModules.VOLUME_SURGE_MODULE.id
+                RuleType.CHANGE_RATE_PLUNGE -> BuiltInConditionModules.PLUNGE_DIP_MODULE.id
+                else -> null
+            }
+            if (mappedModuleId != null) {
+                onSelectExclusiveModule(mappedModuleId)
+                useModularPipeline = true
+            } else {
+                useModularPipeline = false
+            }
+        }
+    }
+
     fun executeBacktest() {
+        val effectiveRule = attachedModules.firstOrNull()?.linkedRuleType ?: selectedRuleType
         val config = BacktestConfig(
             symbol = selectedStock.symbol,
             timeframe = selectedTimeframe,
-            ruleType = selectedRuleType,
+            ruleType = effectiveRule,
             thresholdValue = thresholdValue,
             param1 = param1,
             param2 = param2,
@@ -196,12 +242,28 @@ fun BacktestScreen(
         coroutineScope.launch {
             val candles = dataManager.ensureCandlesLoaded(selectedStock.symbol, selectedTimeframe)
             if (candles.isNotEmpty()) {
-                backtestResult = BacktestEngine.runBacktest(selectedStock, candles, config)
+                backtestResult = if (useModularPipeline) {
+                    BacktestEngine.runBacktest(selectedStock, candles, config, module = activePipeline)
+                } else {
+                    BacktestEngine.runBacktest(selectedStock, candles, config)
+                }
             }
         }
     }
 
-    LaunchedEffect(selectedStock.symbol, selectedTimeframe) {
+    LaunchedEffect(agentState) {
+        if (agentState is AgentGenerationState.Success) {
+            useModularPipeline = true
+            takeProfitPct = agentState.module.recommendedTakeProfitPct
+            stopLossPct = agentState.module.recommendedStopLossPct
+            maxHoldBars = agentState.module.recommendedMaxHoldBars
+            exitOnOpposite = agentState.module.exitOnOppositeSignal
+            selectedPresetId = null
+            executeBacktest()
+        }
+    }
+
+    LaunchedEffect(selectedStock.symbol, selectedTimeframe, attachedModuleIds, pipelineCombinator, useModularPipeline) {
         executeBacktest()
     }
 
@@ -297,8 +359,55 @@ fun BacktestScreen(
                         stopLossPct = preset.stopLossPct
                         maxHoldBars = preset.maxHoldBars
                         exitOnOpposite = preset.exitOnOpposite
+                        useModularPipeline = true
+                        val presetModuleId = when (preset.id) {
+                            "rsi_oversold_bounce" -> BuiltInConditionModules.RSI_30_MODULE.id
+                            "ma_golden_cross" -> BuiltInConditionModules.MA_GOLDEN_CROSS_MODULE.id
+                            "bollinger_lower_reversal" -> BuiltInConditionModules.BOLLINGER_LOWER_MODULE.id
+                            "volume_surge_breakout" -> BuiltInConditionModules.VOLUME_SURGE_MODULE.id
+                            "plunge_dip_buying" -> BuiltInConditionModules.PLUNGE_DIP_MODULE.id
+                            else -> BuiltInConditionModules.RSI_30_MODULE.id
+                        }
+                        onSelectExclusiveModule(presetModuleId)
                         executeBacktest()
                     }
+                )
+
+                // 1.5 Modular Strategy Pipeline + AI Agent Generator Card
+                ModularStrategyBuilderCard(
+                    availableModules = availableModules,
+                    attachedModules = attachedModules,
+                    pipeline = activePipeline,
+                    pipelineCombinator = pipelineCombinator,
+                    agentState = agentState,
+                    onToggleModuleAttached = { moduleId ->
+                        useModularPipeline = true
+                        selectedPresetId = null
+                        onToggleModuleAttached(moduleId)
+                    },
+                    onSelectExclusiveModule = { spec ->
+                        useModularPipeline = true
+                        selectedPresetId = null
+                        onSelectExclusiveModule(spec.id)
+                    },
+                    onSetPipelineCombinator = { comb ->
+                        useModularPipeline = true
+                        onSetPipelineCombinator(comb)
+                    },
+                    onSaveCustomModule = { spec ->
+                        useModularPipeline = true
+                        selectedPresetId = null
+                        onSaveCustomModule(spec)
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                message = "'${spec.name}' 모듈이 백테스트 파이프라인에 부착되었습니다.",
+                                duration = SnackbarDuration.Short
+                            )
+                        }
+                    },
+                    onDeleteCustomModule = onDeleteCustomModule,
+                    onGenerateWithAgent = onGenerateModuleWithAgent,
+                    onClearAgentState = onClearAgentState
                 )
 
                 // 2. Configuration & Drawing UX Preview Card
@@ -470,10 +579,11 @@ fun BacktestScreen(
                                     strategies.forEach { (type, label) ->
                                         val isSelected = selectedRuleType == type
                                         ClayChip(
-                                            selected = isSelected,
+                                            selected = !useModularPipeline && selectedRuleType == type,
                                             onClick = {
                                                 selectedRuleType = type
                                                 selectedPresetId = null
+                                                useModularPipeline = false
                                             },
                                             selectedColor = BrandSecondary,
                                             unselectedColor = ClaySurfaceBright,
@@ -919,6 +1029,14 @@ private fun BacktestResultDashboard(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextSecondary
+                    )
+                    Text(
+                        text = "적용 모듈: ${result.strategyLabel}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BrandSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(

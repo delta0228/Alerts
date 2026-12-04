@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ai.configureAppCheck
 import com.example.ui.Screen
 import com.example.ui.StockAlertViewModel
 import com.example.ui.components.ClayCanvasBox
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
 
         setContent {
@@ -115,6 +117,10 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val allHistories by viewModel.allHistories.collectAsStateWithLifecycle()
     val unreadCount by viewModel.unreadCount.collectAsStateWithLifecycle()
     val showDocs by viewModel.showArchitectureDocs.collectAsStateWithLifecycle()
+    val availableModules by viewModel.availableModules.collectAsStateWithLifecycle()
+    val attachedModuleIds by viewModel.attachedModuleIds.collectAsStateWithLifecycle()
+    val pipelineCombinator by viewModel.pipelineCombinator.collectAsStateWithLifecycle()
+    val agentState by viewModel.agentState.collectAsStateWithLifecycle()
 
     if (currentScreen !is Screen.MarketWatch) {
         BackHandler {
@@ -259,6 +265,17 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 dataManager = viewModel.dataManager,
                                 initialStock = screen.stock,
                                 initialRuleType = screen.ruleType,
+                                availableModules = availableModules,
+                                attachedModuleIds = attachedModuleIds,
+                                pipelineCombinator = pipelineCombinator,
+                                agentState = agentState,
+                                onToggleModuleAttached = { viewModel.toggleModuleAttached(it) },
+                                onSelectExclusiveModule = { viewModel.setExclusiveModule(it) },
+                                onSetPipelineCombinator = { viewModel.setPipelineCombinator(it) },
+                                onSaveCustomModule = { viewModel.addOrUpdateCustomModule(it, attachExclusively = false) },
+                                onDeleteCustomModule = { viewModel.deleteCustomModule(it) },
+                                onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
+                                onClearAgentState = { viewModel.resetAgentState() },
                                 onSaveRule = { rule -> viewModel.saveRule(rule) },
                                 onNavigateBack = { viewModel.navigateTo(Screen.MarketWatch) }
                             )

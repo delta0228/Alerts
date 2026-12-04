@@ -77,7 +77,9 @@ data class BacktestResult(
     val avgHoldingBars: Double,
     val equityCurve: List<EquityPoint>,
     val trades: List<BacktestTrade>,
-    val candles: List<CalculatedCandle>
+    val candles: List<CalculatedCandle>,
+    val strategyLabel: String = config.ruleType.title,
+    val attachedModuleNames: List<String> = emptyList()
 )
 
 data class StrategyPreset(
@@ -171,16 +173,17 @@ object BacktestEngine {
     )
 
     /**
-     * Executes backtest simulation on historical candlestick series.
+     * Executes backtest simulation on historical candlestick series using any fixed-input
+     * [BacktestConditionModule] (built-in preset, composite attached modules, or AI-generated module).
      */
     fun runBacktest(
         stock: Stock,
         candles: List<CalculatedCandle>,
-        config: BacktestConfig
+        config: BacktestConfig,
+        module: BacktestConditionModule = RuleTypeAdapterModule(config)
     ): BacktestResult {
         if (candles.size < 25) {
-            // Return empty result if not enough data
-            return createEmptyResult(stock, candles, config)
+            return createEmptyResult(stock, candles, config, module)
         }
 
         var capital = config.initialCapital
@@ -203,18 +206,31 @@ object BacktestEngine {
             val prevCalculated = candles[i - 1]
             val currentCalculated = candles[i]
             val currentCandle = currentCalculated.candle
+            val lookbackStart = max(0, i - 30)
+            val lookbackSlice = candles.subList(lookbackStart, i + 1)
+
+            val barsHeldNow = if (inPosition && entryIndex >= 0) i - entryIndex else 0
+            val unrealizedPctNow = if (inPosition && entryPrice > 0.0) {
+                ((currentCandle.close - entryPrice) / entryPrice) * 100.0
+            } else {
+                0.0
+            }
+
+            val evalInput = BacktestEvaluationInput(
+                stock = stock,
+                barIndex = i,
+                prev = prevCalculated,
+                current = currentCalculated,
+                lookbackCandles = lookbackSlice,
+                inPosition = inPosition,
+                entryPrice = entryPrice,
+                barsHeld = barsHeldNow,
+                unrealizedReturnPct = unrealizedPctNow
+            )
 
             if (!inPosition) {
-                // Check Entry Signal
-                val isEntrySignal = evaluateEntrySignal(
-                    prev = prevCalculated,
-                    current = currentCalculated,
-                    ruleType = config.ruleType,
-                    param1 = config.param1,
-                    param2 = config.param2,
-                    threshold = config.thresholdValue,
-                    stock = stock
-                )
+                // Check Entry Signal through modular BacktestConditionModule
+                val isEntrySignal = module.evaluateEntry(evalInput)
 
                 if (isEntrySignal && i < candles.size - 2) {
                     // Open Long Position at current close
@@ -255,16 +271,9 @@ object BacktestEngine {
                     }
                 }
 
-                // 3. Opposite Signal Check
+                // 3. Modular Exit / Opposite Signal Check
                 if (!shouldExit && config.exitOnOppositeSignal) {
-                    val isOpposite = evaluateExitSignal(
-                        prev = prevCalculated,
-                        current = currentCalculated,
-                        entryRule = config.ruleType,
-                        param1 = config.param1,
-                        param2 = config.param2,
-                        threshold = config.thresholdValue
-                    )
+                    val isOpposite = module.evaluateExit(evalInput)
                     if (isOpposite) {
                         shouldExit = true
                         exitPrice = currentCandle.close
@@ -369,6 +378,11 @@ object BacktestEngine {
         val avgLossPct = if (lossTrades.isNotEmpty()) lossTrades.map { it.profitRatePct }.average() else 0.0
         val avgHoldingBars = if (totalTrades > 0) executedTrades.map { it.holdingBars.toDouble() }.average() else 0.0
 
+        val attachedNames = when (module) {
+            is AttachedModulePipeline -> module.modules.map { it.name }
+            else -> listOf(module.name)
+        }
+
         return BacktestResult(
             config = config,
             stock = stock,
@@ -389,158 +403,22 @@ object BacktestEngine {
             avgHoldingBars = avgHoldingBars,
             equityCurve = equityPoints,
             trades = executedTrades,
-            candles = candles
+            candles = candles,
+            strategyLabel = module.name,
+            attachedModuleNames = attachedNames
         )
-    }
-
-    private fun evaluateEntrySignal(
-        prev: CalculatedCandle,
-        current: CalculatedCandle,
-        ruleType: RuleType,
-        param1: Int,
-        param2: Int,
-        threshold: Double,
-        stock: Stock
-    ): Boolean {
-        return when (ruleType) {
-            RuleType.MA_GOLDEN_CROSS -> {
-                val prevFast = getMA(prev, param1)
-                val prevSlow = getMA(prev, param2)
-                val currFast = getMA(current, param1)
-                val currSlow = getMA(current, param2)
-                if (prevFast != null && prevSlow != null && currFast != null && currSlow != null) {
-                    prevFast <= prevSlow && currFast > currSlow
-                } else false
-            }
-
-            RuleType.MA_DEAD_CROSS -> {
-                val prevFast = getMA(prev, param1)
-                val prevSlow = getMA(prev, param2)
-                val currFast = getMA(current, param1)
-                val currSlow = getMA(current, param2)
-                if (prevFast != null && prevSlow != null && currFast != null && currSlow != null) {
-                    prevFast >= prevSlow && currFast < currSlow
-                } else false
-            }
-
-            RuleType.RSI_OVERSOLD -> {
-                val prevRsi = prev.indicators.rsi14
-                val currRsi = current.indicators.rsi14
-                if (prevRsi != null && currRsi != null) {
-                    currRsi <= threshold || (prevRsi <= threshold && currRsi > prevRsi)
-                } else false
-            }
-
-            RuleType.RSI_OVERBOUGHT -> {
-                val currRsi = current.indicators.rsi14
-                currRsi != null && currRsi >= threshold
-            }
-
-            RuleType.BOLLINGER_LOWER_TOUCH -> {
-                val lower = current.indicators.bollingerLower
-                lower != null && current.candle.low <= lower
-            }
-
-            RuleType.BOLLINGER_UPPER_BREAK -> {
-                val upper = current.indicators.bollingerUpper
-                upper != null && current.candle.high >= upper
-            }
-
-            RuleType.VOLUME_SURGE -> {
-                val avgVol = current.indicators.volumeMa20
-                if (avgVol != null && avgVol > 0) {
-                    current.candle.volume >= avgVol * threshold && current.candle.close > current.candle.open
-                } else false
-            }
-
-            RuleType.PRICE_ABOVE -> {
-                current.candle.close >= threshold && prev.candle.close < threshold
-            }
-
-            RuleType.PRICE_BELOW -> {
-                current.candle.close <= threshold && prev.candle.close > threshold
-            }
-
-            RuleType.CHANGE_RATE_SURGE -> {
-                val changeRate = ((current.candle.close - prev.candle.close) / prev.candle.close) * 100.0
-                changeRate >= threshold
-            }
-
-            RuleType.CHANGE_RATE_PLUNGE -> {
-                val changeRate = ((current.candle.close - prev.candle.close) / prev.candle.close) * 100.0
-                changeRate <= -threshold
-            }
-
-            RuleType.ELLIOTT_WAVE_3_IMPULSE -> {
-                current.candle.isBullish && current.candle.close > prev.candle.high
-            }
-
-            RuleType.ELLIOTT_WAVE_4_PULLBACK -> {
-                !prev.candle.isBullish && current.candle.isBullish && current.candle.close > prev.candle.close
-            }
-
-            RuleType.ELLIOTT_WAVE_5_TOP -> {
-                current.candle.high > prev.candle.high && !current.candle.isBullish
-            }
-        }
-    }
-
-    private fun evaluateExitSignal(
-        prev: CalculatedCandle,
-        current: CalculatedCandle,
-        entryRule: RuleType,
-        param1: Int,
-        param2: Int,
-        threshold: Double
-    ): Boolean {
-        return when (entryRule) {
-            RuleType.MA_GOLDEN_CROSS -> {
-                // Exit on Dead Cross
-                val prevFast = getMA(prev, param1)
-                val prevSlow = getMA(prev, param2)
-                val currFast = getMA(current, param1)
-                val currSlow = getMA(current, param2)
-                if (prevFast != null && prevSlow != null && currFast != null && currSlow != null) {
-                    currFast < currSlow
-                } else false
-            }
-
-            RuleType.RSI_OVERSOLD -> {
-                // Exit when RSI reaches overbought level (65+)
-                val rsi = current.indicators.rsi14
-                rsi != null && rsi >= 65.0
-            }
-
-            RuleType.BOLLINGER_LOWER_TOUCH -> {
-                // Exit when touching Upper band or middle band
-                val upper = current.indicators.bollingerUpper
-                upper != null && current.candle.high >= upper
-            }
-
-            RuleType.VOLUME_SURGE, RuleType.CHANGE_RATE_SURGE -> {
-                // Exit on bearish reversal candle
-                current.candle.close < current.candle.open && current.candle.close < prev.candle.low
-            }
-
-            else -> false
-        }
-    }
-
-    private fun getMA(candle: CalculatedCandle, period: Int): Double? {
-        return when (period) {
-            5 -> candle.indicators.ma5
-            20 -> candle.indicators.ma20
-            60 -> candle.indicators.ma60
-            120 -> candle.indicators.ma120
-            else -> candle.indicators.ma20
-        }
     }
 
     private fun createEmptyResult(
         stock: Stock,
         candles: List<CalculatedCandle>,
-        config: BacktestConfig
+        config: BacktestConfig,
+        module: BacktestConditionModule = RuleTypeAdapterModule(config)
     ): BacktestResult {
+        val attachedNames = when (module) {
+            is AttachedModulePipeline -> module.modules.map { it.name }
+            else -> listOf(module.name)
+        }
         return BacktestResult(
             config = config,
             stock = stock,
@@ -561,7 +439,9 @@ object BacktestEngine {
             avgHoldingBars = 0.0,
             equityCurve = emptyList(),
             trades = emptyList(),
-            candles = candles
+            candles = candles,
+            strategyLabel = module.name,
+            attachedModuleNames = attachedNames
         )
     }
 }
