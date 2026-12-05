@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Refresh
@@ -55,7 +57,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +83,7 @@ import com.example.ui.theme.DeskMicroLabel
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.NeonRed
+import com.example.ui.theme.NotoSansKrFontFamily
 import com.example.ui.theme.TabularPriceLarge
 import com.example.ui.theme.TabularPriceMedium
 import com.example.ui.theme.TabularRateBadge
@@ -303,7 +308,7 @@ fun MarketWatchScreen(
                 }
             }
 
-            // Collapsible Sharp Search Field
+            // Collapsible Sharp Search Field (BasicTextField with generous vertical padding — never clips Korean descenders)
             AnimatedVisibility(
                 visible = showSearchBar,
                 enter = expandVertically() + fadeIn(),
@@ -311,40 +316,69 @@ fun MarketWatchScreen(
             ) {
                 Column {
                     HorizontalDivider(thickness = 1.dp, color = ClayBorder)
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = {
-                            searchQuery = it
-                            remoteSearchHint = null
-                        },
-                        placeholder = { Text("TICKER / NAME / COIN (BTC, NVDA, 005930)", fontSize = 11.5.sp, color = TextMuted) },
-                        leadingIcon = {
-                            Icon(imageVector = Icons.Filled.Search, contentDescription = null, tint = BrandPrimary, modifier = Modifier.size(16.dp))
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = {
-                                    searchQuery = ""
-                                    remoteSearchHint = null
-                                }) {
-                                    Icon(imageVector = Icons.Filled.Clear, contentDescription = "Clear", tint = TextMuted, modifier = Modifier.size(15.dp))
-                                }
-                            }
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedContainerColor = ClaySurfaceRecessed,
-                            unfocusedContainerColor = ClaySurfaceRecessed,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary
-                        ),
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("stock_search_bar"),
-                        singleLine = true
-                    )
+                            .defaultMinSize(minHeight = 48.dp)
+                            .background(ClaySurfaceRecessed)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = BrandPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    text = "종목명 · 티커 · 코인 검색 (예: 삼성, BTC, NVDA)",
+                                    fontSize = 13.sp,
+                                    lineHeight = 20.sp,
+                                    color = TextMuted,
+                                    maxLines = 1
+                                )
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = {
+                                    searchQuery = it
+                                    remoteSearchHint = null
+                                },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontFamily = NotoSansKrFontFamily,
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = TextPrimary
+                                ),
+                                cursorBrush = SolidColor(BrandPrimary),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("stock_search_bar")
+                            )
+                        }
+                        if (searchQuery.isNotEmpty()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.Filled.Clear,
+                                contentDescription = "Clear",
+                                tint = TextMuted,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clickable {
+                                        searchQuery = ""
+                                        remoteSearchHint = null
+                                    }
+                            )
+                        }
+                    }
                 }
             }
 
