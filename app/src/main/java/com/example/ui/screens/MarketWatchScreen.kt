@@ -1,19 +1,22 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,36 +25,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoGraph
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,41 +66,32 @@ import com.example.model.MarketSyncStatus
 import com.example.model.MarketType
 import com.example.model.RuleScope
 import com.example.model.Stock
-import com.example.ui.components.ClayCard
-import com.example.ui.components.ClayChip
+import com.example.model.formatAssetPrice
 import com.example.ui.components.ClayPillButton
-import com.example.ui.components.IndexMiniSparklineCanvas
-import com.example.ui.components.PortfolioPulseDrawingCanvas
 import com.example.ui.components.QuickOrderBottomSheet
 import com.example.ui.components.StockListItem
-import com.example.ui.components.clayPill
-import com.example.ui.components.clayRecessed
-import com.example.ui.components.claySurface
 import com.example.ui.theme.BrandPrimary
-import com.example.ui.theme.ClayButter
+import com.example.ui.theme.ClayBorder
 import com.example.ui.theme.ClayCanvas
-import com.example.ui.theme.ClayCoral
-import com.example.ui.theme.ClayMint
-import com.example.ui.theme.ClaySky
 import com.example.ui.theme.ClaySurface
-import com.example.ui.theme.ClaySurfaceBright
 import com.example.ui.theme.ClaySurfaceRecessed
+import com.example.ui.theme.DeskMicroLabel
 import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.NeonRed
 import com.example.ui.theme.TabularPriceLarge
+import com.example.ui.theme.TabularPriceMedium
 import com.example.ui.theme.TabularRateBadge
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
-import com.example.data.StockDataManager
 import com.example.ui.theme.TextSecondary
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
+/**
+ * STOCKY x Orderflow — Architectural Execution Desk (Home)
+ * Deliberate editorial masthead, asymmetric 62:38 KPI hairline grid (zero cookie-cutter rounded cards),
+ * slim horizontal ticker tape, wide-tracked uppercase market tabs, and dense tabular execution rows.
+ */
 @Composable
 fun MarketWatchScreen(
     stocks: List<Stock>,
@@ -128,6 +115,7 @@ fun MarketWatchScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var showSearchBar by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var isRemoteSearching by remember { mutableStateOf(false) }
     var remoteSearchHint by remember { mutableStateOf<String?>(null) }
@@ -146,9 +134,11 @@ fun MarketWatchScreen(
         }
     }
 
-    val tabCategories = listOf("전체", "코스피", "코스닥", "해외(US)", "코인", "관심종목")
+    val tabCategories = listOf("ALL", "KOSPI", "KOSDAQ", "US", "CRYPTO", "★")
 
-    val totalActiveRules = remember(rules) { rules.count { it.isEnabled } }
+    val activeRuleCount = remember(rules) { rules.count { it.isEnabled } }
+    val risingCount = remember(stocks) { stocks.count { it.currentPrice > 0.0 && it.isRising } }
+    val loadedCount = remember(stocks) { stocks.count { it.currentPrice > 0.0 }.coerceAtLeast(stocks.size) }
 
     val activeRuleCountBySymbol = remember(stocks, rules) {
         val enabledRules = rules.filter { it.isEnabled }
@@ -190,250 +180,341 @@ fun MarketWatchScreen(
                 else -> true
             }
             val matchesSearch = searchQuery.isBlank() ||
-                    stock.name.contains(searchQuery, ignoreCase = true) ||
-                    stock.symbol.contains(searchQuery, ignoreCase = true)
+                stock.name.contains(searchQuery, ignoreCase = true) ||
+                stock.symbol.contains(searchQuery, ignoreCase = true)
             matchesTab && matchesSearch
         }
     }
 
+    val leadStock = remember(filteredStocks, stocks) {
+        filteredStocks.firstOrNull { it.currentPrice > 0.0 }
+            ?: stocks.firstOrNull { it.currentPrice > 0.0 }
+            ?: stocks.firstOrNull()
+    }
+
     Scaffold(
         containerColor = ClayCanvas,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onOpenRuleBuilder,
-                containerColor = BrandPrimary,
-                contentColor = Color.White,
-                shape = RoundedCornerShape(14.dp),
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
-                modifier = Modifier
-                    .size(52.dp)
-                    .testTag("fab_create_rule_main")
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = "새 조건 알림 생성",
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .background(ClayCanvas)
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp)
                 .testTag("market_watch_screen")
         ) {
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 1. Top Clay Status Pill & Action Pill Strip
+            // 1. Editorial Masthead Bar (no generic rounded status badges)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ClayChip(
-                    selected = isMonitoring,
-                    onClick = onToggleMonitoring,
-                    selectedColor = ClayMint,
-                    unselectedColor = ClaySurface,
-                    selectedContentColor = NeonGreen,
-                    unselectedContentColor = TextMuted,
-                    cornerRadius = 20.dp,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag("monitoring_status_badge")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    Text(
+                        text = "STOCKY",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.4.sp,
+                        color = TextPrimary
+                    )
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
-                            .background(
-                                if (isMonitoring) NeonGreen else TextMuted,
-                                CircleShape
-                            )
+                            .width(1.dp)
+                            .height(14.dp)
+                            .background(ClayBorder)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isMonitoring) "실시간 감시 중" else "감시 일시정지",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .clickable(onClick = onToggleMonitoring)
+                            .testTag("monitoring_status_badge")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .background(if (isMonitoring) BrandPrimary else TextMuted)
+                        )
+                        Text(
+                            text = if (isMonitoring) "LIVE DESK" else "PAUSED",
+                            style = DeskMicroLabel,
+                            color = if (isMonitoring) BrandPrimary else TextMuted
+                        )
+                    }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ClayPillButton(
-                        onClick = onOpenBacktest,
-                        containerColor = ClaySurfaceBright,
-                        contentColor = TextPrimary,
-                        cornerRadius = 16.dp,
-                        elevation = 4.dp,
-                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
-                        modifier = Modifier.testTag("open_backtest_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AutoGraph,
-                            contentDescription = "백테스트",
-                            tint = NeonCyan,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = "백테스트", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    ClayPillButton(
-                        onClick = onOpenConditionScanner,
-                        containerColor = ClayButter,
-                        contentColor = TextPrimary,
-                        cornerRadius = 16.dp,
-                        elevation = 4.dp,
-                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
-                        modifier = Modifier.testTag("open_scanner_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Bolt,
-                            contentDescription = "조건 검색기",
-                            tint = NeonAmber,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = "조건검색", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    IconButton(
-                        onClick = onOpenDocs,
+                    Surface(
+                        onClick = {
+                            showSearchBar = !showSearchBar
+                            if (!showSearchBar) {
+                                searchQuery = ""
+                                remoteSearchHint = null
+                            }
+                        },
+                        shape = RoundedCornerShape(4.dp),
+                        color = if (showSearchBar) BrandPrimary.copy(alpha = 0.14f) else ClaySurface,
+                        border = BorderStroke(1.dp, if (showSearchBar) BrandPrimary else ClayBorder),
                         modifier = Modifier
-                            .size(36.dp)
-                            .claySurface(cornerRadius = 18.dp, baseColor = ClaySurfaceBright, elevation = 4.dp)
-                            .testTag("open_docs_btn")
+                            .size(32.dp)
+                            .testTag("toggle_search_btn")
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Description,
-                            contentDescription = "설계 명세",
-                            tint = TextSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (showSearchBar) Icons.Filled.Clear else Icons.Filled.Search,
+                                contentDescription = "검색",
+                                tint = if (showSearchBar) BrandPrimary else TextSecondary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onRefreshNow,
+                        shape = RoundedCornerShape(4.dp),
+                        color = ClaySurface,
+                        border = BorderStroke(1.dp, ClayBorder),
+                        modifier = Modifier
+                            .size(32.dp)
+                            .testTag("refresh_quotes_btn")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (syncStatus.isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(13.dp),
+                                    color = BrandPrimary,
+                                    strokeWidth = 1.8.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = "시세 갱신",
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // 2. Live Market Watch Bento Summary Card
-            LiveMarketSummaryCard(
-                stocks = stocks,
-                syncStatus = syncStatus,
-                activeRuleCount = totalActiveRules,
-                onRefreshNow = onRefreshNow,
-                onQuickTradeClick = {
-                    activeQuickOrderStock = stocks.firstOrNull { it.currentPrice > 0.0 } ?: stocks.firstOrNull()
+            // Collapsible Sharp Search Field
+            AnimatedVisibility(
+                visible = showSearchBar,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column {
+                    HorizontalDivider(thickness = 1.dp, color = ClayBorder)
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = {
+                            searchQuery = it
+                            remoteSearchHint = null
+                        },
+                        placeholder = { Text("TICKER / NAME / COIN (BTC, NVDA, 005930)", fontSize = 11.5.sp, color = TextMuted) },
+                        leadingIcon = {
+                            Icon(imageVector = Icons.Filled.Search, contentDescription = null, tint = BrandPrimary, modifier = Modifier.size(16.dp))
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = {
+                                    searchQuery = ""
+                                    remoteSearchHint = null
+                                }) {
+                                    Icon(imageVector = Icons.Filled.Clear, contentDescription = "Clear", tint = TextMuted, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedContainerColor = ClaySurfaceRecessed,
+                            unfocusedContainerColor = ClaySurfaceRecessed,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("stock_search_bar"),
+                        singleLine = true
+                    )
                 }
-            )
+            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(thickness = 1.dp, color = ClayBorder)
 
-            // 3. Live Market Indices Strip
+            // 2. Asymmetric 62:38 Orderflow Architectural KPI Desk (hairline divided, zero card bloat)
+            if (leadStock != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .background(ClaySurface)
+                ) {
+                    // Left Dominant Focus Cell (62%)
+                    Column(
+                        modifier = Modifier
+                            .weight(1.62f)
+                            .clickable { onSelectStock(leadStock) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "LEAD FLOW",
+                                style = DeskMicroLabel,
+                                color = TextMuted
+                            )
+                            Text(
+                                text = leadStock.symbol,
+                                style = DeskMicroLabel,
+                                color = BrandPrimary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = formatAssetPrice(leadStock.currentPrice, leadStock.market),
+                            style = TabularPriceLarge.copy(fontSize = 24.sp),
+                            color = TextPrimary,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        val leadColor = if (leadStock.isRising) NeonGreen else if (leadStock.isFalling) NeonRed else TextMuted
+                        Text(
+                            text = "${leadStock.name}  ${if (leadStock.changeRate >= 0) "+" else ""}${"%.2f".format(leadStock.changeRate)}%",
+                            style = TabularRateBadge.copy(fontSize = 11.5.sp),
+                            color = leadColor,
+                            maxLines = 1
+                        )
+                    }
+
+                    VerticalDivider(thickness = 1.dp, color = ClayBorder)
+
+                    // Right Stacked Telemetry Column (38%)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(text = "MOMENTUM", style = DeskMicroLabel)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "$risingCount/$loadedCount",
+                                style = TabularPriceMedium.copy(fontSize = 15.sp),
+                                color = if (risingCount >= loadedCount / 2) BrandPrimary else NeonAmber
+                            )
+                        }
+                        HorizontalDivider(thickness = 1.dp, color = ClayBorder)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(text = "ACTIVE RULES", style = DeskMicroLabel)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "$activeRuleCount LIVE",
+                                style = TabularPriceMedium.copy(fontSize = 14.sp),
+                                color = BrandPrimary
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(thickness = 1.dp, color = ClayBorder)
+            }
+
+            // 3. Slim Horizontal Live Ticker Tape
             val indexTitles = listOf("KOSPI", "KOSDAQ", "NASDAQ", "S&P 500")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .claySurface(cornerRadius = 20.dp, baseColor = ClaySurface, elevation = 5.dp)
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                indexTitles.forEach { title ->
-                    val liveIdx = marketIndices.find { it.title == title }
-                    MarketHeatmapTile(
-                        title = title,
-                        value = liveIdx?.let { "%,.2f".format(it.price) } ?: "--",
-                        change = liveIdx?.let { "%+,.2f%%".format(it.changeRate) } ?: "조회중",
-                        isUp = liveIdx?.isUp ?: true,
-                        sparkline = liveIdx?.sparkline.orEmpty(),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 4. Sculpted Recessed Clay Search Bar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clayRecessed(cornerRadius = 18.dp, baseColor = ClaySurfaceRecessed)
-            ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = {
-                        searchQuery = it
-                        remoteSearchHint = null
-                    },
-                    placeholder = { Text("종목명/코드/코인 검색 (예: BTC, MSFT, 005930)", fontSize = 12.sp, color = TextMuted) },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Filled.Search, contentDescription = null, tint = TextMuted)
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = {
-                                searchQuery = ""
-                                remoteSearchHint = null
-                            }) {
-                                Icon(imageVector = Icons.Filled.Clear, contentDescription = "Clear", tint = TextMuted)
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(18.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("stock_search_bar"),
-                    singleLine = true
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 5. Compact Pill Market Tabs (all major markets visible without excessive M3 tab padding)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
+                    .background(ClayCanvas)
                     .horizontalScroll(rememberScrollState())
-                    .padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 16.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                tabCategories.forEachIndexed { index, title ->
-                    val isSelected = selectedTabIndex == index
-                    ClayChip(
-                        selected = isSelected,
-                        onClick = { selectedTabIndex = index },
-                        selectedColor = BrandPrimary,
-                        unselectedColor = ClaySurface,
-                        selectedContentColor = Color.White,
-                        unselectedContentColor = TextSecondary,
-                        cornerRadius = 14.dp,
-                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
-                        modifier = Modifier.testTag("market_tab_$index")
+                indexTitles.forEachIndexed { i, title ->
+                    val liveIdx = marketIndices.find { it.title == title }
+                    val rateColor = if (liveIdx == null) TextMuted else if (liveIdx.isUp) NeonGreen else NeonRed
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
+                        Text(text = title, style = DeskMicroLabel, color = TextSecondary)
                         Text(
-                            text = title,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
+                            text = liveIdx?.let { "%+,.2f%%".format(it.changeRate) } ?: "--",
+                            style = TabularRateBadge.copy(fontSize = 11.sp),
+                            color = rateColor
                         )
+                    }
+                    if (i < indexTitles.lastIndex) {
+                        Text(text = "/", fontSize = 10.sp, color = ClayBorder)
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            HorizontalDivider(thickness = 1.dp, color = ClayBorder)
 
-            // 6. Stock list + Live ticker lookup option
+            // 4. Wide-Tracked Uppercase Hairline Market Filter
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabCategories.forEachIndexed { index, title ->
+                    val isSelected = selectedTabIndex == index
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clickable { selectedTabIndex = index }
+                            .padding(top = 9.dp)
+                            .testTag("market_tab_$index")
+                    ) {
+                        Text(
+                            text = title,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            letterSpacing = 0.8.sp,
+                            color = if (isSelected) TextPrimary else TextMuted,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Spacer(modifier = Modifier.height(7.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(if (isSelected) 22.dp else 0.dp)
+                                .height(2.dp)
+                                .background(if (isSelected) BrandPrimary else Color.Transparent)
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = ClayBorder)
+
+            // 5. Dense Architectural Execution Watchlist
             if (filteredStocks.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -447,8 +528,8 @@ fun MarketWatchScreen(
                         modifier = Modifier.padding(horizontal = 24.dp)
                     ) {
                         Text(
-                            text = if (searchQuery.isBlank()) "표시할 종목이 없습니다." else "'$searchQuery' 일치 종목이 목록에 없습니다.",
-                            fontSize = 14.sp,
+                            text = if (searchQuery.isBlank()) "표시할 종목이 없습니다." else "'$searchQuery' 일치 종목이 없습니다.",
+                            fontSize = 13.sp,
                             color = TextMuted
                         )
                         if (searchQuery.isNotBlank()) {
@@ -463,40 +544,41 @@ fun MarketWatchScreen(
                                             remoteSearchHint = if (added.isEmpty()) {
                                                 "실시간 시세에서 '$searchQuery' 종목을 찾지 못했습니다."
                                             } else {
-                                                "${added.size}개 실제 종목을 추가했습니다."
+                                                "${added.size}개 종목을 데스크에 추가했습니다."
                                             }
                                         }
                                     }
                                 },
                                 containerColor = BrandPrimary,
-                                contentColor = Color.White,
-                                cornerRadius = 16.dp
+                                contentColor = Color(0xFF041210),
+                                cornerRadius = 4.dp
                             ) {
                                 if (isRemoteSearching) {
                                     CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
-                                        color = Color.White,
+                                        modifier = Modifier.size(13.dp),
+                                        color = Color(0xFF041210),
                                         strokeWidth = 2.dp
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("실시간 검색 중...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("검색 중...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 } else {
-                                    Icon(imageVector = Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Icon(imageVector = Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("실시간 글로벌 종목 검색 & 추가", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("글로벌 종목 / 코인 추가", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             remoteSearchHint?.let { hint ->
-                                Text(text = hint, fontSize = 12.sp, color = TextSecondary)
+                                Text(text = hint, fontSize = 11.5.sp, color = TextSecondary)
                             }
                         }
                     }
                 }
             } else {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 84.dp),
-                    modifier = Modifier.weight(1f)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("stock_list")
                 ) {
                     items(filteredStocks, key = { it.symbol }) { stock ->
                         StockListItem(
@@ -513,236 +595,13 @@ fun MarketWatchScreen(
                 }
             }
         }
-
-        activeQuickOrderStock?.let { stock ->
-            QuickOrderBottomSheet(
-                stock = stock,
-                onDismiss = { activeQuickOrderStock = null },
-                onExecuteOrder = { _, _, _, _ -> }
-            )
-        }
-    }
-}
-
-@Composable
-private fun LiveMarketSummaryCard(
-    stocks: List<Stock>,
-    syncStatus: MarketSyncStatus,
-    activeRuleCount: Int = 0,
-    onRefreshNow: () -> Unit,
-    onQuickTradeClick: () -> Unit
-) {
-    val loadedStocks = stocks.filter { it.currentPrice > 0.0 }
-    val avgChangeRate = if (loadedStocks.isNotEmpty()) {
-        loadedStocks.map { it.changeRate }.average()
-    } else {
-        0.0
-    }
-    val risingCount = loadedStocks.count { it.changeRate > 0.0 }
-    val fallingCount = loadedStocks.count { it.changeRate < 0.0 }
-    val isPnlUp = avgChangeRate >= 0.0
-    val timeFormatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-    val syncTimeText = syncStatus.lastUpdatedMillis?.let { timeFormatter.format(Date(it)) } ?: "연결 중"
-
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val lastUpdated = syncStatus.lastUpdatedMillis
-    val inCooldown = lastUpdated != null &&
-        syncStatus.isLiveConnected &&
-        loadedStocks.isNotEmpty() &&
-        (nowMs - lastUpdated) < StockDataManager.MANUAL_REFRESH_COOLDOWN_MS
-
-    LaunchedEffect(lastUpdated, syncStatus.isLiveConnected) {
-        if (lastUpdated != null && syncStatus.isLiveConnected) {
-            while (true) {
-                val current = System.currentTimeMillis()
-                nowMs = current
-                if (current - lastUpdated >= StockDataManager.MANUAL_REFRESH_COOLDOWN_MS) break
-                delay(1000L)
-            }
-        }
     }
 
-    val remainCooldownSec = if (inCooldown && lastUpdated != null) {
-        ((StockDataManager.MANUAL_REFRESH_COOLDOWN_MS - (nowMs - lastUpdated)) + 999L) / 1000L
-    } else {
-        0L
-    }
-
-    ClayCard(
-        cornerRadius = 26.dp,
-        baseColor = ClaySurfaceBright,
-        elevation = 8.dp,
-        contentPadding = PaddingValues(16.dp),
-        modifier = Modifier.fillMaxWidth().testTag("bento_summary_card")
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(
-                        imageVector = if (syncStatus.isLiveConnected) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
-                        contentDescription = null,
-                        tint = if (syncStatus.isLiveConnected) NeonGreen else NeonAmber,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = when {
-                            syncStatus.isLoading -> "시세 동기화 중..."
-                            syncStatus.isLiveConnected -> "시세 ($syncTimeText) · 2시간 자동"
-                            else -> "오프라인 / 재시도 필요"
-                        },
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextSecondary
-                    )
-                }
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = if (loadedStocks.isEmpty()) {
-                        "시세 조회 중..."
-                    } else {
-                        val dir = if (avgChangeRate > 0.0) "▲" else if (avgChangeRate < 0.0) "▼" else "•"
-                        "$dir %+,.2f%%".format(avgChangeRate)
-                    },
-                    style = TabularPriceLarge,
-                    color = if (loadedStocks.isEmpty()) TextMuted else if (isPnlUp) NeonGreen else NeonRed
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                ClayPillButton(
-                    onClick = onRefreshNow,
-                    containerColor = if (inCooldown) ClayButter else ClaySky,
-                    contentColor = if (inCooldown) NeonAmber else BrandPrimary,
-                    cornerRadius = 16.dp,
-                    elevation = 4.dp,
-                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp),
-                    modifier = Modifier.testTag("refresh_quotes_btn")
-                ) {
-                    if (syncStatus.isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(15.dp),
-                            color = BrandPrimary,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = "시세 갱신",
-                            tint = if (inCooldown) NeonAmber else BrandPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (inCooldown) "%d:%02d".format(remainCooldownSec / 60L, remainCooldownSec % 60L) else "갱신",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                ClayPillButton(
-                    onClick = onQuickTradeClick,
-                    containerColor = NeonGreen,
-                    contentColor = Color.White,
-                    cornerRadius = 16.dp,
-                    elevation = 5.dp,
-                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
-                    modifier = Modifier.testTag("bento_quick_trade_btn")
-                ) {
-                    Icon(imageVector = Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("퀵 매매", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clayRecessed(cornerRadius = 10.dp, baseColor = ClaySurfaceRecessed)
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("상승 ", fontSize = 11.sp, color = TextMuted)
-                Text(
-                    text = "${risingCount}종목",
-                    style = TabularRateBadge,
-                    color = NeonGreen
-                )
-                Text("  ·  하락 ", fontSize = 11.sp, color = TextMuted)
-                Text(
-                    text = "${fallingCount}종목",
-                    style = TabularRateBadge,
-                    color = NeonRed
-                )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("감시 ", fontSize = 11.sp, color = TextMuted)
-                Text(
-                    text = "${stocks.size}종목",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = NeonCyan
-                )
-                Text(" · 활성 조건 ", fontSize = 11.sp, color = TextMuted)
-                Text(
-                    text = "${activeRuleCount}개",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BrandPrimary
-                )
-            }
-        }
-
-        syncStatus.errorMessage?.let { err ->
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = err,
-                fontSize = 11.sp,
-                color = NeonRed,
-                fontWeight = FontWeight.Medium
-            )
-        }
-    }
-}
-
-@Composable
-private fun MarketHeatmapTile(
-    title: String,
-    value: String,
-    change: String,
-    isUp: Boolean,
-    sparkline: List<Double> = emptyList(),
-    modifier: Modifier = Modifier
-) {
-    val bgColor = ClaySurface
-    val color = if (isUp) NeonGreen else NeonRed
-    val arrow = if (isUp) "▲" else "▼"
-
-    Column(
-        modifier = modifier
-            .claySurface(cornerRadius = 12.dp, baseColor = bgColor, accentBorder = color.copy(alpha = 0.28f))
-            .padding(vertical = 8.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(text = title, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1)
-        Spacer(modifier = Modifier.height(3.dp))
-        IndexMiniSparklineCanvas(
-            isUp = isUp,
-            prices = sparkline,
-            modifier = Modifier.fillMaxWidth().height(16.dp).padding(horizontal = 4.dp)
+    activeQuickOrderStock?.let { orderStock ->
+        QuickOrderBottomSheet(
+            stock = orderStock,
+            onDismiss = { activeQuickOrderStock = null },
+            onExecuteOrder = { _, _, _, _ -> }
         )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1)
-        Text(text = "$arrow $change", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
     }
 }

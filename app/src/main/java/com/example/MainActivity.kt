@@ -44,6 +44,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +60,8 @@ import com.example.ai.configureAppCheck
 import com.example.ui.Screen
 import com.example.ui.StockAlertViewModel
 import com.example.ui.components.ClayCanvasBox
+import com.example.ui.components.DrawingHubOverlay
+import com.example.ui.components.MinimalBottomCommandDock
 import com.example.ui.components.QuickAlertBanner
 import com.example.ui.components.claySurface
 import com.example.ui.screens.AlertHistoryScreen
@@ -141,95 +146,35 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     }
 
     val showBottomBar = currentScreen !is Screen.StockDetail && currentScreen !is Screen.RuleBuilder
+    var isHubExpanded by remember { mutableStateOf(false) }
 
-    val navItemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = BrandPrimary,
-        selectedTextColor = BrandPrimary,
-        unselectedIconColor = TextMuted,
-        unselectedTextColor = TextMuted,
-        indicatorColor = BrandPrimary.copy(alpha = 0.16f)
-    )
+    LaunchedEffect(currentScreen) {
+        isHubExpanded = false
+    }
+
+    val activeRuleCount = remember(allRules) { allRules.count { it.isEnabled } }
 
     ClayCanvasBox(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = ClayCanvas,
             bottomBar = {
                 if (showBottomBar) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(ClayCanvasDeep)
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                    ) {
-                        HorizontalDivider(thickness = 1.dp, color = ClayBorder)
-                        NavigationBar(
-                            containerColor = Color.Transparent,
-                            tonalElevation = 0.dp,
-                            windowInsets = WindowInsets(0, 0, 0, 0),
-                            modifier = Modifier
-                                .height(64.dp)
-                                .testTag("main_bottom_nav_bar")
-                        ) {
-                            NavigationBarItem(
-                                selected = currentScreen is Screen.MarketWatch,
-                                onClick = { viewModel.navigateTo(Screen.MarketWatch) },
-                                icon = { Icon(imageVector = Icons.Filled.ShowChart, contentDescription = "시세") },
-                                label = { Text("시세", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                                colors = navItemColors,
-                                modifier = Modifier.testTag("nav_item_market")
-                            )
-
-                            NavigationBarItem(
-                                selected = currentScreen is Screen.Backtest,
-                                onClick = { viewModel.navigateTo(Screen.Backtest()) },
-                                icon = { Icon(imageVector = Icons.Filled.AutoGraph, contentDescription = "백테스트") },
-                                label = { Text("백테스트", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                                colors = navItemColors,
-                                modifier = Modifier.testTag("nav_item_backtest")
-                            )
-
-                            NavigationBarItem(
-                                selected = currentScreen is Screen.ConditionScanner,
-                                onClick = { viewModel.navigateTo(Screen.ConditionScanner) },
-                                icon = { Icon(imageVector = Icons.Filled.Bolt, contentDescription = "조건검색") },
-                                label = { Text("조건검색", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                                colors = navItemColors,
-                                modifier = Modifier.testTag("nav_item_scanner")
-                            )
-
-                            NavigationBarItem(
-                                selected = currentScreen is Screen.RulesList,
-                                onClick = { viewModel.navigateTo(Screen.RulesList) },
-                                icon = { Icon(imageVector = Icons.Filled.ListAlt, contentDescription = "규칙관리") },
-                                label = { Text("규칙관리", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                                colors = navItemColors,
-                                modifier = Modifier.testTag("nav_item_rules")
-                            )
-
-                            NavigationBarItem(
-                                selected = currentScreen is Screen.AlertHistoryList,
-                                onClick = { viewModel.navigateTo(Screen.AlertHistoryList) },
-                                icon = {
-                                    if (unreadCount > 0) {
-                                        BadgedBox(
-                                            badge = {
-                                                Badge(containerColor = NeonRed, contentColor = Color.White) {
-                                                    Text("$unreadCount")
-                                                }
-                                            }
-                                        ) {
-                                            Icon(imageVector = Icons.Filled.Notifications, contentDescription = "알림내역")
-                                        }
-                                    } else {
-                                        Icon(imageVector = Icons.Filled.Notifications, contentDescription = "알림내역")
-                                    }
-                                },
-                                label = { Text("알림내역", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                                colors = navItemColors,
-                                modifier = Modifier.testTag("nav_item_history")
-                            )
+                    MinimalBottomCommandDock(
+                        isMarketSelected = currentScreen is Screen.MarketWatch,
+                        isAlertsSelected = currentScreen is Screen.AlertHistoryList || currentScreen is Screen.RulesList,
+                        isHubExpanded = isHubExpanded,
+                        unreadCount = unreadCount,
+                        activeRuleCount = activeRuleCount,
+                        onSelectMarket = {
+                            isHubExpanded = false
+                            viewModel.navigateTo(Screen.MarketWatch)
+                        },
+                        onToggleHub = { isHubExpanded = !isHubExpanded },
+                        onSelectAlerts = {
+                            isHubExpanded = false
+                            viewModel.navigateTo(Screen.AlertHistoryList)
                         }
-                    }
+                    )
                 }
             },
             modifier = Modifier.fillMaxSize()
@@ -370,6 +315,22 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                         }
                     }
                 }
+
+                // Drawing-Animated Consolidated Hub Overlay radiating from Bottom Dock Center
+                DrawingHubOverlay(
+                    visible = isHubExpanded && showBottomBar,
+                    isMonitoring = isMonitoring,
+                    activeRuleCount = activeRuleCount,
+                    marketIndices = marketIndices,
+                    onDismiss = { isHubExpanded = false },
+                    onOpenBacktest = { viewModel.navigateTo(Screen.Backtest()) },
+                    onOpenScanner = { viewModel.navigateTo(Screen.ConditionScanner) },
+                    onOpenRuleBuilder = { viewModel.navigateTo(Screen.RuleBuilder()) },
+                    onOpenRulesList = { viewModel.navigateTo(Screen.RulesList) },
+                    onToggleMonitoring = { viewModel.toggleMonitoring() },
+                    onRefreshMarket = { viewModel.refreshMarketData() },
+                    onOpenDocs = { viewModel.openArchitectureDocs() }
+                )
 
                 // Floating Claymorphic Alert Pill Banner
                 QuickAlertBanner(

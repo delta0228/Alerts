@@ -1,7 +1,7 @@
-# Alerts — Smart Market Monitoring, Crypto, AI Long/Short & Backtesting (Android)
+# STOCKY (Alerts) — Architectural Execution Desk & Strategy Backtesting (Android)
 
-> **"내가 정한 조건을, 내가 원하는 순간에."**  
-> 한국(KOSPI · KOSDAQ), 미국(US), 그리고 **가상자산(코인: BTC·ETH·SOL·XRP·DOGE 등)**의 실시간 시세·기술적 지표·엘리엇 파동을 온디바이스에서 감시하고, **AI 롱/숏 전략 추천(Vanilla 티커 단독 / 선택형 지표 컨텍스트 + 인라인 추천 결과 카드)**과 **1~20년 LONG/SHORT 백테스트**, 알림 발동 이후 주가 성과 추적까지 제공하는 Android 네이티브 앱입니다.
+> **"No excess, no confusion — just a system that holds up when decisions matter."**  
+> 한국(KOSPI · KOSDAQ), 미국(US), 가상자산(CRYPTO)의 실시간 시세·캔들스틱·엘리엇 파동을 온디바이스에서 감시하고, **Vanilla(티커 단독) / 선택형 지표 기반 롱·숏 전략 추천**과 **1~20년 LONG/SHORT 백테스트**를 제공하는 프로 트레이더용 Android 네이티브 트레이딩 앱입니다.
 
 ---
 
@@ -10,48 +10,48 @@
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/01_market_watch.png" width="240" alt="시세 홈 화면" /><br />
-      <b>1. 시세 홈 &amp; 6대 마켓 탭</b><br />
-      <sub>한 줄 마켓 탭(전체·코스피·코스닥·해외·코인·관심), 생략 없는 2단 종목 카드</sub>
+      <img src="docs/screenshots/01_stocky_home_desk.png" width="240" alt="STOCKY 홈 실행 데스크" /><br />
+      <b>1. STOCKY 홈 실행 데스크</b><br />
+      <sub>62:38 비대칭 KPI 헤어라인 그리드, 슬림 티커 테이프, 9종목 동시 표시, -10% 타이포그래피</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/02_crypto_watchlist.png" width="240" alt="코인 마켓 실시간 시세" /><br />
-      <b>2. 코인 마켓 실시간 시세</b><br />
-      <sub>BTC·ETH·SOL·XRP·DOGE 실시간 시세, 한글·티커 검색 및 코인 전용 배지</sub>
+      <img src="docs/screenshots/02_stocky_drawing_hub.png" width="240" alt="하단 DESK Drawing 허브" /><br />
+      <b>2. 하단 + DESK Drawing 허브</b><br />
+      <sub>베지어 연결선·테두리 스트로크·지수 스파크라인 Drawing Animation 전개</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/03_crypto_candlestick_chart.png" width="240" alt="코인 캔들스틱 및 엘리엇 파동 차트" /><br />
-      <b>3. 코인 캔들스틱 &amp; 엘리엇 파동</b><br />
-      <sub>다중 타임프레임 실시간 코인·주식 차트, 거래량·RSI·MACD, 1-5/ABC 파동</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/04_technicals_summary_ai.png" width="240" alt="기술분석 요약 게이지 및 AI 컨트롤" /><br />
-      <b>4. 기술분석 요약 &amp; AI 입력 컨텍스트</b><br />
-      <sub>25분할 세그먼트 게이지, Vanilla(티커만)/선택 지표 토글, 진행 스피너 피드백</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/05_ai_inline_result.png" width="240" alt="AI 롱/숏 인라인 추천 전략 카드" /><br />
-      <b>5. AI 롱/숏 인라인 추천 결과 카드</b><br />
-      <sub>포지션·전략 요약·진입/목표/손절·근거·무효화 기준 및 원탭 백테스트 버튼</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/06_technicals_indicators_sr.png" width="240" alt="지표 테이블 및 지지선/저항선" /><br />
-      <b>6. 지표 테이블 &amp; 피벗 지지·저항선</b><br />
-      <sub>3열 지표 판정 테이블, Classic Pivot(R3~S3) &amp; 라벤더 현재가 배지</sub>
+      <img src="docs/screenshots/03_stocky_chart_desk.png" width="240" alt="차트 중심 종목 실행 데스크" /><br />
+      <b>3. 차트 중심 실행 데스크</b><br />
+      <sub>65:35 비대칭 헤더, 3열 컨디션 스트립(BIAS·S1·REGIME), Order Teal/Crimson 차트</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/07_technicals_volume_insights.png" width="240" alt="최근 5봉 거래량 차트 및 인사이트" /><br />
-      <b>7. 최근 5봉 거래량 &amp; 인사이트</b><br />
-      <sub>최근 5봉 vs 20봉 평균 듀얼 막대 차트, 번호 매김된 분석 인사이트</sub>
+      <img src="docs/screenshots/04_stocky_technical_desk.png" width="240" alt="TECHNICAL DESK 시트" /><br />
+      <b>4. TECHNICAL DESK Drawing 시트</b><br />
+      <sub>좌→우 드로잉 25분할 게이지, 3열 지표 테이블, 피벗 지지·저항선, 최근 5봉 거래량</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/05_stocky_long_short_sheet.png" width="240" alt="롱/숏 전략 추천 시트" /><br />
+      <b>5. 롱/숏 전략 추천 시트</b><br />
+      <sub>Vanilla(티커만) 기본 + 선택형 지표 토글, 인라인 진입/목표/손절 결과 및 원탭 백테스트</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/06_stocky_elliott_wave.png" width="240" alt="엘리엇 파동 및 피보나치 진단" /><br />
+      <b>6. 엘리엇 파동 · 피보나치 도해</b><br />
+      <sub>1-5 충격파 / ABC 조정파 자동 판별, 3대 절대 법칙 검증, 목표가·지지선·저항선</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/07_technicals_indicators_sr.png" width="240" alt="지표 테이블 및 지지선/저항선" /><br />
+      <b>7. 지표 테이블 &amp; Classic Pivot</b><br />
+      <sub>RSI·MACD·MA·Bollinger·Volume Ratio 판정 테이블 및 R3~S3 피벗 레벨</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/screenshots/08_backtest_short.png" width="240" alt="롱/숏 전략 백테스트" /><br />
       <b>8. 1~20년 LONG/SHORT 백테스트</b><br />
-      <sub>롱·숏 양방향 시뮬레이션, AI 추천 전략 원탭 부착, AND/OR 모듈 결합</sub>
+      <sub>롱·숏 양방향 시뮬레이션, 추천 전략 원탭 부착, AND/OR 모듈형 조건 결합</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/screenshots/09_alert_history.png" width="240" alt="발동 알림 내역 및 성과 추적" /><br />
@@ -63,54 +63,40 @@
 
 ---
 
-## 핵심 기능
+## 디자인 철학 & 토큰 (STOCKY × Orderflow)
 
-### 1. 한국·미국 주식 & 가상자산(코인) 통합 시세·차트
-- **통합 6대 마켓 탭**: `전체 | 코스피 | 코스닥 | 해외(US) | 코인 | 관심종목`을 한 줄에 배치해 스크롤 없이 전환 가능
-- **코인 차트·검색 연동**: `BTC-USD`, `ETH-USD`, `SOL-USD`, `XRP-USD`, `DOGE-USD` 기본 탑재 및 한글·티커 별칭 검색(`비트코인`, `BTC`, `이더리움`, `SOL` 등 Yahoo Finance `CRYPTOCURRENCY` 연동)
-- **생략 없는 2단 종목 카드 UX**: 종목명·티커·마켓 배지를 1행에 넓게 배치하고 스파크라인·활성 조건·퀵 액션 버튼을 2행으로 분리해 긴 종목명(`SK하이닉스`, `LG에너지솔루션`, `비트코인 (BTC)`)도 잘리지 않게 표시
-- **소수점 가격 스마트 포맷**: 원화(`188,800원`), 고가 달러/코인(`$44,795.01`), 중·저가 알트코인(`$2.451`, `$0.1842`) 자동 자릿수 포맷팅
-
-### 2. Groww 스타일 기술분석 & AI 롱/숏 전략 추천 에이전트
-- **기술분석 오버뷰**: 접기/펼치기 가능한 **요약(25분할 세그먼트 게이지)**, **3열 지표 판정 테이블(RSI·MACD·MA·Bollinger·Volume Ratio)**, **Classic Pivot 지지·저항선(R3~S3 + 라벤더 현재가 배지)**, **최근 5봉 vs 20봉 평균 듀얼 거래량 차트**, **번호 매김된 인사이트** 제공
-- **Vanilla 기본 입력 + 선택형 지표 컨텍스트**: 기본적으로 지표 없이 **티커만 전달하는 Vanilla 모드**로 전략을 생성하며, 원할 때 `+ 가격/이평`, `+ RSI/MACD`, `+ 볼린저/거래량`, `+ 엘리엇` 옵션을 켜고 `입력보기`로 실제 전달 컨텍스트를 투명하게 확인
-- **즉시 펼쳐지는 인라인 추천 결과 카드**: 실행 버튼 클릭 시 진행 단계 스피너 후 바로 아래에 포지션 배지(`LONG`/`SHORT`/`NEUTRAL`), 전략 제목·요약, 진입/목표/손절가, 핵심 근거 1~3, 무효화 조건, **원탭 백테스트 실행 버튼**이 즉시 표시 (Firebase AI 미구성 시 온디바이스 전략 엔진 자동 폴백)
-
-### 3. 1~20년 LONG/SHORT 전략 백테스트 & 모듈형 조건 파이프라인
-- **LONG / SHORT 양방향 시뮬레이션**: 주식·코인 전 종목 대상 롱·숏 포지션 전환 및 수익률·승률·MDD·수익 팩터(PF)·자산 곡선 계산
-- **1~20년 기간 직접 설정**: 슬라이더 및 빠른 칩(`1/3/5/10/15/20년`)으로 과거 구간 선택 (`period1`/`period2` 기반 실제 일봉·주봉·월봉 데이터 조회 및 지표 워밍업)
-- **모듈형 조건 결합 & AI 생성기**: 고정 입력 계약(`BacktestEvaluationInput -> Boolean`) 기반 내장/커스텀/AI 생성 모듈을 AND/OR 파이프라인으로 결합
-
-### 4. 온디바이스 조건 알림 엔진 & 발동 후 주가 추적
-- **다양한 조건 유형 & 범위**: 목표가, 등락률, 이평선 골든/데드크로스, RSI, 볼린저 밴드, 거래량 급증, 엘리엇 파동(3파·4파·5파)을 지정 종목·코스피·코스닥·미국·**코인 전체**·관심종목 단위로 감시
-- **발동 후 성과 추적**: 알림 발동 시점 가격(`triggeredPrice`)과 현재가를 실시간 비교해 **`발동 후 +X.XX%`** 변화율 및 요약 통계 제공
-
----
-
-## 디자인 시스템
-
-**Obsidian Charcoal Technical Trading UI** (Groww Technical Overview 다크 테마 영감) 컨셉을 적용했습니다.
+Anthropic `frontend-design` 원칙과 **Orderflow** 아트 디렉션에 따라, AI스러운 장식(과도한 그라데이션·글로우·획일적 둥근 카드·장식 이모지)을 배제하고 **실제 트레이더의 의사결정 흐름과 차트 중심의 정보 밀도**에 집중했습니다.
 
 | 토큰 | 값 | 용도 |
 |---|---|---|
-| Background (`ClayCanvas`) | `#121315` | 옵시디언 차콜 메인 배경 |
-| Surface Card (`ClaySurface`) | `#181A1D` | 주요 금융 카드 및 테이블 서피스 |
-| Recessed Well (`ClaySurfaceRecessed`) | `#141619` | 차트 캔버스·지표 박스·검색창 |
-| Hairline Border (`ClayBorder`) | `#262A30` | `1dp` 구조적 경계선 (그림자 제거) |
-| Bullish / Long (`NeonGreen`, `BrandPrimary`) | `#00B386` | 강세 · 롱 액션 · 상승 · 활성 감시 |
-| Bearish / Short (`NeonRed`) | `#EB5B3C` | 약세 · 숏 액션 · 하락 · 경고 |
-| Price Pill (`PriceBadgeBg` / `PriceBadgeInk`) | `#C7D2FE` / `#121315` | 피벗 현재가 라벤더 배지 |
-| Volume Dual Bars (`ChartVolumeTotal` / `ChartVolumeAvg`) | `#818CF8` / `#38BDF8` | 최근 5봉 실제 거래량 vs 20봉 평균 |
-| Text Primary / Secondary | `#F3F4F6` / `#9CA3AF` | 고대비 텍스트 위계 |
+| Canvas (`ClayCanvas`) | `#080A0A` | 매트 피치블랙 메인 캔버스 |
+| Structural Desk (`ClaySurface`) | `#0E1313` | 카본 틸 데스크 셀 서피스 |
+| Chart Trench (`ClaySurfaceRecessed`) | `#0A0E0E` | 직교 그리드 캔들스틱 차트 웰 · 입력창 |
+| Razor Hairline (`ClayBorder`) | `#1B2423` | `1dp` 직선적 구획 헤어라인 |
+| Order Teal (`BrandPrimary`, `NeonGreen`) | `#00E5B8` | 상승 캔들 · 핵심 시그널 · 실행 버튼 |
+| Precision Crimson (`NeonRed`) | `#FF4D5A` | 하락 캔들 · 숏 시그널 · 손절/경고 |
+| Restrained Amber (`NeonAmber`) | `#EAB308` | 모멘텀 지표 · 코인 배지 · 주의 |
+| Optical White / Cool Ash (`TextPrimary` / `TextSecondary`) | `#FFFFFF` / `#93A19F` | 고대비 가격 및 보조 데이터 |
 
-- **컴팩트 버튼 스케일**: 하단 주요 CTA `43dp`, AI 실행 버튼 `40dp`, 공통 필 버튼 `38dp`, FAB `52dp`, 아이콘 액션 `32~36dp`로 절제된 화면 밀도 유지
-- **타이포그래피**: Noto Sans KR + `tnum`(고정폭 숫자) 및 상승(`▲`)/하락(`▼`) 기호 병기로 시세 변동 시 레이아웃 흔들림 방지
+- **비대칭 정보 배치**: 홈 `62:38` KPI 헤어라인 데스크(`LEAD FLOW` vs `MOMENTUM` / `ACTIVE RULES`), 상세 `65:35` 가격·고저 헤더 및 `BIAS | SUPPORT S1 | REGIME` 3열 인라인 컨디션 스트립
+- **직선적 기하학 & -10% 타이포그래피**: `4~8dp` 건축 모서리, 전역 `fontScale * 0.90f`, 좁은 자간(`-1.1sp`) 고정폭 숫자(`tnum`) + 넓은 자간(`+1.1sp`) 대문자 마이크로 라벨
+- **Drawing Animation 기반 기능 통합**: 하단 `시세 | + DESK | 알림` 통합 도크 및 종목 상세 4액션 도크(`알림 | 지표 | 롱/숏 전략 | 백테스트`) 클릭 시 `Canvas` + `PathMeasure` 베지어 연결선·스트로크 테두리·드로잉 게이지로 숨겨진 도구가 전개
+
+---
+
+## 핵심 기능
+
+1. **한국·미국 주식 & 가상자산(코인) 통합 데스크**: KOSPI, KOSDAQ, US, CRYPTO(`BTC-USD`, `ETH-USD`, `SOL-USD`, `XRP-USD`, `DOGE-USD` 기본 탑재 및 한글·티커 실시간 검색) 시세·차트·알림 통합
+2. **차트 중심 기술분석 & 엘리엇 파동**: 다중 타임프레임(1분~연봉·N일) 캔들스틱, 직교 그리드, MA/볼린저/거래량/RSI/MACD, 엘리엇 1-5/ABC 파동 3대 법칙 검증, 25분할 세그먼트 게이지, Classic Pivot 지지·저항선
+3. **Vanilla + 선택형 지표 롱/숏 전략 추천**: 기본 티커 단독(`Vanilla`) 또는 선택 지표(`가격/이평`, `RSI/MACD`, `볼린저/거래량`, `엘리엇`) 토글 + `입력보기` 미리보기 + 인라인 진입/목표/손절·근거 카드 및 원탭 백테스트 실행
+4. **1~20년 LONG/SHORT 모듈형 백테스트**: 과거 일/주/월봉 기반 롱·숏 양방향 시뮬레이션, AND/OR 조건 파이프라인, 수익률·승률·MDD·PF·자산 곡선 분석
+5. **온디바이스 조건 알림 & 사후 성과 추적**: 개별 종목·시장 전체·코인 전체·관심종목 단위 실시간 조건 감시 및 알림 발동 이후 주가 변화율 추적
 
 ---
 
 ## 기술 스택 & 아키텍처
 
-- **Language / UI**: Kotlin `2.2.10`, Jetpack Compose (Material 3, Custom Canvas Charts & Segmented Gauge)
+- **Language / UI**: Kotlin `2.2.10`, Jetpack Compose (Material 3, Custom Canvas Charts & PathMeasure Drawing Animations)
 - **Build**: Android Gradle Plugin `9.1.1`, Gradle `9.3.1`, `compileSdk 36.1`, `minSdk 24`
 - **Local Persistence**: Room (`StockDatabase`, `StockDao`, `AlertRuleDao`, `AlertHistoryDao`) + SharedPreferences (`ModularStrategyStore`)
 - **Networking**: Retrofit 2, OkHttp 4, Moshi (`YahooFinanceApi`, `MarketDataRemoteSource`)
@@ -118,11 +104,11 @@
 
 ```text
 app/src/main/java/com/example/
-├── MainActivity.kt                     # 앱 진입점, 다크 Edge-to-Edge, 하단 5탭 내비게이션
+├── MainActivity.kt                     # 앱 진입점, 다크 Edge-to-Edge, 하단 통합 DESK 도크
 ├── ai/
 │   ├── AppCheckInit.kt                 # Firebase App Check 초기화
 │   ├── ConditionModuleAgent.kt         # 자연어 → 모듈형 조건 스펙 생성 에이전트
-│   └── LongShortStrategyAgent.kt       # AI 롱/숏 전략 추천 에이전트 (Vanilla + 옵션 지표 컨텍스트)
+│   └── LongShortStrategyAgent.kt       # 롱/숏 전략 추천 에이전트 (Vanilla + 옵션 지표 컨텍스트)
 ├── data/
 │   ├── StockDataManager.kt             # 시세 동기화(주식·코인), 1~20년 캔들 캐싱, 감시 루프
 │   ├── StockRepository.kt              # Room 저장소 래퍼
@@ -139,8 +125,8 @@ app/src/main/java/com/example/
 ├── notification/                       # 로컬 푸시 알림 헬퍼
 └── ui/
     ├── StockAlertViewModel.kt          # 단방향 상태 관리 (StateFlow)
-    ├── theme/                          # Color, Type, Theme (Obsidian Charcoal Dark UI)
-    ├── components/                     # GrowwTechnicalsComponents, StockListItem, CandlestickChart, ModularBacktestComponents
+    ├── theme/                          # Color, Type, Theme (STOCKY x Orderflow Execution Desk)
+    ├── components/                     # MinimalDrawingDock, GrowwTechnicalsComponents, StockListItem, CandlestickChart
     └── screens/                        # MarketWatch, StockDetail, Backtest, ConditionScanner, RuleBuilder, RulesList, AlertHistory
 ```
 
@@ -164,7 +150,7 @@ app/src/main/java/com/example/
      -keyalg RSA -keysize 2048 -validity 10000 \
      -dname "CN=Android Debug,O=Android,C=US"
    ```
-3. *(선택)* Firebase AI 에이전트를 사용하려면 `app/google-services.json`과 `.env`(`.env.example` 참고)를 구성합니다. 미구성 환경에서도 주식·코인 시세 조회·차트·알림·백테스트 및 온디바이스 롱/숏 전략 추천이 정상 동작합니다.
+3. *(선택)* Firebase AI를 사용하려면 `app/google-services.json`과 `.env`(`.env.example` 참고)를 구성합니다. 미구성 환경에서도 모든 시세·차트·알림·백테스트 및 온디바이스 롱/숏 전략 추천이 정상 동작합니다.
 
 ### 2. 빌드 & 설치
 ```bash

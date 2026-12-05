@@ -2,76 +2,69 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// 1. Groww-Inspired Obsidian Charcoal Surfaces (Ultra-Clean Dark Trading UI)
-val ClayCanvas = Color(0xFF121315)          // Matte Obsidian Charcoal background
-val ClayCanvasDeep = Color(0xFF0E0F11)      // Docked bottom bar & deep chrome
-val ClaySurface = Color(0xFF181A1D)         // Primary card surface
-val ClaySurfaceBright = Color(0xFF202328)   // Active / elevated tile surface
-val ClaySurfaceVariant = Color(0xFF15171A)  // Secondary container
-val ClaySurfaceRecessed = Color(0xFF141619) // Inset table / chart container
+// =========================================================================
+// STOCKY x Orderflow — Architectural Execution Desk Palette
+// Matte pitch-black canvas, carbon-teal structural wells, razor 1dp rules,
+// and surgical Order Teal (#00E5B8) accent reserved strictly for signal.
+// =========================================================================
 
-// Crisp Neutral Hairline Borders (1dp structural lines, zero shadows)
-val ClayOuterShadow = Color(0xFF090A0C)
-val ClayOuterHighlight = Color(0xFF2E3238)
-val ClayInnerHighlight = Color(0xFF2A2E34)
-val ClayInnerShade = Color(0xFF0F1012)
-val ClayBorder = Color(0xFF262A30)
+// Canvas & Structural Surfaces
+val ClayCanvas = Color(0xFF080A0A)            // Matte Pitch-Black Canvas
+val ClayCanvasDeep = Color(0xFF050707)        // Bottom Dock & Deep Floor
+val ClaySurface = Color(0xFF0E1313)           // Carbon-Teal Structural Desk Surface
+val ClaySurfaceBright = Color(0xFF141C1B)     // Active Elevated Control / Row Highlight
+val ClaySurfaceVariant = Color(0xFF101616)    // Secondary Desk Cell
+val ClaySurfaceRecessed = Color(0xFF0A0E0E)   // Chart Well / Input / Metric Trench
 
-// Restrained Dark-Tuned Semantic Pill Surfaces
-val ClayMint = Color(0xFF0E2922)            // Subtle emerald tint (#00B386)
-val ClayCoral = Color(0xFF2E1815)           // Subtle coral-red tint (#EB5B3C)
-val ClaySky = Color(0xFF1B2433)             // Subtle neutral-indigo tint
-val ClayLavender = Color(0xFF212233)        // Subtle periwinkle tint (#818CF8)
-val ClayButter = Color(0xFF2B2315)          // Subtle amber tint
+// Structural Hairlines
+val ClayOuterShadow = Color(0xFF020303)
+val ClayInnerHighlight = Color(0xFF1E2928)
+val ClayBorder = Color(0xFF1B2423)            // Razor 1dp Carbon-Teal Hairline
 
-// Signature Price Pill & Chart Accents from Reference
-val PriceBadgeBg = Color(0xFFC7D2FE)        // Periwinkle-lavender pill (PRICE badge)
-val PriceBadgeInk = Color(0xFF121315)       // Crisp dark text on PriceBadgeBg
-val ChartVolumeTotal = Color(0xFF818CF8)    // Soft indigo bar (Total volume)
-val ChartVolumeAvg = Color(0xFF38BDF8)      // Sky-cyan bar (Average / Delivery volume)
+// Restraint Tints (low-saturation functional backing only)
+val ClaySky = Color(0xFF0C1C20)
+val ClayMint = Color(0xFF091E1B)
+val ClayCoral = Color(0xFF221114)
+val ClayButter = Color(0xFF1E190C)
+val ClayLavender = Color(0xFF161624)
 
-// 2. Legacy Dark Token Aliases
-val DarkOledBackground = ClayCanvas
-val DarkBackground = ClayCanvas
-val DarkSurface = ClaySurface
-val DarkSurfaceVariant = ClaySurfaceVariant
-val DarkSurfaceHighlight = ClaySurfaceRecessed
-val DarkBorder = ClayBorder
+// Surgical Execution Accents (used sparingly for signal & decisions)
+val BrandPrimary = Color(0xFF00E5B8)          // Order Teal — Primary Signal & Execution
+val BrandPrimaryLight = Color(0xFF5CF2D6)
+val BrandSecondary = Color(0xFF7DD3FC)        // Crisp Ice-Cyan Secondary Data Accent
+val AccentGold = Color(0xFFEAB308)            // Restrained Amber Momentum / Favorite
+val AccentGreen = Color(0xFF00E5B8)           // Alias for Order Teal Positive Accent
 
-// 3. Signature Trading Accents
-val NeonGreen = Color(0xFF00B386)           // Groww Bullish / Buy / Long Emerald
-val NeonRed = Color(0xFFEB5B3C)             // Groww Bearish / Sell / Short Coral-Red
-val NeonCyan = Color(0xFF38BDF8)            // Secondary Chart Cyan
-val NeonAmber = Color(0xFFF5B041)           // Highlight / Star / Warning
-val NeonPurple = Color(0xFF818CF8)          // Indigo-Periwinkle Accent
+// Market Signal Colors
+val NeonGreen = Color(0xFF00E5B8)             // Bullish / Long / Order Teal
+val NeonRed = Color(0xFFFF4D5A)               // Bearish / Short / Precision Crimson
+val NeonAmber = Color(0xFFEAB308)             // Momentum / Warning
+val NeonCyan = Color(0xFF38BDF8)              // Secondary Technical Line
+val NeonPurple = Color(0xFFA5B4FC)            // US Equity / Secondary Tag
 
-val BrandPrimary = Color(0xFF00B386)        // Primary action emerald
-val BrandPrimaryLight = Color(0xFF2DD4A8)
-val BrandSecondary = Color(0xFF818CF8)      // Indigo accent
+// Pivot Badge & Dual Volume Bars
+val PriceBadgeBg = Color(0xFF00E5B8)          // Surgical Order Teal Price Marker
+val PriceBadgeInk = Color(0xFF041210)         // High-contrast dark ink on Teal marker
+val ChartVolumeTotal = Color(0xFF00E5B8)      // Actual Volume Bar (Order Teal)
+val ChartVolumeAvg = Color(0xFF293836)        // 20-Bar Baseline Volume (Muted Slate-Teal)
 
-// Financial Up/Down Colors
-val StockRed = Color(0xFFEB5B3C)
-val StockBlue = Color(0xFF38BDF8)
-val StockNeutral = Color(0xFF8B919A)
+// Optical White & Cool Ash Typography Hierarchy
+val TextPrimary = Color(0xFFFFFFFF)           // Pure Optical White — Prices & Headlines
+val TextSecondary = Color(0xFF93A19F)         // Cool Ash — Secondary Data
+val TextMuted = Color(0xFF5C6B69)             // Muted Slate — Micro Uppercase Labels
+val TextDim = Color(0xFF3B4745)
 
-val CandleBullGreen = Color(0xFF00B386)
-val CandleBearRed = Color(0xFFEB5B3C)
+// Stock Directional Aliases
+val StockRed = Color(0xFFFF4D5A)
+val StockBlue = Color(0xFF00E5B8)
+val StockRiseBg = Color(0xFF091E1B)
+val StockFallBg = Color(0xFF221114)
 
-// Technical Indicator Palette (Crisp on #141619)
-val IndicatorMA5 = Color(0xFFF5B041)
-val IndicatorMA20 = Color(0xFFF472B6)
-val IndicatorMA60 = Color(0xFF38BDF8)
-val IndicatorMA120 = Color(0xFF818CF8)
-val IndicatorBollinger = Color(0xFF818CF8)
-val IndicatorRSI = Color(0xFFEB5B3C)
-val IndicatorMACD = Color(0xFF38BDF8)
-val IndicatorSignal = Color(0xFFEB5B3C)
-
-// 4. Crisp Neutral Ink Hierarchy
-val TextPrimary = Color(0xFFF4F5F7)
-val TextSecondary = Color(0xFF9CA3AF)
-val TextMuted = Color(0xFF6E7580)
-val TextDim = Color(0xFF4B525C)
-
-val AccentGold = Color(0xFFF5B041)
-val AccentGreen = Color(0xFF00B386)
+// Technical Indicator Colors (distinct, non-clashing on pitch black)
+val IndicatorMA5 = Color(0xFF00E5B8)
+val IndicatorMA20 = Color(0xFFEAB308)
+val IndicatorMA60 = Color(0xFF7DD3FC)
+val IndicatorBollinger = Color(0xFF475C59)
+val IndicatorRSI = Color(0xFF38BDF8)
+val IndicatorMACD = Color(0xFF00E5B8)
+val IndicatorSignal = Color(0xFFFF4D5A)

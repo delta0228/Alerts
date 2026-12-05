@@ -1,10 +1,14 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -426,9 +430,19 @@ private fun GrowwSentimentGaugeCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // 25-Tick Vertical Segmented Gauge + Crisp White Upward Triangle Pointer
+        // 25-Tick Vertical Segmented Gauge with Left-to-Right Drawing Animation + Gliding Triangle Pointer
+        val gaugeDrawProgress = remember(stock.symbol, recommendation?.position) { Animatable(0f) }
+        LaunchedEffect(stock.symbol, recommendation?.position, bearishCount, bullishCount) {
+            gaugeDrawProgress.snapTo(0f)
+            gaugeDrawProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing)
+            )
+        }
+        val anim = gaugeDrawProgress.value
+
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -442,22 +456,27 @@ private fun GrowwSentimentGaugeCard(
 
             for (i in 0 until tickCount) {
                 val frac = i.toFloat() / (tickCount - 1)
+                val barStart = frac * 0.65f
+                val localP = ((anim - barStart) / 0.35f).coerceIn(0f, 1f)
+                if (localP <= 0f) continue
                 val barColor = when {
-                    frac < 0.36f -> NeonRed.copy(alpha = 0.95f - frac * 0.45f)
-                    frac < 0.64f -> Color(0xFF3E4652)
-                    else -> NeonGreen.copy(alpha = 0.55f + (frac - 0.64f) * 1.25f)
+                    frac < 0.36f -> NeonRed.copy(alpha = (0.95f - frac * 0.45f) * localP)
+                    frac < 0.64f -> Color(0xFF3E4652).copy(alpha = localP)
+                    else -> NeonGreen.copy(alpha = (0.55f + (frac - 0.64f) * 1.25f) * localP)
                 }
                 val x = i * (barW + spacing)
+                val drawH = barH * localP
                 drawRoundRect(
                     color = barColor,
-                    topLeft = Offset(x, 0f),
-                    size = Size(barW, barH),
+                    topLeft = Offset(x, barH - drawH),
+                    size = Size(barW, drawH),
                     cornerRadius = CornerRadius(barW / 2f, barW / 2f)
                 )
             }
 
-            // White upward triangle indicator beneath the active tick
-            val pointerX = (gaugeFraction * (totalW - barW) + barW / 2f).coerceIn(8.dp.toPx(), totalW - 8.dp.toPx())
+            // White upward triangle indicator glides into position as gauge finishes drawing
+            val animatedFrac = gaugeFraction * anim
+            val pointerX = (animatedFrac * (totalW - barW) + barW / 2f).coerceIn(8.dp.toPx(), totalW - 8.dp.toPx())
             val triTopY = barH + 5.dp.toPx()
             val triH = 9.dp.toPx()
             val triHalfW = 5.5.dp.toPx()
@@ -467,7 +486,7 @@ private fun GrowwSentimentGaugeCard(
                 lineTo(pointerX + triHalfW, triTopY + triH)
                 close()
             }
-            drawPath(path = triangle, color = Color.White)
+            drawPath(path = triangle, color = Color.White.copy(alpha = anim))
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -1423,4 +1442,176 @@ private fun formatGrowwPrice(price: Double, isUS: Boolean): String {
     } else {
         "%,.0f원".format(price)
     }
+}
+
+/**
+ * Minimalist 1-card summary signal bar shown on the primary StockDetail canvas.
+ * Tapping it unfolds the full Drawing-Animated Technicals sheet (25-bar gauge, indicators, pivot S/R, volume).
+ */
+@Composable
+fun GrowwCondensedSignalBar(
+    stock: Stock,
+    candles: List<CalculatedCandle>,
+    recommendation: LongShortRecommendation?,
+    onOpenTechnicals: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isUS = stock.market.isUsdPriced
+    val rows = remember(stock, candles) { buildIndicatorRows(stock, candles) }
+    val pivots = remember(stock, candles) { computePivotLevels(stock, candles) }
+    val bearish = rows.count { it.sentiment < 0 }
+    val bullish = rows.count { it.sentiment > 0 }
+    val rsiText = candles.lastOrNull()?.indicators?.rsi14?.let { "%.1f".format(it) } ?: "--"
+
+    val (verdictLabel, verdictColor, frac) = when {
+        recommendation != null -> when (recommendation.position) {
+            RecommendedPosition.LONG -> Triple("AI 롱 우세", NeonGreen, 0.78f)
+            RecommendedPosition.SHORT -> Triple("AI 숏 우세", NeonRed, 0.22f)
+            RecommendedPosition.NEUTRAL -> Triple("AI 관망", NeonAmber, 0.50f)
+        }
+        bullish > bearish -> Triple("강세 우위", NeonGreen, 0.72f)
+        bearish > bullish -> Triple("약세 우위", NeonRed, 0.28f)
+        else -> Triple("중립 탐색", TextSecondary, 0.50f)
+    }
+
+    val barProgress = remember(stock.symbol) { Animatable(0f) }
+    LaunchedEffect(stock.symbol, verdictLabel) {
+        barProgress.snapTo(0f)
+        barProgress.animateTo(1f, animationSpec = tween(420, easing = FastOutSlowInEasing))
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(ClaySurface)
+            .drawingStrokeBorder(
+                progress = barProgress.value,
+                color = ClayBorder,
+                cornerRadius = 12.dp,
+                strokeWidth = 1.dp
+            )
+            .clickable(onClick = onOpenTechnicals)
+            .padding(horizontal = 13.dp, vertical = 11.dp)
+            .testTag("condensed_signal_bar"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .background(verdictColor, CircleShape)
+                )
+                Text(
+                    text = "기술분석 요약 · $verdictLabel",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            }
+            Text(
+                text = "지표·피벗 열기 ›",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextSecondary
+            )
+        }
+
+        // Compact 15-bar drawing gauge preview
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(12.dp)
+        ) {
+            val count = 15
+            val barW = 3.dp.toPx()
+            val spacing = (size.width - count * barW) / (count - 1).coerceAtLeast(1)
+            val activeIdx = (frac * (count - 1)).roundToInt().coerceIn(0, count - 1)
+            for (i in 0 until count) {
+                val p = ((barProgress.value - i * 0.03f) / 0.55f).coerceIn(0f, 1f)
+                if (p <= 0f) continue
+                val c = when {
+                    i < 5 -> NeonRed
+                    i < 10 -> Color(0xFF3E4652)
+                    else -> NeonGreen
+                }
+                val h = if (i == activeIdx) size.height * p else size.height * 0.62f * p
+                val x = i * (barW + spacing)
+                drawRoundRect(
+                    color = if (i == activeIdx) Color.White else c.copy(alpha = 0.8f),
+                    topLeft = Offset(x, (size.height - h) / 2f),
+                    size = Size(barW, h),
+                    cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "RSI $rsiText",
+                style = TabularRateBadge.copy(fontSize = 11.sp),
+                color = TextSecondary
+            )
+            Text(
+                text = "지지 ${formatGrowwPrice(pivots.s1, isUS)}",
+                style = TabularRateBadge.copy(fontSize = 11.sp),
+                color = TextSecondary
+            )
+            Text(
+                text = "저항 ${formatGrowwPrice(pivots.r1, isUS)}",
+                style = TabularRateBadge.copy(fontSize = 11.sp),
+                color = TextSecondary
+            )
+        }
+    }
+}
+
+/**
+ * Dedicated AI Long/Short sheet content shown when the user taps 'AI 롱/숏' in the StockDetail bottom dock.
+ */
+@Composable
+fun GrowwAiLongShortSheetContent(
+    stock: Stock,
+    candles: List<CalculatedCandle>,
+    selectedTimeframe: ChartTimeframe,
+    agentState: LongShortAgentState,
+    onRunRecommendation: (Set<StrategyContextOption>) -> Unit,
+    onApplyToBacktest: (LongShortRecommendation) -> Unit
+) {
+    var selectedOptions by remember(stock.symbol) {
+        mutableStateOf<Set<StrategyContextOption>>(emptySet())
+    }
+    var showContextPreview by remember { mutableStateOf(false) }
+
+    val activeRec = (agentState as? LongShortAgentState.Success)
+        ?.recommendation
+        ?.takeIf { it.symbol == stock.symbol }
+
+    val contextPreview = remember(stock, selectedTimeframe, candles.size, selectedOptions) {
+        LongShortStrategyAgent.buildPromptContext(stock, selectedTimeframe, candles, selectedOptions)
+    }
+
+    GrowwAgentControlPanel(
+        stock = stock,
+        selectedOptions = selectedOptions,
+        onSelectVanilla = { selectedOptions = emptySet() },
+        onToggleOption = { opt ->
+            selectedOptions = if (opt in selectedOptions) selectedOptions - opt else selectedOptions + opt
+        },
+        showContextPreview = showContextPreview,
+        onToggleContextPreview = { showContextPreview = !showContextPreview },
+        contextPreview = contextPreview,
+        agentState = agentState,
+        activeRec = activeRec,
+        onRun = { onRunRecommendation(selectedOptions) },
+        onApplyToBacktest = onApplyToBacktest
+    )
 }

@@ -205,9 +205,9 @@ fun CandlestickChart(
                         },
                         selectedColor = BrandPrimary,
                         unselectedColor = ClaySurfaceBright,
-                        selectedContentColor = Color.White,
+                        selectedContentColor = Color(0xFF041210),
                         unselectedContentColor = if (isCustom) BrandPrimary else TextSecondary,
-                        cornerRadius = 11.dp,
+                        cornerRadius = 4.dp,
                         contentPadding = PaddingValues(horizontal = if (isCustom) 8.dp else 9.dp, vertical = 5.dp),
                         modifier = Modifier.testTag("tf_button_${tf.name}")
                     ) {
@@ -280,7 +280,7 @@ fun CandlestickChart(
             ) {
                 Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(if (showElliottWave) BrandPrimary else TextMuted))
                 Spacer(modifier = Modifier.width(5.dp))
-                Text(text = "🌊 엘리엇 파동 (1-5/ABC)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(text = "엘리엇 파동 (1-5/ABC)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
 
             ClayChip(
@@ -357,12 +357,12 @@ fun CandlestickChart(
             }
         }
 
-        // 4. Recessed Clay Chart Well (Candlestick + Overlays + Elliott Waves + Sub-chart)
+        // 4. Precision Orderflow Chart Well (Candlestick + Overlays + Elliott Waves + Sub-chart)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(310.dp)
-                .clayRecessed(cornerRadius = 20.dp, baseColor = ClaySurfaceRecessed.copy(alpha = 0.72f))
+                .height(345.dp)
+                .clayRecessed(cornerRadius = 6.dp, baseColor = ClaySurfaceRecessed)
                 .padding(8.dp)
                 .pointerInput(visibleCandles) {
                     detectTapGestures(
@@ -478,6 +478,7 @@ fun CandlestickChart(
             Spacer(modifier = Modifier.height(12.dp))
             ElliottWaveAnalysisCard(
                 result = elliottWaveResult,
+                market = stock.market,
                 isExpanded = isElliottDetailsExpanded,
                 onToggleExpand = { isElliottDetailsExpanded = !isElliottDetailsExpanded }
             )
@@ -488,6 +489,7 @@ fun CandlestickChart(
 @Composable
 private fun ElliottWaveAnalysisCard(
     result: ElliottWaveResult,
+    market: MarketType,
     isExpanded: Boolean,
     onToggleExpand: () -> Unit
 ) {
@@ -618,9 +620,9 @@ private fun ElliottWaveAnalysisCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            LevelBadge(label = "예상 목표가", price = result.targetPrice, color = NeonGreen, bg = ClayMint, modifier = Modifier.weight(1f))
-            LevelBadge(label = "핵심 지지선", price = result.supportPrice, color = BrandPrimary, bg = ClaySky, modifier = Modifier.weight(1f))
-            LevelBadge(label = "상단 저항선", price = result.resistancePrice, color = NeonRed, bg = ClayCoral, modifier = Modifier.weight(1f))
+            LevelBadge(label = "예상 목표가", price = result.targetPrice, market = market, color = NeonGreen, bg = ClayMint, modifier = Modifier.weight(1f))
+            LevelBadge(label = "핵심 지지선", price = result.supportPrice, market = market, color = BrandPrimary, bg = ClaySky, modifier = Modifier.weight(1f))
+            LevelBadge(label = "상단 저항선", price = result.resistancePrice, market = market, color = NeonRed, bg = ClayCoral, modifier = Modifier.weight(1f))
         }
 
         // Expandable 3 Absolute Rules (with Drawing UX mini schematics) & Guidelines
@@ -800,6 +802,7 @@ private fun ElliottWaveAnalysisCard(
 private fun LevelBadge(
     label: String,
     price: Double,
+    market: MarketType,
     color: Color,
     bg: Color,
     modifier: Modifier = Modifier
@@ -811,7 +814,7 @@ private fun LevelBadge(
     ) {
         Text(text = label, fontSize = 10.sp, color = TextSecondary)
         Text(
-            text = "%,.0f원".format(price),
+            text = com.example.model.formatAssetPrice(price, market),
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             color = color
@@ -859,16 +862,23 @@ private fun DrawScope.drawMainCandlestickChart(
         return (height - ((price - minPrice) / priceRange * (height - 30f)) - 15f).toFloat()
     }
 
-    // Soft Clay Grid lines
-    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+    // Crisp Orthogonal Orderflow Gridlines (Horizontal + Vertical)
     for (i in 0..4) {
         val y = height * (i.toFloat() / 4)
         drawLine(
-            color = ClayOuterShadow.copy(alpha = 0.35f),
+            color = ClayBorder.copy(alpha = 0.6f),
             start = Offset(0f, y),
             end = Offset(width, y),
-            strokeWidth = 1f,
-            pathEffect = dashEffect
+            strokeWidth = 1f
+        )
+    }
+    for (i in 1..3) {
+        val gx = width * (i.toFloat() / 4)
+        drawLine(
+            color = ClayBorder.copy(alpha = 0.4f),
+            start = Offset(gx, 0f),
+            end = Offset(gx, height),
+            strokeWidth = 1f
         )
     }
 
@@ -918,7 +928,7 @@ private fun DrawScope.drawMainCandlestickChart(
     candles.forEachIndexed { i, c ->
         val candle = c.candle
         val x = i * candleWidth + candleWidth / 2f
-        val candleColor = if (candle.isBullish) StockRed else StockBlue
+        val candleColor = if (candle.isBullish) NeonGreen else NeonRed
 
         val openY = priceToY(candle.open)
         val closeY = priceToY(candle.close)
@@ -1051,8 +1061,8 @@ private fun DrawScope.drawElliottWaveOverlay(
     result.projectedNextPoint?.let { nextP ->
         val lastNode = nodeOffsets.lastOrNull()?.first
         if (lastNode != null) {
-            val nextX = nextP.index * candleWidth + candleWidth / 2f
-            val nextY = priceToY(nextP.price)
+            val nextX = (nextP.index * candleWidth + candleWidth / 2f).coerceIn(28f, (size.width - 42f).coerceAtLeast(28f))
+            val nextY = priceToY(nextP.price).coerceIn(28f, (size.height - 20f).coerceAtLeast(28f))
             val nextOffset = Offset(nextX, nextY)
 
             drawLine(
@@ -1164,14 +1174,14 @@ private fun DrawScope.drawVolumeSubChart(
     val candleWidth = width / candles.size
     val bodyWidth = candleWidth * 0.65f
 
-    drawLine(color = ClayOuterShadow.copy(alpha = 0.45f), start = Offset(0f, top), end = Offset(width, top), strokeWidth = 1f)
+    drawLine(color = ClayBorder.copy(alpha = 0.7f), start = Offset(0f, top), end = Offset(width, top), strokeWidth = 1f)
 
     candles.forEachIndexed { i, c ->
         val x = i * candleWidth + candleWidth / 2f
         val v = c.candle.volume.toDouble()
         val vHeight = ((v / maxVol) * (height - 10f)).toFloat()
         val vTop = top + height - vHeight
-        val col = if (c.candle.isBullish) StockRed.copy(alpha = 0.72f) else StockBlue.copy(alpha = 0.72f)
+        val col = if (c.candle.isBullish) NeonGreen.copy(alpha = 0.55f) else NeonRed.copy(alpha = 0.50f)
         drawRect(color = col, topLeft = Offset(x - bodyWidth / 2f, vTop), size = Size(bodyWidth, vHeight))
     }
 

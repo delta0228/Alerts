@@ -51,14 +51,14 @@ import com.example.ui.theme.TextPrimary
  * Eliminates heavy multi-layer drop shadows and gradient wash for both clarity and 60fps performance.
  */
 fun Modifier.claySurface(
-    cornerRadius: Dp = 12.dp,
+    cornerRadius: Dp = 6.dp,
     baseColor: Color = ClaySurface,
     shadowColor: Color = ClayBorder,
     highlightColor: Color = Color.Transparent,
     elevation: Dp = 0.dp,
     accentBorder: Color? = null
 ): Modifier = this.drawBehind {
-    val clampedRadius = cornerRadius.coerceAtMost(14.dp).toPx()
+    val clampedRadius = cornerRadius.coerceAtMost(8.dp).toPx()
     val corner = CornerRadius(clampedRadius, clampedRadius)
 
     drawRoundRect(
@@ -84,11 +84,11 @@ fun Modifier.claySurface(
  * Inset/recessed metric well & chart container with subtle 1dp hairline outline.
  */
 fun Modifier.clayRecessed(
-    cornerRadius: Dp = 10.dp,
+    cornerRadius: Dp = 6.dp,
     baseColor: Color = ClaySurfaceRecessed,
     accentBorder: Color? = null
 ): Modifier = this.drawBehind {
-    val clampedRadius = cornerRadius.coerceAtMost(12.dp).toPx()
+    val clampedRadius = cornerRadius.coerceAtMost(8.dp).toPx()
     val corner = CornerRadius(clampedRadius, clampedRadius)
 
     drawRoundRect(
@@ -115,10 +115,10 @@ fun Modifier.clayRecessed(
  */
 fun Modifier.clayPill(
     color: Color,
-    cornerRadius: Dp = 12.dp,
+    cornerRadius: Dp = 6.dp,
     elevation: Dp = 0.dp
 ): Modifier = this.drawBehind {
-    val clampedRadius = cornerRadius.coerceAtMost(14.dp).toPx()
+    val clampedRadius = cornerRadius.coerceAtMost(8.dp).toPx()
     val corner = CornerRadius(clampedRadius, clampedRadius)
 
     drawRoundRect(
@@ -142,15 +142,15 @@ fun Modifier.clayPill(
 @Composable
 fun ClayCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = 6.dp,
     baseColor: Color = ClaySurface,
     elevation: Dp = 0.dp,
     accentBorder: Color? = null,
     onClick: (() -> Unit)? = null,
-    contentPadding: PaddingValues = PaddingValues(14.dp),
+    contentPadding: PaddingValues = PaddingValues(13.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val resolvedRadius = cornerRadius.coerceAtMost(16.dp)
+    val resolvedRadius = cornerRadius.coerceAtMost(8.dp)
     val shape = RoundedCornerShape(resolvedRadius)
     val clickMod = if (onClick != null) {
         Modifier
@@ -184,12 +184,12 @@ fun ClayPillButton(
     modifier: Modifier = Modifier,
     containerColor: Color = ClaySurfaceBright,
     contentColor: Color = TextPrimary,
-    cornerRadius: Dp = 12.dp,
+    cornerRadius: Dp = 6.dp,
     elevation: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 13.dp, vertical = 9.dp),
     content: @Composable RowScope.() -> Unit
 ) {
-    val resolvedRadius = cornerRadius.coerceAtMost(14.dp)
+    val resolvedRadius = cornerRadius.coerceAtMost(8.dp)
     val shape = RoundedCornerShape(resolvedRadius)
     CompositionLocalProvider(LocalContentColor provides contentColor) {
         ProvideTextStyle(value = MaterialTheme.typography.labelLarge.copy(color = contentColor)) {
@@ -221,11 +221,11 @@ fun ClayChip(
     unselectedColor: Color = ClaySurface,
     selectedContentColor: Color = Color.White,
     unselectedContentColor: Color = TextPrimary,
-    cornerRadius: Dp = 10.dp,
+    cornerRadius: Dp = 6.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
     content: @Composable RowScope.() -> Unit
 ) {
-    val resolvedRadius = cornerRadius.coerceAtMost(12.dp)
+    val resolvedRadius = cornerRadius.coerceAtMost(6.dp)
     val shape = RoundedCornerShape(resolvedRadius)
     val bgMod = if (selected) {
         Modifier.clayPill(color = selectedColor, cornerRadius = resolvedRadius)

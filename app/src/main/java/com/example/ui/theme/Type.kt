@@ -27,12 +27,12 @@ fun getNotoSansKrTypeface(context: Context): Typeface? {
     }
 }
 
-// Tabular numeric hierarchy ('tnum' prevents jitter and establishes financial authority)
+// Editorial & Desk Numeric Hierarchy: tight-tracked optical white display numerals + tabular precision
 val TabularPriceLarge = TextStyle(
     fontFamily = NotoSansKrFontFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 28.sp,
-    letterSpacing = (-0.6).sp,
+    fontSize = 31.sp,
+    letterSpacing = (-1.1).sp,
     fontFeatureSettings = "tnum"
 )
 
@@ -41,8 +41,8 @@ val TabularPriceHeader = TabularPriceLarge
 val TabularPriceMedium = TextStyle(
     fontFamily = NotoSansKrFontFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 17.sp,
-    letterSpacing = (-0.3).sp,
+    fontSize = 16.sp,
+    letterSpacing = (-0.4).sp,
     fontFeatureSettings = "tnum"
 )
 
@@ -50,16 +50,25 @@ val TabularRateBadge = TextStyle(
     fontFamily = NotoSansKrFontFamily,
     fontWeight = FontWeight.SemiBold,
     fontSize = 12.sp,
-    letterSpacing = 0.sp,
+    letterSpacing = (-0.1).sp,
     fontFeatureSettings = "tnum"
 )
 
 val TabularOrderBook = TextStyle(
     fontFamily = NotoSansKrFontFamily,
     fontWeight = FontWeight.SemiBold,
-    fontSize = 13.sp,
+    fontSize = 12.5.sp,
     letterSpacing = 0.sp,
     fontFeatureSettings = "tnum"
+)
+
+// Wide-tracked uppercase desk micro-label (Orderflow: MARKET, MOMENTUM, KEY LEVEL, VOLATILITY)
+val DeskMicroLabel = TextStyle(
+    fontFamily = NotoSansKrFontFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 10.sp,
+    letterSpacing = 1.1.sp,
+    color = TextMuted
 )
 
 val Typography = Typography(
@@ -67,53 +76,55 @@ val Typography = Typography(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
-        letterSpacing = (-0.6).sp,
+        letterSpacing = (-1.0).sp,
         color = TextPrimary
     ),
     headlineLarge = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        letterSpacing = (-0.4).sp,
+        fontSize = 25.sp,
+        letterSpacing = (-0.7).sp,
         color = TextPrimary
     ),
     headlineMedium = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        letterSpacing = (-0.3).sp,
+        fontSize = 22.sp,
+        letterSpacing = (-0.5).sp,
         color = TextPrimary
     ),
     headlineSmall = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        letterSpacing = (-0.3).sp,
+        fontSize = 19.sp,
+        letterSpacing = (-0.4).sp,
         color = TextPrimary
     ),
     titleLarge = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
+        fontSize = 17.sp,
+        letterSpacing = (-0.3).sp,
         color = TextPrimary
     ),
     titleMedium = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
+        fontSize = 15.sp,
+        letterSpacing = (-0.2).sp,
         color = TextPrimary
     ),
     titleSmall = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
+        fontSize = 13.5.sp,
         color = TextPrimary
     ),
     bodyLarge = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 20.sp,
+        lineHeight = 19.sp,
         color = TextSecondary
     ),
     bodyMedium = TextStyle(
@@ -126,25 +137,28 @@ val Typography = Typography(
     bodySmall = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
+        fontSize = 11.5.sp,
         color = TextMuted
     ),
     labelLarge = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
+        fontSize = 12.5.sp,
+        letterSpacing = 0.2.sp,
         color = TextPrimary
     ),
     labelMedium = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
+        fontSize = 11.5.sp,
+        letterSpacing = 0.3.sp,
         color = TextSecondary
     ),
     labelSmall = TextStyle(
         fontFamily = NotoSansKrFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 10.sp,
+        letterSpacing = 0.8.sp,
         color = TextMuted
     )
 )
