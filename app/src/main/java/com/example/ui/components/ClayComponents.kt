@@ -51,14 +51,14 @@ import com.example.ui.theme.TextPrimary
  * Eliminates heavy multi-layer drop shadows and gradient wash for both clarity and 60fps performance.
  */
 fun Modifier.claySurface(
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = 12.dp,
     baseColor: Color = ClaySurface,
     shadowColor: Color = ClayBorder,
     highlightColor: Color = Color.Transparent,
     elevation: Dp = 0.dp,
     accentBorder: Color? = null
 ): Modifier = this.drawBehind {
-    val clampedRadius = cornerRadius.coerceAtMost(16.dp).toPx()
+    val clampedRadius = cornerRadius.coerceAtMost(14.dp).toPx()
     val corner = CornerRadius(clampedRadius, clampedRadius)
 
     drawRoundRect(
@@ -67,7 +67,7 @@ fun Modifier.claySurface(
     )
 
     val strokePx = 1.dp.toPx()
-    val borderColor = accentBorder?.copy(alpha = 0.65f) ?: ClayBorder
+    val borderColor = accentBorder?.copy(alpha = 0.55f) ?: ClayBorder
     drawRoundRect(
         color = borderColor,
         topLeft = Offset(strokePx * 0.5f, strokePx * 0.5f),

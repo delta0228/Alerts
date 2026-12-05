@@ -91,6 +91,7 @@ import com.example.engine.EquityPoint
 import com.example.engine.LogicalCombinator
 import com.example.engine.ModularConditionSpec
 import com.example.engine.StrategyPreset
+import com.example.engine.TradeSide
 import com.example.model.AlertRule
 import com.example.model.ChartTimeframe
 import com.example.model.MarketType
@@ -149,6 +150,10 @@ fun BacktestScreen(
     dataManager: StockDataManager,
     initialStock: Stock? = null,
     initialRuleType: RuleType? = null,
+    initialSide: TradeSide = TradeSide.LONG,
+    initialTakeProfitPct: Double? = null,
+    initialStopLossPct: Double? = null,
+    initialMaxHoldBars: Int? = null,
     availableModules: List<ModularConditionSpec> = BuiltInConditionModules.ALL,
     attachedModuleIds: List<String> = listOf(BuiltInConditionModules.RSI_30_MODULE.id),
     pipelineCombinator: LogicalCombinator = LogicalCombinator.AND,
@@ -179,14 +184,15 @@ fun BacktestScreen(
 
     var selectedTimeframe by remember { mutableStateOf(ChartTimeframe.DAILY) }
     var lookbackYears by remember { mutableIntStateOf(3) }
+    var selectedSide by remember(initialSide) { mutableStateOf(initialSide) }
     var selectedRuleType by remember { mutableStateOf(initialRuleType ?: RuleType.RSI_OVERSOLD) }
     var param1 by remember { mutableIntStateOf(5) }
     var param2 by remember { mutableIntStateOf(20) }
     var thresholdValue by remember { mutableDoubleStateOf(30.0) }
 
-    var takeProfitPct by remember { mutableDoubleStateOf(4.0) }
-    var stopLossPct by remember { mutableDoubleStateOf(2.0) }
-    var maxHoldBars by remember { mutableIntStateOf(20) }
+    var takeProfitPct by remember(initialTakeProfitPct) { mutableDoubleStateOf(initialTakeProfitPct ?: 4.0) }
+    var stopLossPct by remember(initialStopLossPct) { mutableDoubleStateOf(initialStopLossPct ?: 2.0) }
+    var maxHoldBars by remember(initialMaxHoldBars) { mutableIntStateOf(initialMaxHoldBars ?: 20) }
     var exitOnOpposite by remember { mutableStateOf(true) }
     val initialCapital by remember { mutableDoubleStateOf(10_000_000.0) }
 
@@ -240,6 +246,7 @@ fun BacktestScreen(
             symbol = selectedStock.symbol,
             timeframe = selectedTimeframe,
             lookbackYears = lookbackYears,
+            side = selectedSide,
             ruleType = effectiveRule,
             thresholdValue = thresholdValue,
             param1 = param1,
@@ -317,7 +324,7 @@ fun BacktestScreen(
         }
     }
 
-    LaunchedEffect(selectedStock.symbol, selectedTimeframe, lookbackYears, attachedModuleIds, pipelineCombinator, useModularPipeline) {
+    LaunchedEffect(selectedStock.symbol, selectedTimeframe, lookbackYears, selectedSide, attachedModuleIds, pipelineCombinator, useModularPipeline) {
         executeBacktest()
     }
 
@@ -340,10 +347,10 @@ fun BacktestScreen(
                                 else -> "최근 ${lookbackYears}년"
                             }
                             Text(
-                                text = "${selectedStock.name} (${selectedStock.symbol}) • ${selectedTimeframe.label} • $periodLabel",
+                                text = "${selectedStock.name} (${selectedStock.symbol}) • ${selectedTimeframe.label} • $periodLabel • ${selectedSide.shortLabel}",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = BrandSecondary
+                                color = if (selectedSide == TradeSide.SHORT) NeonRed else BrandSecondary
                             )
                         }
                     },
@@ -733,6 +740,56 @@ fun BacktestScreen(
                                     color = TextMuted,
                                     lineHeight = 14.sp
                                 )
+                            }
+
+                            // Position Side Selector (LONG / SHORT)
+                            Column {
+                                Text(
+                                    text = "포지션 방향 (Position Side)",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextSecondary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ClayChip(
+                                        selected = selectedSide == TradeSide.LONG,
+                                        onClick = { selectedSide = TradeSide.LONG },
+                                        selectedColor = NeonGreen,
+                                        unselectedColor = ClaySurfaceBright,
+                                        cornerRadius = 11.dp,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("backtest_side_long")
+                                    ) {
+                                        Text(
+                                            text = "▲ 롱 (매수)",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    ClayChip(
+                                        selected = selectedSide == TradeSide.SHORT,
+                                        onClick = { selectedSide = TradeSide.SHORT },
+                                        selectedColor = NeonRed,
+                                        unselectedColor = ClaySurfaceBright,
+                                        cornerRadius = 11.dp,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("backtest_side_short")
+                                    ) {
+                                        Text(
+                                            text = "▼ 숏 (공매도/인버스)",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                             }
 
                             HorizontalDivider(color = ClayBorder)
@@ -1236,10 +1293,10 @@ private fun BacktestResultDashboard(
                         color = TextSecondary
                     )
                     Text(
-                        text = "적용 모듈: ${result.strategyLabel}",
+                        text = "[${result.config.side.shortLabel}] 적용 모듈: ${result.strategyLabel}",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = BrandSecondary,
+                        color = if (result.config.side == TradeSide.SHORT) NeonRed else BrandSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

@@ -132,6 +132,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val attachedModuleIds by viewModel.attachedModuleIds.collectAsStateWithLifecycle()
     val pipelineCombinator by viewModel.pipelineCombinator.collectAsStateWithLifecycle()
     val agentState by viewModel.agentState.collectAsStateWithLifecycle()
+    val longShortState by viewModel.longShortState.collectAsStateWithLifecycle()
 
     if (currentScreen !is Screen.MarketWatch) {
         BackHandler {
@@ -277,6 +278,10 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 dataManager = viewModel.dataManager,
                                 initialStock = screen.stock,
                                 initialRuleType = screen.ruleType,
+                                initialSide = screen.initialSide,
+                                initialTakeProfitPct = screen.initialTakeProfitPct,
+                                initialStopLossPct = screen.initialStopLossPct,
+                                initialMaxHoldBars = screen.initialMaxHoldBars,
                                 availableModules = availableModules,
                                 attachedModuleIds = attachedModuleIds,
                                 pipelineCombinator = pipelineCombinator,
@@ -335,7 +340,16 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 onToggleRule = { id, enabled -> viewModel.toggleRule(id, enabled) },
                                 onDeleteRule = { id -> viewModel.deleteRule(id) },
                                 onAddAlert = { viewModel.navigateTo(Screen.RuleBuilder(stock = liveStock)) },
-                                onOpenBacktest = { stock -> viewModel.navigateTo(Screen.Backtest(stock = stock)) },
+                                onOpenBacktest = { stock, side ->
+                                    viewModel.navigateTo(Screen.Backtest(stock = stock, initialSide = side))
+                                },
+                                longShortAgentState = longShortState,
+                                onRecommendLongShort = { st, tf, candles, opts ->
+                                    viewModel.recommendLongShortStrategy(st, tf, candles, opts)
+                                },
+                                onApplyLongShortToBacktest = { rec ->
+                                    viewModel.applyRecommendationToBacktest(rec)
+                                },
                                 onToggleFavorite = { viewModel.toggleFavorite(liveStock.symbol) },
                                 onNavigateBack = { viewModel.navigateTo(Screen.MarketWatch) }
                             )

@@ -8,17 +8,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val FintechDarkColorScheme = darkColorScheme(
+private val GrowwObsidianColorScheme = darkColorScheme(
     primary = BrandPrimary,
     onPrimary = Color.White,
-    primaryContainer = ClaySky,
+    primaryContainer = ClayMint,
     onPrimaryContainer = BrandPrimaryLight,
-    secondary = NeonGreen,
-    onSecondary = Color(0xFF062118),
-    secondaryContainer = ClayMint,
-    onSecondaryContainer = NeonGreen,
+    secondary = BrandSecondary,
+    onSecondary = Color.White,
+    secondaryContainer = ClayLavender,
+    onSecondaryContainer = ChartVolumeTotal,
     tertiary = NeonAmber,
-    onTertiary = Color(0xFF261800),
+    onTertiary = Color(0xFF1A1405),
     tertiaryContainer = ClayButter,
     onTertiaryContainer = NeonAmber,
     background = ClayCanvas,
@@ -33,13 +33,13 @@ private val FintechDarkColorScheme = darkColorScheme(
     onError = Color.White
 )
 
-// Disciplined financial corner geometry (8dp ~ 16dp)
+// Clean minimalist corner geometry (8dp ~ 14dp)
 val ClayShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(14.dp),
-    extraLarge = RoundedCornerShape(16.dp)
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(14.dp)
 )
 
 @Composable
@@ -49,7 +49,7 @@ fun MyApplicationTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = FintechDarkColorScheme,
+        colorScheme = GrowwObsidianColorScheme,
         typography = Typography,
         shapes = ClayShapes,
         content = content

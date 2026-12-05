@@ -7,6 +7,11 @@ import com.example.model.Stock
 import kotlin.math.max
 import kotlin.math.min
 
+enum class TradeSide(val displayName: String, val shortLabel: String) {
+    LONG("롱 (매수)", "LONG"),
+    SHORT("숏 (공매도/인버스)", "SHORT")
+}
+
 enum class ExitReason(val displayName: String) {
     TAKE_PROFIT("목표가 익절"),
     STOP_LOSS("손절매 이탈"),
@@ -19,6 +24,7 @@ data class BacktestConfig(
     val symbol: String,
     val timeframe: ChartTimeframe = ChartTimeframe.DAILY,
     val lookbackYears: Int = 3,
+    val side: TradeSide = TradeSide.LONG,
     val ruleType: RuleType = RuleType.MA_GOLDEN_CROSS,
     val thresholdValue: Double = 30.0,
     val param1: Int = 5,
@@ -33,6 +39,7 @@ data class BacktestConfig(
 
 data class BacktestTrade(
     val tradeId: Int,
+    val side: TradeSide = TradeSide.LONG,
     val entryIndex: Int,
     val entryTimestamp: Long,
     val entryPrice: Double,
@@ -212,7 +219,11 @@ object BacktestEngine {
 
             val barsHeldNow = if (inPosition && entryIndex >= 0) i - entryIndex else 0
             val unrealizedPctNow = if (inPosition && entryPrice > 0.0) {
-                ((currentCandle.close - entryPrice) / entryPrice) * 100.0
+                if (config.side == TradeSide.LONG) {
+                    ((currentCandle.close - entryPrice) / entryPrice) * 100.0
+                } else {
+                    ((entryPrice - currentCandle.close) / entryPrice) * 100.0
+                }
             } else {
                 0.0
             }
@@ -234,12 +245,18 @@ object BacktestEngine {
                 val isEntrySignal = module.evaluateEntry(evalInput)
 
                 if (isEntrySignal && i < candles.size - 2) {
-                    // Open Long Position at current close
+                    // Open Long or Short Position at current close
                     entryPrice = currentCandle.close
-                    shares = (capital / entryPrice).toInt()
+                    shares = if (entryPrice > 0.0) (capital / entryPrice).toInt() else 0
                     if (shares > 0) {
-                        val buyCost = shares * entryPrice * (1.0 + feeFactor)
-                        capital -= buyCost
+                        if (config.side == TradeSide.LONG) {
+                            val buyCost = shares * entryPrice * (1.0 + feeFactor)
+                            capital -= buyCost
+                        } else {
+                            // Short: deduct entry fee, keep principal as margin collateral
+                            val entryFee = shares * entryPrice * feeFactor
+                            capital -= entryFee
+                        }
                         inPosition = true
                         entryIndex = i
                         entryTime = currentCandle.timestamp
@@ -252,23 +269,43 @@ object BacktestEngine {
                 var exitPrice = currentCandle.close
                 var exitReason = ExitReason.END_OF_DATA
 
-                // 1. Take Profit Check
-                if (config.takeProfitPct > 0.0) {
-                    val targetPrice = entryPrice * (1.0 + config.takeProfitPct / 100.0)
-                    if (currentCandle.high >= targetPrice) {
-                        shouldExit = true
-                        exitPrice = targetPrice
-                        exitReason = ExitReason.TAKE_PROFIT
+                if (config.side == TradeSide.LONG) {
+                    // 1. Take Profit Check (Long)
+                    if (config.takeProfitPct > 0.0) {
+                        val targetPrice = entryPrice * (1.0 + config.takeProfitPct / 100.0)
+                        if (currentCandle.high >= targetPrice) {
+                            shouldExit = true
+                            exitPrice = targetPrice
+                            exitReason = ExitReason.TAKE_PROFIT
+                        }
                     }
-                }
-
-                // 2. Stop Loss Check (priority over take profit if hit)
-                if (config.stopLossPct > 0.0) {
-                    val stopPrice = entryPrice * (1.0 - config.stopLossPct / 100.0)
-                    if (currentCandle.low <= stopPrice) {
-                        shouldExit = true
-                        exitPrice = stopPrice
-                        exitReason = ExitReason.STOP_LOSS
+                    // 2. Stop Loss Check (Long, priority over take profit if hit)
+                    if (config.stopLossPct > 0.0) {
+                        val stopPrice = entryPrice * (1.0 - config.stopLossPct / 100.0)
+                        if (currentCandle.low <= stopPrice) {
+                            shouldExit = true
+                            exitPrice = stopPrice
+                            exitReason = ExitReason.STOP_LOSS
+                        }
+                    }
+                } else {
+                    // 1. Take Profit Check (Short: price drops to target)
+                    if (config.takeProfitPct > 0.0) {
+                        val targetPrice = entryPrice * (1.0 - config.takeProfitPct / 100.0)
+                        if (currentCandle.low <= targetPrice) {
+                            shouldExit = true
+                            exitPrice = targetPrice
+                            exitReason = ExitReason.TAKE_PROFIT
+                        }
+                    }
+                    // 2. Stop Loss Check (Short: price rises to stop, priority over take profit)
+                    if (config.stopLossPct > 0.0) {
+                        val stopPrice = entryPrice * (1.0 + config.stopLossPct / 100.0)
+                        if (currentCandle.high >= stopPrice) {
+                            shouldExit = true
+                            exitPrice = stopPrice
+                            exitReason = ExitReason.STOP_LOSS
+                        }
                     }
                 }
 
@@ -297,16 +334,27 @@ object BacktestEngine {
                 }
 
                 if (shouldExit) {
-                    val sellProceeds = shares * exitPrice * (1.0 - feeFactor)
-                    capital += sellProceeds
-
-                    val gross = shares * (exitPrice - entryPrice)
-                    val net = gross - (shares * entryPrice * feeFactor) - (shares * exitPrice * feeFactor)
-                    val returnPct = ((exitPrice - entryPrice) / entryPrice) * 100.0 - (feeFactor * 200.0)
+                    val gross: Double
+                    val net: Double
+                    val returnPct: Double
+                    if (config.side == TradeSide.LONG) {
+                        val sellProceeds = shares * exitPrice * (1.0 - feeFactor)
+                        capital += sellProceeds
+                        gross = shares * (exitPrice - entryPrice)
+                        net = gross - (shares * entryPrice * feeFactor) - (shares * exitPrice * feeFactor)
+                        returnPct = ((exitPrice - entryPrice) / entryPrice) * 100.0 - (feeFactor * 200.0)
+                    } else {
+                        val exitFee = shares * exitPrice * feeFactor
+                        gross = shares * (entryPrice - exitPrice)
+                        capital += (gross - exitFee)
+                        net = gross - (shares * entryPrice * feeFactor) - exitFee
+                        returnPct = ((entryPrice - exitPrice) / entryPrice) * 100.0 - (feeFactor * 200.0)
+                    }
 
                     executedTrades.add(
                         BacktestTrade(
                             tradeId = tradeCounter++,
+                            side = config.side,
                             entryIndex = entryIndex,
                             entryTimestamp = entryTime,
                             entryPrice = entryPrice,
@@ -330,7 +378,11 @@ object BacktestEngine {
 
             // Calculate Portfolio Equity at this bar
             val currentPortfolioValue = if (inPosition) {
-                capital + (shares * currentCandle.close * (1.0 - feeFactor))
+                if (config.side == TradeSide.LONG) {
+                    capital + (shares * currentCandle.close * (1.0 - feeFactor))
+                } else {
+                    capital + (shares * (entryPrice - currentCandle.close)) - (shares * currentCandle.close * feeFactor)
+                }
             } else {
                 capital
             }

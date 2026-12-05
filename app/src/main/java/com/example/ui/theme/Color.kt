@@ -2,27 +2,33 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// 1. Deep Navy Financial Dashboard Surfaces (Minimalist Trading UI)
-val ClayCanvas = Color(0xFF101722)          // Deep Obsidian Navy background
-val ClayCanvasDeep = Color(0xFF0C121B)      // Recessed navigation / deep chrome
-val ClaySurface = Color(0xFF1B2635)         // Primary elevated financial card
-val ClaySurfaceBright = Color(0xFF223044)   // Highlighted / active card surface
-val ClaySurfaceVariant = Color(0xFF16202E)  // Secondary panel surface
-val ClaySurfaceRecessed = Color(0xFF131C29) // Inset metric well & chart canvas
+// 1. Groww-Inspired Obsidian Charcoal Surfaces (Ultra-Clean Dark Trading UI)
+val ClayCanvas = Color(0xFF121315)          // Matte Obsidian Charcoal background
+val ClayCanvasDeep = Color(0xFF0E0F11)      // Docked bottom bar & deep chrome
+val ClaySurface = Color(0xFF181A1D)         // Primary card surface
+val ClaySurfaceBright = Color(0xFF202328)   // Active / elevated tile surface
+val ClaySurfaceVariant = Color(0xFF15171A)  // Secondary container
+val ClaySurfaceRecessed = Color(0xFF141619) // Inset table / chart container
 
-// Crisp Hairline Borders (Replaces heavy multi-layer drop shadows)
-val ClayOuterShadow = Color(0xFF080D14)
-val ClayOuterHighlight = Color(0xFF2C3E57)
-val ClayInnerHighlight = Color(0xFF2A3B52)
-val ClayInnerShade = Color(0xFF0E1520)
-val ClayBorder = Color(0xFF27364B)
+// Crisp Neutral Hairline Borders (1dp structural lines, zero shadows)
+val ClayOuterShadow = Color(0xFF090A0C)
+val ClayOuterHighlight = Color(0xFF2E3238)
+val ClayInnerHighlight = Color(0xFF2A2E34)
+val ClayInnerShade = Color(0xFF0F1012)
+val ClayBorder = Color(0xFF262A30)
 
-// Translucent Dark-Tuned Semantic Badge Surfaces
-val ClayMint = Color(0xFF132D2A)            // Subtle emerald tint (Positive)
-val ClayCoral = Color(0xFF331C24)           // Subtle coral-red tint (Negative / Alert)
-val ClaySky = Color(0xFF152945)             // Subtle cobalt tint (Primary / Info)
-val ClayLavender = Color(0xFF231F3D)        // Subtle violet tint (Strategy / AI)
-val ClayButter = Color(0xFF302617)          // Subtle amber tint (Notice / Timestamp)
+// Restrained Dark-Tuned Semantic Pill Surfaces
+val ClayMint = Color(0xFF0E2922)            // Subtle emerald tint (#00B386)
+val ClayCoral = Color(0xFF2E1815)           // Subtle coral-red tint (#EB5B3C)
+val ClaySky = Color(0xFF1B2433)             // Subtle neutral-indigo tint
+val ClayLavender = Color(0xFF212233)        // Subtle periwinkle tint (#818CF8)
+val ClayButter = Color(0xFF2B2315)          // Subtle amber tint
+
+// Signature Price Pill & Chart Accents from Reference
+val PriceBadgeBg = Color(0xFFC7D2FE)        // Periwinkle-lavender pill (PRICE badge)
+val PriceBadgeInk = Color(0xFF121315)       // Crisp dark text on PriceBadgeBg
+val ChartVolumeTotal = Color(0xFF818CF8)    // Soft indigo bar (Total volume)
+val ChartVolumeAvg = Color(0xFF38BDF8)      // Sky-cyan bar (Average / Delivery volume)
 
 // 2. Legacy Dark Token Aliases
 val DarkOledBackground = ClayCanvas
@@ -32,40 +38,40 @@ val DarkSurfaceVariant = ClaySurfaceVariant
 val DarkSurfaceHighlight = ClaySurfaceRecessed
 val DarkBorder = ClayBorder
 
-// 3. Restrained High-Contrast Financial Accents
-val NeonGreen = Color(0xFF32C48D)           // Positive / Bull / Active Monitoring
-val NeonRed = Color(0xFFF06464)             // Negative / Bear / Critical Alert
-val NeonCyan = Color(0xFF4C8DFF)            // Unified Primary Cobalt Action
-val NeonAmber = Color(0xFFF5B041)           // Warm Amber Highlight / Favorite
-val NeonPurple = Color(0xFF7E6DF2)          // Refined Violet (High contrast with white text)
+// 3. Signature Trading Accents
+val NeonGreen = Color(0xFF00B386)           // Groww Bullish / Buy / Long Emerald
+val NeonRed = Color(0xFFEB5B3C)             // Groww Bearish / Sell / Short Coral-Red
+val NeonCyan = Color(0xFF38BDF8)            // Secondary Chart Cyan
+val NeonAmber = Color(0xFFF5B041)           // Highlight / Star / Warning
+val NeonPurple = Color(0xFF818CF8)          // Indigo-Periwinkle Accent
 
-val BrandPrimary = Color(0xFF4C8DFF)
-val BrandPrimaryLight = Color(0xFF74A8FF)
-val BrandSecondary = Color(0xFF7E6DF2)
+val BrandPrimary = Color(0xFF00B386)        // Primary action emerald
+val BrandPrimaryLight = Color(0xFF2DD4A8)
+val BrandSecondary = Color(0xFF818CF8)      // Indigo accent
 
 // Financial Up/Down Colors
-val StockRed = Color(0xFFF06464)
-val StockBlue = Color(0xFF4C8DFF)
-val StockNeutral = Color(0xFF7B8BA1)
+val StockRed = Color(0xFFEB5B3C)
+val StockBlue = Color(0xFF38BDF8)
+val StockNeutral = Color(0xFF8B919A)
 
-val CandleBullGreen = Color(0xFFF06464)
-val CandleBearRed = Color(0xFF4C8DFF)
+val CandleBullGreen = Color(0xFF00B386)
+val CandleBearRed = Color(0xFFEB5B3C)
 
-// Technical Indicator Palette (High clarity on #131C29 chart canvas)
-val IndicatorMA5 = Color(0xFFF5B041)        // Warm Gold
-val IndicatorMA20 = Color(0xFFF472B6)       // Soft Rose
-val IndicatorMA60 = Color(0xFF38BDF8)       // Sky Cyan
-val IndicatorMA120 = Color(0xFFA78BFA)      // Soft Violet
-val IndicatorBollinger = Color(0xFF818CF8)  // Indigo
-val IndicatorRSI = Color(0xFFFB923C)        // Crisp Orange
+// Technical Indicator Palette (Crisp on #141619)
+val IndicatorMA5 = Color(0xFFF5B041)
+val IndicatorMA20 = Color(0xFFF472B6)
+val IndicatorMA60 = Color(0xFF38BDF8)
+val IndicatorMA120 = Color(0xFF818CF8)
+val IndicatorBollinger = Color(0xFF818CF8)
+val IndicatorRSI = Color(0xFFEB5B3C)
 val IndicatorMACD = Color(0xFF38BDF8)
-val IndicatorSignal = Color(0xFFF06464)
+val IndicatorSignal = Color(0xFFEB5B3C)
 
-// 4. Tiered Typography Ink Hierarchy (Crisp on Deep Navy)
-val TextPrimary = Color(0xFFF1F5F9)
-val TextSecondary = Color(0xFFA6B2C3)
-val TextMuted = Color(0xFF7B8BA1)
-val TextDim = Color(0xFF52627A)
+// 4. Crisp Neutral Ink Hierarchy
+val TextPrimary = Color(0xFFF4F5F7)
+val TextSecondary = Color(0xFF9CA3AF)
+val TextMuted = Color(0xFF6E7580)
+val TextDim = Color(0xFF4B525C)
 
 val AccentGold = Color(0xFFF5B041)
-val AccentGreen = Color(0xFF32C48D)
+val AccentGreen = Color(0xFF00B386)

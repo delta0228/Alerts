@@ -5,6 +5,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.AgentGenerationState
 import com.example.ai.ConditionModuleAgent
+import com.example.ai.LongShortAgentState
+import com.example.ai.LongShortRecommendation
+import com.example.ai.LongShortStrategyAgent
+import com.example.ai.StrategyContextOption
 import com.example.data.ModularStrategyStore
 import com.example.data.StockDataManager
 import com.example.data.StockRepository
@@ -13,8 +17,11 @@ import com.example.engine.BuiltInConditionModules
 import com.example.engine.LogicalCombinator
 import com.example.engine.ModularConditionSpec
 import com.example.engine.ModuleSourceTag
+import com.example.engine.TradeSide
 import com.example.model.AlertHistory
 import com.example.model.AlertRule
+import com.example.model.CalculatedCandle
+import com.example.model.ChartTimeframe
 import com.example.model.MarketIndex
 import com.example.model.MarketSyncStatus
 import com.example.model.RuleType
@@ -32,7 +39,14 @@ sealed class Screen {
     data object MarketWatch : Screen()
     data class StockDetail(val stock: Stock) : Screen()
     data class RuleBuilder(val stock: Stock? = null, val ruleType: RuleType? = null) : Screen()
-    data class Backtest(val stock: Stock? = null, val ruleType: RuleType? = null) : Screen()
+    data class Backtest(
+        val stock: Stock? = null,
+        val ruleType: RuleType? = null,
+        val initialSide: TradeSide = TradeSide.LONG,
+        val initialTakeProfitPct: Double? = null,
+        val initialStopLossPct: Double? = null,
+        val initialMaxHoldBars: Int? = null
+    ) : Screen()
     data object RulesList : Screen()
     data object AlertHistoryList : Screen()
     data object ConditionScanner : Screen()
@@ -87,6 +101,9 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _agentState = MutableStateFlow<AgentGenerationState>(AgentGenerationState.Idle)
     val agentState: StateFlow<AgentGenerationState> = _agentState.asStateFlow()
+
+    private val _longShortState = MutableStateFlow<LongShortAgentState>(LongShortAgentState.Idle)
+    val longShortState: StateFlow<LongShortAgentState> = _longShortState.asStateFlow()
 
     fun navigateTo(screen: Screen) {
         _currentScreen.value = screen
@@ -235,5 +252,56 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
 
     fun resetAgentState() {
         _agentState.value = AgentGenerationState.Idle
+    }
+
+    fun recommendLongShortStrategy(
+        stock: Stock,
+        timeframe: ChartTimeframe,
+        candles: List<CalculatedCandle>,
+        selectedOptions: Set<StrategyContextOption>
+    ) {
+        if (_longShortState.value is LongShortAgentState.Analyzing) return
+        viewModelScope.launch {
+            _longShortState.value = LongShortAgentState.Analyzing(
+                if (selectedOptions.isEmpty()) "Vanilla(티커 단독) 분석 준비 중..." else "선택 지표 수집 중..."
+            )
+            try {
+                val effectiveCandles = if (selectedOptions.isNotEmpty() && candles.isEmpty()) {
+                    dataManager.ensureCandlesLoaded(stock.symbol, timeframe)
+                } else {
+                    candles
+                }
+                val recommendation = LongShortStrategyAgent.recommendStrategy(
+                    stock = stock,
+                    timeframe = timeframe,
+                    candles = effectiveCandles,
+                    selectedOptions = selectedOptions,
+                    onProgress = { stage, chars ->
+                        _longShortState.value = LongShortAgentState.Analyzing(stage, chars)
+                    }
+                )
+                _longShortState.value = LongShortAgentState.Success(recommendation)
+            } catch (e: CancellationException) {
+                _longShortState.value = LongShortAgentState.Idle
+                throw e
+            } catch (e: Exception) {
+                _longShortState.value = LongShortAgentState.Error(
+                    e.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "롱/숏 전략 추천 중 오류가 발생했습니다."
+                )
+            }
+        }
+    }
+
+    fun applyRecommendationToBacktest(rec: LongShortRecommendation) {
+        addOrUpdateCustomModule(rec.strategyModule, attachExclusively = true)
+        val targetStock = stocks.value.find { it.symbol == rec.symbol }
+        _currentScreen.value = Screen.Backtest(
+            stock = targetStock,
+            initialSide = rec.position.toTradeSide(),
+            initialTakeProfitPct = rec.takeProfitPct,
+            initialStopLossPct = rec.stopLossPct,
+            initialMaxHoldBars = rec.maxHoldBars
+        )
     }
 }
