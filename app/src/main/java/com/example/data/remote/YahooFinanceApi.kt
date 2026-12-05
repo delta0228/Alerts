@@ -76,6 +76,15 @@ interface YahooFinanceApi {
         @Query("includePrePost") includePrePost: Boolean = false
     ): YahooChartResponse
 
+    @GET("v8/finance/chart/{symbol}")
+    suspend fun getChartByPeriod(
+        @Path("symbol") symbol: String,
+        @Query("interval") interval: String,
+        @Query("period1") period1: Long,
+        @Query("period2") period2: Long,
+        @Query("includePrePost") includePrePost: Boolean = false
+    ): YahooChartResponse
+
     @GET("v1/finance/search")
     suspend fun searchSymbols(
         @Query("q") query: String,

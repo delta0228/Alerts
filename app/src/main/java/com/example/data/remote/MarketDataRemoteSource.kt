@@ -84,6 +84,23 @@ class MarketDataRemoteSource {
         }.getOrNull()
     }
 
+    private suspend fun getChartByPeriodWithFailover(
+        yahooSymbol: String,
+        interval: String,
+        period1: Long,
+        period2: Long
+    ): YahooChartResult? = withContext(Dispatchers.IO) {
+        val primaryResult = runCatching {
+            primaryApi.getChartByPeriod(yahooSymbol, interval, period1, period2).chart?.result?.firstOrNull()
+        }.getOrNull()
+
+        if (primaryResult != null) return@withContext primaryResult
+
+        runCatching {
+            fallbackApi.getChartByPeriod(yahooSymbol, interval, period1, period2).chart?.result?.firstOrNull()
+        }.getOrNull()
+    }
+
     suspend fun fetchLiveQuote(stock: Stock): QuoteSnapshot? {
         val ticker = toYahooTicker(stock.symbol, stock.market)
         val result = getChartWithFailover(ticker, interval = "1d", range = "1mo") ?: return null
@@ -143,34 +160,72 @@ class MarketDataRemoteSource {
         )
     }
 
+    fun resolveYahooRange(
+        timeframe: ChartTimeframe,
+        customDays: Int = 1,
+        lookbackYears: Int? = null
+    ): String {
+        if (lookbackYears != null) {
+            val years = lookbackYears.coerceIn(1, 20)
+            return when (timeframe) {
+                ChartTimeframe.M1 -> "5d"
+                ChartTimeframe.M5, ChartTimeframe.M15 -> "1mo"
+                ChartTimeframe.H1 -> if (years >= 2) "2y" else "1y"
+                else -> if (years <= 5) "p5y" else "p20y"
+            }
+        }
+        return when (timeframe) {
+            ChartTimeframe.M1 -> "5d"
+            ChartTimeframe.M5 -> "5d"
+            ChartTimeframe.M15 -> "5d"
+            ChartTimeframe.H1 -> "1mo"
+            ChartTimeframe.DAILY -> "6mo"
+            ChartTimeframe.D2, ChartTimeframe.D3 -> "1y"
+            ChartTimeframe.D5, ChartTimeframe.D10 -> "2y"
+            ChartTimeframe.WEEKLY -> "2y"
+            ChartTimeframe.MONTHLY -> "5y"
+            ChartTimeframe.YEARLY -> "max"
+            ChartTimeframe.CUSTOM_DAYS -> when {
+                customDays <= 5 -> "1y"
+                customDays <= 20 -> "2y"
+                else -> "5y"
+            }
+        }
+    }
+
     suspend fun fetchCandles(
         stock: Stock,
         timeframe: ChartTimeframe,
-        customDays: Int = 1
+        customDays: Int = 1,
+        lookbackYears: Int? = null
     ): List<Candle> {
         val ticker = toYahooTicker(stock.symbol, stock.market)
-        val (interval, range) = when (timeframe) {
-            ChartTimeframe.M1 -> "1m" to "5d"
-            ChartTimeframe.M5 -> "5m" to "5d"
-            ChartTimeframe.M15 -> "15m" to "5d"
-            ChartTimeframe.H1 -> "60m" to "1mo"
-            ChartTimeframe.DAILY -> "1d" to "6mo"
-            ChartTimeframe.D2, ChartTimeframe.D3 -> "1d" to "1y"
-            ChartTimeframe.D5, ChartTimeframe.D10 -> "1d" to "2y"
-            ChartTimeframe.WEEKLY -> "1wk" to "2y"
-            ChartTimeframe.MONTHLY -> "1mo" to "5y"
-            ChartTimeframe.YEARLY -> "1mo" to "max"
-            ChartTimeframe.CUSTOM_DAYS -> {
-                val r = when {
-                    customDays <= 5 -> "1y"
-                    customDays <= 20 -> "2y"
-                    else -> "5y"
-                }
-                "1d" to r
-            }
+        val interval = when (timeframe) {
+            ChartTimeframe.M1 -> "1m"
+            ChartTimeframe.M5 -> "5m"
+            ChartTimeframe.M15 -> "15m"
+            ChartTimeframe.H1 -> "60m"
+            ChartTimeframe.DAILY,
+            ChartTimeframe.D2,
+            ChartTimeframe.D3,
+            ChartTimeframe.D5,
+            ChartTimeframe.D10,
+            ChartTimeframe.CUSTOM_DAYS -> "1d"
+            ChartTimeframe.WEEKLY -> "1wk"
+            ChartTimeframe.MONTHLY,
+            ChartTimeframe.YEARLY -> "1mo"
         }
+        val range = resolveYahooRange(timeframe, customDays, lookbackYears)
 
-        val result = getChartWithFailover(ticker, interval = interval, range = range) ?: return emptyList()
+        val result = if (range == "p5y" || range == "p20y") {
+            val nowSec = System.currentTimeMillis() / 1000L
+            val fetchYears = if (range == "p5y") 5.6 else 20.6
+            val period1 = (nowSec - (fetchYears * 365.25 * 86400.0).toLong()).coerceAtLeast(0L)
+            getChartByPeriodWithFailover(ticker, interval = interval, period1 = period1, period2 = nowSec)
+                ?: getChartWithFailover(ticker, interval = interval, range = if (range == "p5y") "5y" else "max")
+        } else {
+            getChartWithFailover(ticker, interval = interval, range = range)
+        } ?: return emptyList()
         val rawCandles = parseCandles(result)
         if (rawCandles.isEmpty()) return emptyList()
 

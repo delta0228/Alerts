@@ -348,8 +348,9 @@ class StockDataManager(
         }
     }
 
-    private fun cacheKey(timeframe: ChartTimeframe, customDays: Int): String {
-        return if (timeframe == ChartTimeframe.CUSTOM_DAYS) "CUSTOM_DAYS_$customDays" else timeframe.name
+    private fun cacheKey(timeframe: ChartTimeframe, customDays: Int, rangeSuffix: String? = null): String {
+        val base = if (timeframe == ChartTimeframe.CUSTOM_DAYS) "CUSTOM_DAYS_$customDays" else timeframe.name
+        return if (rangeSuffix != null) "${base}_$rangeSuffix" else base
     }
 
     fun getCandles(symbol: String, timeframe: ChartTimeframe, customDays: Int = 1): List<CalculatedCandle> {
@@ -378,42 +379,67 @@ class StockDataManager(
         symbol: String,
         timeframe: ChartTimeframe,
         customDays: Int = 1,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        lookbackYears: Int? = null
     ): List<CalculatedCandle> {
-        val key = cacheKey(timeframe, customDays)
+        val rangeSuffix = lookbackYears?.let { remoteSource.resolveYahooRange(timeframe, customDays, it) }
+        val key = cacheKey(timeframe, customDays, rangeSuffix)
         val existing = candleCache[symbol]?.get(key)
         val ttlMs = if (timeframe.minutes < 1440) MANUAL_REFRESH_COOLDOWN_MS else AUTO_REFRESH_INTERVAL_MS
         val now = System.currentTimeMillis()
 
-        if (!forceRefresh && existing != null && existing.candles.isNotEmpty() && (now - existing.fetchedAtMillis) < ttlMs) {
-            return existing.candles
-        }
-
-        val stock = _stocks.value.find { it.symbol == symbol } ?: return existing?.candles ?: emptyList()
-        _isCandleLoading.value = true
-        _candleError.value = null
-
-        return try {
-            val raw = remoteSource.fetchCandles(stock, timeframe, customDays)
-            if (raw.isNotEmpty()) {
-                val calculated = TechnicalAnalysisEngine.calculateIndicators(raw)
-                candleCache.getOrPut(symbol) { ConcurrentHashMap() }[key] =
-                    CachedCandleSeries(calculated, System.currentTimeMillis())
-                _candleVersion.value++
-                _isCandleLoading.value = false
-                calculated
-            } else {
-                _isCandleLoading.value = false
-                if (existing?.candles.isNullOrEmpty()) {
-                    _candleError.value = "해당 주기의 실제 차트 데이터를 가져오지 못했습니다."
-                }
+        val fullSeries = if (!forceRefresh && existing != null && existing.candles.isNotEmpty() && (now - existing.fetchedAtMillis) < ttlMs) {
+            existing.candles
+        } else {
+            val stock = _stocks.value.find { it.symbol == symbol }
+            if (stock == null) {
                 existing?.candles ?: emptyList()
+            } else {
+                _isCandleLoading.value = true
+                _candleError.value = null
+                try {
+                    val raw = remoteSource.fetchCandles(stock, timeframe, customDays, lookbackYears)
+                    if (raw.isNotEmpty()) {
+                        val calculated = TechnicalAnalysisEngine.calculateIndicators(raw)
+                        candleCache.getOrPut(symbol) { ConcurrentHashMap() }[key] =
+                            CachedCandleSeries(calculated, System.currentTimeMillis())
+                        _candleVersion.value++
+                        _isCandleLoading.value = false
+                        calculated
+                    } else {
+                        _isCandleLoading.value = false
+                        if (existing?.candles.isNullOrEmpty()) {
+                            _candleError.value = "해당 주기의 실제 차트 데이터를 가져오지 못했습니다."
+                        }
+                        existing?.candles ?: emptyList()
+                    }
+                } catch (e: Exception) {
+                    _isCandleLoading.value = false
+                    _candleError.value = "차트 데이터 로드 실패: ${e.message ?: "네트워크 오류"}"
+                    existing?.candles ?: emptyList()
+                }
             }
-        } catch (e: Exception) {
-            _isCandleLoading.value = false
-            _candleError.value = "차트 데이터 로드 실패: ${e.message ?: "네트워크 오류"}"
-            existing?.candles ?: emptyList()
         }
+
+        return sliceCandlesByYears(fullSeries, timeframe, lookbackYears)
+    }
+
+    private fun sliceCandlesByYears(
+        candles: List<CalculatedCandle>,
+        timeframe: ChartTimeframe,
+        lookbackYears: Int?
+    ): List<CalculatedCandle> {
+        if (lookbackYears == null || candles.isEmpty()) return candles
+        // Minute timeframes cannot span multi-year ranges on Yahoo Finance; return full fetched series
+        if (timeframe == ChartTimeframe.M1 || timeframe == ChartTimeframe.M5 || timeframe == ChartTimeframe.M15) {
+            return candles
+        }
+        val years = lookbackYears.coerceIn(1, 20)
+        val lastTimestamp = candles.last().candle.timestamp
+        val millisPerYear = 365.25 * 24 * 60 * 60 * 1000.0
+        val cutoffMillis = lastTimestamp - (years * millisPerYear).toLong()
+        val sliced = candles.filter { it.candle.timestamp >= cutoffMillis }
+        return if (sliced.isNotEmpty()) sliced else candles
     }
 
     suspend fun searchAndAddStock(query: String): List<Stock> {

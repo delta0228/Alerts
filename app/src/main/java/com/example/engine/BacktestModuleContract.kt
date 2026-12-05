@@ -404,17 +404,17 @@ class RuleTypeAdapterModule(
         val current = input.current
         return when (config.ruleType) {
             RuleType.MA_GOLDEN_CROSS -> {
-                val pf = getMa(prev, config.param1)
-                val ps = getMa(prev, config.param2)
-                val cf = getMa(current, config.param1)
-                val cs = getMa(current, config.param2)
+                val pf = getMa(input, config.param1, usePrev = true)
+                val ps = getMa(input, config.param2, usePrev = true)
+                val cf = getMa(input, config.param1, usePrev = false)
+                val cs = getMa(input, config.param2, usePrev = false)
                 pf != null && ps != null && cf != null && cs != null && pf <= ps && cf > cs
             }
             RuleType.MA_DEAD_CROSS -> {
-                val pf = getMa(prev, config.param1)
-                val ps = getMa(prev, config.param2)
-                val cf = getMa(current, config.param1)
-                val cs = getMa(current, config.param2)
+                val pf = getMa(input, config.param1, usePrev = true)
+                val ps = getMa(input, config.param2, usePrev = true)
+                val cf = getMa(input, config.param1, usePrev = false)
+                val cs = getMa(input, config.param2, usePrev = false)
                 pf != null && ps != null && cf != null && cs != null && pf >= ps && cf < cs
             }
             RuleType.RSI_OVERSOLD -> {
@@ -472,10 +472,10 @@ class RuleTypeAdapterModule(
         val current = input.current
         return when (config.ruleType) {
             RuleType.MA_GOLDEN_CROSS -> {
-                val pf = getMa(prev, config.param1)
-                val ps = getMa(prev, config.param2)
-                val cf = getMa(current, config.param1)
-                val cs = getMa(current, config.param2)
+                val pf = getMa(input, config.param1, usePrev = true)
+                val ps = getMa(input, config.param2, usePrev = true)
+                val cf = getMa(input, config.param1, usePrev = false)
+                val cs = getMa(input, config.param2, usePrev = false)
                 pf != null && ps != null && cf != null && cs != null && cf < cs
             }
             RuleType.RSI_OVERSOLD -> {
@@ -500,14 +500,23 @@ class RuleTypeAdapterModule(
         """.trimIndent()
     }
 
-    private fun getMa(candle: CalculatedCandle, period: Int): Double? {
-        return when (period) {
-            5 -> candle.indicators.ma5
-            20 -> candle.indicators.ma20
-            60 -> candle.indicators.ma60
-            120 -> candle.indicators.ma120
-            else -> candle.indicators.ma20
+    private fun getMa(input: BacktestEvaluationInput, period: Int, usePrev: Boolean): Double? {
+        val candle = if (usePrev) input.prev else input.current
+        when (period) {
+            5 -> return candle.indicators.ma5
+            20 -> return candle.indicators.ma20
+            60 -> return candle.indicators.ma60
+            120 -> return candle.indicators.ma120
         }
+        val safePeriod = period.coerceAtLeast(1)
+        val endExclusive = if (usePrev) input.lookbackCandles.size - 1 else input.lookbackCandles.size
+        if (endExclusive < safePeriod) return null
+        val start = endExclusive - safePeriod
+        var sum = 0.0
+        for (idx in start until endExclusive) {
+            sum += input.lookbackCandles[idx].candle.close
+        }
+        return sum / safePeriod
     }
 }
 

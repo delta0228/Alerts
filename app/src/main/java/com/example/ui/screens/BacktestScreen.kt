@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -134,7 +136,9 @@ import com.example.ui.theme.TabularPriceMedium
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -162,6 +166,7 @@ fun BacktestScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scrollState = rememberScrollState()
 
     var selectedStock by remember {
         mutableStateOf(
@@ -172,7 +177,8 @@ fun BacktestScreen(
         )
     }
 
-    var selectedTimeframe by remember { mutableStateOf(ChartTimeframe.M5) }
+    var selectedTimeframe by remember { mutableStateOf(ChartTimeframe.DAILY) }
+    var lookbackYears by remember { mutableIntStateOf(3) }
     var selectedRuleType by remember { mutableStateOf(initialRuleType ?: RuleType.RSI_OVERSOLD) }
     var param1 by remember { mutableIntStateOf(5) }
     var param2 by remember { mutableIntStateOf(20) }
@@ -188,6 +194,7 @@ fun BacktestScreen(
     var selectedPresetId by remember { mutableStateOf<String?>("rsi_oversold_bounce") }
     var useModularPipeline by remember { mutableStateOf(true) }
     var backtestResult by remember { mutableStateOf<BacktestResult?>(null) }
+    var isRunning by remember { mutableStateOf(false) }
 
     val attachedModules = remember(availableModules, attachedModuleIds) {
         attachedModuleIds.mapNotNull { id -> availableModules.find { it.id == id } }
@@ -223,11 +230,16 @@ fun BacktestScreen(
         }
     }
 
-    fun executeBacktest() {
-        val effectiveRule = attachedModules.firstOrNull()?.linkedRuleType ?: selectedRuleType
+    fun executeBacktest(userTriggered: Boolean = false) {
+        val effectiveRule = if (useModularPipeline) {
+            attachedModules.firstOrNull()?.linkedRuleType ?: selectedRuleType
+        } else {
+            selectedRuleType
+        }
         val config = BacktestConfig(
             symbol = selectedStock.symbol,
             timeframe = selectedTimeframe,
+            lookbackYears = lookbackYears,
             ruleType = effectiveRule,
             thresholdValue = thresholdValue,
             param1 = param1,
@@ -239,14 +251,56 @@ fun BacktestScreen(
             exitOnOppositeSignal = exitOnOpposite,
             feeRatePct = 0.015
         )
+        val runStock = selectedStock
+        val runTimeframe = selectedTimeframe
+        val runYears = lookbackYears
+        val runModular = useModularPipeline
+        val runPipeline = activePipeline
         coroutineScope.launch {
-            val candles = dataManager.ensureCandlesLoaded(selectedStock.symbol, selectedTimeframe)
-            if (candles.isNotEmpty()) {
-                backtestResult = if (useModularPipeline) {
-                    BacktestEngine.runBacktest(selectedStock, candles, config, module = activePipeline)
-                } else {
-                    BacktestEngine.runBacktest(selectedStock, candles, config)
+            isRunning = true
+            try {
+                val candles = dataManager.ensureCandlesLoaded(
+                    symbol = runStock.symbol,
+                    timeframe = runTimeframe,
+                    lookbackYears = runYears
+                )
+                if (candles.isEmpty()) {
+                    if (userTriggered) {
+                        snackbarHostState.showSnackbar(
+                            message = "${runStock.name} (${runTimeframe.label}) 차트 데이터를 불러오지 못했습니다.",
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                    return@launch
                 }
+
+                val computed = withContext(Dispatchers.Default) {
+                    if (runModular) {
+                        BacktestEngine.runBacktest(runStock, candles, config, module = runPipeline)
+                    } else {
+                        BacktestEngine.runBacktest(runStock, candles, config)
+                    }
+                }
+                backtestResult = computed
+
+                if (userTriggered) {
+                    val feedback = when {
+                        candles.size < 25 -> "${runTimeframe.label} 캔들이 부족합니다 (${candles.size}봉 / 최소 25봉 필요). 다른 주기를 선택해 주세요."
+                        computed.totalTrades == 0 -> "시뮬레이션 완료 (${computed.strategyLabel}) · 조건 충족 매매 0회 (기준값·주기를 조정해 보세요)"
+                        else -> "시뮬레이션 완료 (${computed.strategyLabel}) · ${computed.totalTrades}회 매매, 수익률 %+.2f%%".format(computed.totalReturnPct)
+                    }
+                    launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(
+                            message = feedback,
+                            duration = SnackbarDuration.Short
+                        )
+                    }
+                    val targetScroll = (scrollState.value + 520).coerceAtMost(scrollState.maxValue)
+                    scrollState.animateScrollTo(targetScroll)
+                }
+            } finally {
+                isRunning = false
             }
         }
     }
@@ -263,7 +317,7 @@ fun BacktestScreen(
         }
     }
 
-    LaunchedEffect(selectedStock.symbol, selectedTimeframe, attachedModuleIds, pipelineCombinator, useModularPipeline) {
+    LaunchedEffect(selectedStock.symbol, selectedTimeframe, lookbackYears, attachedModuleIds, pipelineCombinator, useModularPipeline) {
         executeBacktest()
     }
 
@@ -279,8 +333,14 @@ fun BacktestScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
+                            val periodLabel = when (selectedTimeframe) {
+                                ChartTimeframe.M1 -> "최근 5일"
+                                ChartTimeframe.M5, ChartTimeframe.M15 -> "최근 1개월"
+                                ChartTimeframe.H1 -> "최근 ${lookbackYears.coerceAtMost(2)}년"
+                                else -> "최근 ${lookbackYears}년"
+                            }
                             Text(
-                                text = "${selectedStock.name} (${selectedStock.symbol}) • ${selectedTimeframe.label}",
+                                text = "${selectedStock.name} (${selectedStock.symbol}) • ${selectedTimeframe.label} • $periodLabel",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = BrandSecondary
@@ -316,7 +376,7 @@ fun BacktestScreen(
                                 .claySurface(cornerRadius = 15.dp, baseColor = ClaySky, elevation = 4.dp)
                         ) {
                             IconButton(
-                                onClick = { executeBacktest() },
+                                onClick = { if (!isRunning) executeBacktest(userTriggered = true) },
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .testTag("backtest_refresh_button")
@@ -334,7 +394,23 @@ fun BacktestScreen(
                     )
                 )
             },
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(snackbarHostState) { data ->
+                    Snackbar(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        containerColor = Color(0xFF1E293B),
+                        contentColor = Color.White,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(
+                            text = data.visuals.message,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            },
             containerColor = Color.Transparent,
             modifier = Modifier.fillMaxSize()
         ) { innerPadding ->
@@ -342,7 +418,7 @@ fun BacktestScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -444,7 +520,7 @@ fun BacktestScreen(
                                     color = TextPrimary
                                 )
                                 Text(
-                                    text = "종목 · 주기 · 진입 시그널 · 익절/손절 실시간 조정",
+                                    text = "종목 · 주기 · 기간(${lookbackYears}년) · 진입 시그널 · 익절/손절",
                                     fontSize = 11.sp,
                                     color = TextMuted
                                 )
@@ -550,6 +626,115 @@ fun BacktestScreen(
                                 }
                             }
 
+                            // Backtest Period Selection (1 ~ 20 Years)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "백테스트 기간 (1~20년)",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clayPill(
+                                                color = BrandPrimary,
+                                                cornerRadius = 10.dp,
+                                                elevation = 2.dp
+                                            )
+                                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = "최근 ${lookbackYears}년",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+
+                                Slider(
+                                    value = lookbackYears.toFloat(),
+                                    onValueChange = { raw ->
+                                        val newYears = kotlin.math.round(raw).toInt().coerceIn(1, 20)
+                                        if (newYears != lookbackYears) {
+                                            lookbackYears = newYears
+                                        }
+                                        if (selectedTimeframe == ChartTimeframe.M1 ||
+                                            selectedTimeframe == ChartTimeframe.M5 ||
+                                            selectedTimeframe == ChartTimeframe.M15
+                                        ) {
+                                            selectedTimeframe = ChartTimeframe.DAILY
+                                        }
+                                    },
+                                    valueRange = 1f..20f,
+                                    steps = 18,
+                                    modifier = Modifier.testTag("backtest_years_slider"),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = BrandPrimary,
+                                        activeTrackColor = BrandPrimary,
+                                        inactiveTrackColor = ClaySurfaceBright
+                                    )
+                                )
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf(1, 3, 5, 10, 15, 20).forEach { yr ->
+                                        val isSelected = lookbackYears == yr
+                                        ClayChip(
+                                            selected = isSelected,
+                                            onClick = {
+                                                lookbackYears = yr
+                                                if (selectedTimeframe == ChartTimeframe.M1 ||
+                                                    selectedTimeframe == ChartTimeframe.M5 ||
+                                                    selectedTimeframe == ChartTimeframe.M15
+                                                ) {
+                                                    selectedTimeframe = ChartTimeframe.DAILY
+                                                }
+                                            },
+                                            selectedColor = BrandPrimary,
+                                            unselectedColor = ClaySurfaceBright,
+                                            cornerRadius = 11.dp,
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                            modifier = Modifier.testTag("backtest_year_chip_$yr")
+                                        ) {
+                                            Text(
+                                                text = "${yr}년",
+                                                fontSize = 11.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        }
+                                    }
+                                }
+
+                                val rangeHint = when (selectedTimeframe) {
+                                    ChartTimeframe.M1 -> "1분봉은 데이터 제공 한계로 최근 5일만 지원됩니다. 연수 변경 시 일봉으로 자동 전환됩니다."
+                                    ChartTimeframe.M5, ChartTimeframe.M15 -> "분봉은 데이터 제공 한계로 최근 1개월만 지원됩니다. 연수 변경 시 일봉으로 자동 전환됩니다."
+                                    ChartTimeframe.H1 -> "1시간봉은 최대 2년까지 지원됩니다. 3년 이상은 일봉/주봉/월봉을 권장합니다."
+                                    else -> "상장 기간이 짧은 종목은 가능한 최대 과거 구간부터 시뮬레이션됩니다."
+                                }
+                                Text(
+                                    text = rangeHint,
+                                    fontSize = 10.sp,
+                                    color = TextMuted,
+                                    lineHeight = 14.sp
+                                )
+                            }
+
                             HorizontalDivider(color = ClayBorder)
 
                             // Strategy Entry Rule Selector
@@ -632,7 +817,7 @@ fun BacktestScreen(
                                             )
                                             Slider(
                                                 value = param1.toFloat(),
-                                                onValueChange = { param1 = it.toInt(); selectedPresetId = null },
+                                                onValueChange = { param1 = it.toInt(); selectedPresetId = null; useModularPipeline = false },
                                                 valueRange = 3f..20f,
                                                 steps = 17,
                                                 colors = SliderDefaults.colors(
@@ -656,7 +841,7 @@ fun BacktestScreen(
                                             )
                                             Slider(
                                                 value = param2.toFloat(),
-                                                onValueChange = { param2 = it.toInt(); selectedPresetId = null },
+                                                onValueChange = { param2 = it.toInt(); selectedPresetId = null; useModularPipeline = false },
                                                 valueRange = 10f..60f,
                                                 steps = 50,
                                                 colors = SliderDefaults.colors(
@@ -684,7 +869,7 @@ fun BacktestScreen(
                                         )
                                         Slider(
                                             value = thresholdValue.toFloat(),
-                                            onValueChange = { thresholdValue = it.toDouble(); selectedPresetId = null },
+                                            onValueChange = { thresholdValue = it.toDouble(); selectedPresetId = null; useModularPipeline = false },
                                             valueRange = 15f..85f,
                                             steps = 70,
                                             colors = SliderDefaults.colors(
@@ -711,7 +896,7 @@ fun BacktestScreen(
                                         )
                                         Slider(
                                             value = thresholdValue.toFloat(),
-                                            onValueChange = { thresholdValue = it.toDouble(); selectedPresetId = null },
+                                            onValueChange = { thresholdValue = it.toDouble(); selectedPresetId = null; useModularPipeline = false },
                                             valueRange = 1.2f..5.0f,
                                             steps = 38,
                                             colors = SliderDefaults.colors(
@@ -738,7 +923,7 @@ fun BacktestScreen(
                                         )
                                         Slider(
                                             value = thresholdValue.toFloat(),
-                                            onValueChange = { thresholdValue = it.toDouble(); selectedPresetId = null },
+                                            onValueChange = { thresholdValue = it.toDouble(); selectedPresetId = null; useModularPipeline = false },
                                             valueRange = 1.0f..10.0f,
                                             steps = 90,
                                             colors = SliderDefaults.colors(
@@ -857,8 +1042,8 @@ fun BacktestScreen(
 
                             // Run Button
                             ClayPillButton(
-                                onClick = { executeBacktest() },
-                                containerColor = BrandPrimary,
+                                onClick = { if (!isRunning) executeBacktest(userTriggered = true) },
+                                containerColor = if (isRunning) BrandPrimary.copy(alpha = 0.7f) else BrandPrimary,
                                 contentColor = Color.White,
                                 cornerRadius = 18.dp,
                                 elevation = 6.dp,
@@ -867,13 +1052,33 @@ fun BacktestScreen(
                                     .height(50.dp)
                                     .testTag("run_backtest_button")
                             ) {
-                                Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "백테스트 시뮬레이션 실행",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                if (isRunning) {
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        strokeWidth = 2.2.dp,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "시뮬레이션 계산 중...",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Filled.PlayArrow,
+                                        contentDescription = null,
+                                        tint = Color.White
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "백테스트 시뮬레이션 실행",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
                             }
                         }
                     }
@@ -1038,6 +1243,23 @@ private fun BacktestResultDashboard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (result.candles.isNotEmpty()) {
+                        val periodFmt = remember(result.config.timeframe) {
+                            SimpleDateFormat(
+                                if (result.config.timeframe.minutes >= 1440) "yyyy.MM.dd" else "MM.dd HH:mm",
+                                Locale.getDefault()
+                            )
+                        }
+                        val startStr = periodFmt.format(result.candles.first().candle.timestamp)
+                        val endStr = periodFmt.format(result.candles.last().candle.timestamp)
+                        Text(
+                            text = "구간: $startStr ~ $endStr (${result.candles.size}봉)",
+                            fontSize = 10.sp,
+                            color = TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "${if (isPositive) "+" else ""}%.2f%%".format(result.totalReturnPct),
@@ -1280,14 +1502,45 @@ private fun BacktestResultDashboard(
                     )
                 }
             } else {
-                val dateFormat = remember { SimpleDateFormat("MM.dd HH:mm", Locale.getDefault()) }
+                var showAllTrades by remember(result) { mutableStateOf(false) }
+                val isDailyOrHigher = result.config.timeframe.minutes >= 1440
+                val dateFormat = remember(isDailyOrHigher) {
+                    SimpleDateFormat(if (isDailyOrHigher) "yyyy.MM.dd" else "MM.dd HH:mm", Locale.getDefault())
+                }
+                val reversedTrades = remember(result.trades) { result.trades.reversed() }
+                val visibleTrades = if (showAllTrades || reversedTrades.size <= 50) {
+                    reversedTrades
+                } else {
+                    reversedTrades.take(50)
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    result.trades.reversed().forEach { trade ->
+                    visibleTrades.forEach { trade ->
                         TradeLogRow(
                             trade = trade,
                             isUS = result.stock.market == MarketType.US,
                             dateFormat = dateFormat
                         )
+                    }
+                    if (reversedTrades.size > 50) {
+                        ClayPillButton(
+                            onClick = { showAllTrades = !showAllTrades },
+                            containerColor = ClaySurfaceBright,
+                            contentColor = BrandPrimary,
+                            cornerRadius = 14.dp,
+                            elevation = 3.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (showAllTrades) {
+                                    "최근 50건만 보기"
+                                } else {
+                                    "전체 ${reversedTrades.size}건 모두 보기"
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandPrimary
+                            )
+                        }
                     }
                 }
             }
@@ -1355,20 +1608,32 @@ private fun EquityCurveCanvas(
 
         val linePath = Path()
         val fillPath = Path()
-        val stepX = width / (equityCurve.size - 1).coerceAtLeast(1)
+        val totalPts = equityCurve.size
+        val stepX = width / (totalPts - 1).coerceAtLeast(1)
+        val drawStride = (totalPts / 300).coerceAtLeast(1)
 
-        equityCurve.forEachIndexed { index, pt ->
+        var firstPoint = true
+        for (index in 0 until totalPts step drawStride) {
+            val pt = equityCurve[index]
             val x = index * stepX
             val y = height - (((pt.equity - minEquity) / range) * height).toFloat()
 
-            if (index == 0) {
+            if (firstPoint) {
                 linePath.moveTo(x, y)
                 fillPath.moveTo(x, height)
                 fillPath.lineTo(x, y)
+                firstPoint = false
             } else {
                 linePath.lineTo(x, y)
                 fillPath.lineTo(x, y)
             }
+        }
+        if ((totalPts - 1) % drawStride != 0 && totalPts > 1) {
+            val lastPt = equityCurve.last()
+            val x = (totalPts - 1) * stepX
+            val y = height - (((lastPt.equity - minEquity) / range) * height).toFloat()
+            linePath.lineTo(x, y)
+            fillPath.lineTo(x, y)
         }
 
         fillPath.lineTo(width, height)
@@ -1389,19 +1654,27 @@ private fun EquityCurveCanvas(
             style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
 
-        // Draw Trade Buy/Sell Clay Beads
-        trades.forEach { trade ->
-            val entryPt = equityCurve.find { it.index == trade.entryIndex }
-            if (entryPt != null) {
-                val ex = entryPt.index * stepX
+        // Draw Trade Buy/Sell Clay Beads (O(1) lookup, capped when huge trade counts)
+        val posByBarIndex = HashMap<Int, Int>(totalPts)
+        for (pos in 0 until totalPts) {
+            posByBarIndex[equityCurve[pos].index] = pos
+        }
+        val beadStride = (trades.size / 60).coerceAtLeast(1)
+        for (tIdx in trades.indices step beadStride) {
+            val trade = trades[tIdx]
+            val entryPos = posByBarIndex[trade.entryIndex]
+            if (entryPos != null) {
+                val entryPt = equityCurve[entryPos]
+                val ex = entryPos * stepX
                 val ey = height - (((entryPt.equity - minEquity) / range) * height).toFloat()
                 drawCircle(color = ClaySurfaceBright, radius = 4.5.dp.toPx(), center = Offset(ex, ey))
                 drawCircle(color = AccentGreen, radius = 3.dp.toPx(), center = Offset(ex, ey))
             }
 
-            val exitPt = equityCurve.find { it.index == trade.exitIndex }
-            if (exitPt != null) {
-                val xx = exitPt.index * stepX
+            val exitPos = posByBarIndex[trade.exitIndex]
+            if (exitPos != null) {
+                val exitPt = equityCurve[exitPos]
+                val xx = exitPos * stepX
                 val xy = height - (((exitPt.equity - minEquity) / range) * height).toFloat()
                 val exitColor = if (trade.isWin) StockRed else StockBlue
                 drawCircle(color = ClaySurfaceBright, radius = 5.5.dp.toPx(), center = Offset(xx, xy))

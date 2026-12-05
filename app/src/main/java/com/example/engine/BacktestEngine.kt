@@ -17,7 +17,8 @@ enum class ExitReason(val displayName: String) {
 
 data class BacktestConfig(
     val symbol: String,
-    val timeframe: ChartTimeframe = ChartTimeframe.M5,
+    val timeframe: ChartTimeframe = ChartTimeframe.DAILY,
+    val lookbackYears: Int = 3,
     val ruleType: RuleType = RuleType.MA_GOLDEN_CROSS,
     val thresholdValue: Double = 30.0,
     val param1: Int = 5,
@@ -206,7 +207,7 @@ object BacktestEngine {
             val prevCalculated = candles[i - 1]
             val currentCalculated = candles[i]
             val currentCandle = currentCalculated.candle
-            val lookbackStart = max(0, i - 30)
+            val lookbackStart = max(0, i - 65)
             val lookbackSlice = candles.subList(lookbackStart, i + 1)
 
             val barsHeldNow = if (inPosition && entryIndex >= 0) i - entryIndex else 0

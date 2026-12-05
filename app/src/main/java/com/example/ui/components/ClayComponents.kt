@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -281,21 +282,23 @@ fun ClayPillButton(
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     CompositionLocalProvider(LocalContentColor provides contentColor) {
-        Row(
-            modifier = modifier
-                .defaultMinSize(minHeight = 40.dp)
-                .clayPill(color = containerColor, cornerRadius = cornerRadius, elevation = elevation)
-                .clip(shape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = true),
-                    onClick = onClick
-                )
-                .padding(contentPadding),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            content = content
-        )
+        ProvideTextStyle(value = MaterialTheme.typography.bodyLarge.copy(color = contentColor)) {
+            Row(
+                modifier = modifier
+                    .defaultMinSize(minHeight = 40.dp)
+                    .clayPill(color = containerColor, cornerRadius = cornerRadius, elevation = elevation)
+                    .clip(shape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(bounded = true),
+                        onClick = onClick
+                    )
+                    .padding(contentPadding),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                content = content
+            )
+        }
     }
 }
 
@@ -319,19 +322,22 @@ fun ClayChip(
         Modifier.claySurface(cornerRadius = cornerRadius, baseColor = unselectedColor, elevation = 4.dp)
     }
 
+    val resolvedContentColor = if (selected) selectedContentColor else unselectedContentColor
     CompositionLocalProvider(
-        LocalContentColor provides if (selected) selectedContentColor else unselectedContentColor
+        LocalContentColor provides resolvedContentColor
     ) {
-        Row(
-            modifier = modifier
-                .then(bgMod)
-                .clip(shape)
-                .clickable(onClick = onClick)
-                .padding(contentPadding),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            content = content
-        )
+        ProvideTextStyle(value = MaterialTheme.typography.bodyLarge.copy(color = resolvedContentColor)) {
+            Row(
+                modifier = modifier
+                    .then(bgMod)
+                    .clip(shape)
+                    .clickable(onClick = onClick)
+                    .padding(contentPadding),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                content = content
+            )
+        }
     }
 }
 
