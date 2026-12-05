@@ -38,7 +38,11 @@ import kotlinx.coroutines.launch
 sealed class Screen {
     data object MarketWatch : Screen()
     data class StockDetail(val stock: Stock) : Screen()
-    data class RuleBuilder(val stock: Stock? = null, val ruleType: RuleType? = null) : Screen()
+    data class RuleBuilder(
+        val stock: Stock? = null,
+        val ruleType: RuleType? = null,
+        val initialCustomModule: ModularConditionSpec? = null
+    ) : Screen()
     data class Backtest(
         val stock: Stock? = null,
         val ruleType: RuleType? = null,
@@ -302,6 +306,16 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
             initialTakeProfitPct = rec.takeProfitPct,
             initialStopLossPct = rec.stopLossPct,
             initialMaxHoldBars = rec.maxHoldBars
+        )
+    }
+
+    fun openBacktestWithModule(stock: Stock?, module: ModularConditionSpec) {
+        addOrUpdateCustomModule(module, attachExclusively = true)
+        _currentScreen.value = Screen.Backtest(
+            stock = stock,
+            initialTakeProfitPct = module.recommendedTakeProfitPct,
+            initialStopLossPct = module.recommendedStopLossPct,
+            initialMaxHoldBars = module.recommendedMaxHoldBars
         )
     }
 }

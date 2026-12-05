@@ -8,6 +8,7 @@ import com.example.engine.ModularConditionSpec
 import com.example.engine.ModuleSourceTag
 import com.example.engine.OperandType
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.Schema
@@ -17,9 +18,11 @@ import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 
 sealed interface AgentGenerationState {
     data object Idle : AgentGenerationState
@@ -57,16 +60,16 @@ object ConditionModuleAgent {
 
     private val moduleResponseSchema: Schema = Schema.obj(
         properties = mapOf(
-            "moduleName" to Schema.string("생성된 백테스트 조건 모듈 이름 (한국어, 25자 이내)"),
-            "description" to Schema.string("매수 진입 및 청산 로직 요약 (한국어 1~2문장)"),
-            "iconEmoji" to Schema.string("전략을 표현하는 이모지 1개"),
+            "moduleName" to Schema.string("생성된 조건식 모듈 이름 (한국어, 25자 이내)"),
+            "description" to Schema.string("조건식 진입 및 청산 로직 요약 (한국어 1~2문장)"),
+            "iconEmoji" to Schema.string("전략을 표현하는 기호 1개"),
             "entryCombinator" to Schema.enumeration(
                 values = listOf("AND", "OR"),
                 description = "entryClauses 결합 논리 연산자"
             ),
             "entryClauses" to Schema.array(
                 items = clauseSchema,
-                description = "매수 진입 조건 목록 (최소 1개 이상)"
+                description = "조건식 목록 (최소 1개 이상)"
             ),
             "exitCombinator" to Schema.enumeration(
                 values = listOf("AND", "OR"),
@@ -86,8 +89,8 @@ object ConditionModuleAgent {
     private val systemPrompt = content {
         text(
             """
-            당신은 퀀트 백테스트 조건 모듈 생성 에이전트입니다.
-            사용자의 자연어 매매 전략 설명을 받아, 고정 입력 구조(BacktestEvaluationInput)와 고정 출력 JSON 양식에 정확히 일치하는 조건 모듈을 생성하세요.
+            당신은 퀀트 조건식 및 백테스트 모듈 생성 에이전트입니다.
+            사용자의 자연어 조건 설명을 받아, 고정 입력 구조(BacktestEvaluationInput)와 고정 출력 JSON 양식에 정확히 일치하는 조건식 모듈을 생성하세요.
 
             [고정 입력 구조 BacktestEvaluationInput 지표 매핑 규칙]
             - CLOSE / OPEN / HIGH / LOW: 현재 봉의 종가/시가/고가/저가
@@ -115,38 +118,312 @@ object ConditionModuleAgent {
         onProgress: (stageLabel: String, chars: Int) -> Unit = { _, _ -> }
     ): ModularConditionSpec {
         val trimmed = userPrompt.trim()
-        require(trimmed.isNotEmpty()) { "조건문 설명을 입력해 주세요." }
+        require(trimmed.isNotEmpty()) { "조건식 설명을 입력해 주세요." }
 
-        return try {
-            onProgress("Gemini 에이전트 분석 중 (고정 규격 변환)...", 0)
-            requestWithModel(
-                modelName = "gemini-4-hydrogen",
-                thinkingLevel = ThinkingLevel.LOW,
-                timeoutMs = 25_000L,
-                userPrompt = trimmed,
-                onChunk = { chars -> onProgress("조건 AST 모듈 생성 중...", chars) }
-            )
-        } catch (e: TimeoutCancellationException) {
-            onProgress("응답 시간 초과 — 보조 모델로 재시도 중...", 0)
-            requestWithModel(
-                modelName = "gemini-3.5-flash-lite",
-                thinkingLevel = ThinkingLevel.MINIMAL,
-                timeoutMs = 35_000L,
-                userPrompt = trimmed,
-                onChunk = { chars -> onProgress("조건 AST 모듈 생성 중...", chars) }
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (primaryError: Exception) {
-            onProgress("보조 모델로 재시도 중...", 0)
-            requestWithModel(
-                modelName = "gemini-3.5-flash-lite",
-                thinkingLevel = ThinkingLevel.MINIMAL,
-                timeoutMs = 35_000L,
-                userPrompt = trimmed,
-                onChunk = { chars -> onProgress("조건 AST 모듈 생성 중...", chars) }
-            )
+        val isFirebaseReady = runCatching {
+            FirebaseApp.getApps(FirebaseApp.getInstance().applicationContext).isNotEmpty()
+        }.getOrDefault(false)
+
+        if (isFirebaseReady) {
+            try {
+                onProgress("Gemini 에이전트 분석 중 (고정 규격 변환)...", 0)
+                return requestWithModel(
+                    modelName = "gemini-4-hydrogen",
+                    thinkingLevel = ThinkingLevel.LOW,
+                    timeoutMs = 22_000L,
+                    userPrompt = trimmed,
+                    onChunk = { chars -> onProgress("조건식 AST 모듈 생성 중...", chars) }
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: TimeoutCancellationException) {
+                try {
+                    onProgress("응답 시간 초과 — 보조 모델로 재시도 중...", 0)
+                    return requestWithModel(
+                        modelName = "gemini-3.5-flash-lite",
+                        thinkingLevel = ThinkingLevel.MINIMAL,
+                        timeoutMs = 25_000L,
+                        userPrompt = trimmed,
+                        onChunk = { chars -> onProgress("조건식 AST 모듈 생성 중...", chars) }
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Fall through to on-device parser
+                }
+            } catch (_: Exception) {
+                // Fall through to on-device parser seamlessly
+            }
         }
+
+        // Deterministic On-Device Korean/English Natural-Language Condition Parser (zero Firebase dependency)
+        onProgress("온디바이스 에이전트 구문 분석 중...", 0)
+        delay(200L)
+        onProgress("복합 조건식 AST 조립 중...", 0)
+        delay(200L)
+        return buildOnDeviceConditionSpec(trimmed)
+    }
+
+    /**
+     * Parses Korean / English natural-language trading condition descriptions into a valid ModularConditionSpec
+     * so users can create custom composite AND/OR conditions even without FirebaseApp configured.
+     */
+    internal fun buildOnDeviceConditionSpec(prompt: String): ModularConditionSpec {
+        val normalized = prompt.trim()
+        val lower = normalized.lowercase()
+
+        val entryCombinator = if (
+            lower.contains("또는") || lower.contains("혹은") || lower.contains("이거나") ||
+            Regex("""\bor\b""").containsMatchIn(lower)
+        ) {
+            LogicalCombinator.OR
+        } else {
+            LogicalCombinator.AND
+        }
+
+        val entryClauses = mutableListOf<ConditionClause>()
+        val exitClauses = mutableListOf<ConditionClause>()
+        val titleParts = mutableListOf<String>()
+
+        // 1. RSI parsing (e.g., "RSI 30 이하", "RSI(14)가 25 미만", "과매도", "과매수")
+        val rsiNumMatch = Regex("""rsi(?:\s*\(\d+\))?[^0-9]{0,10}(\d+(?:\.\d+)?)""").find(lower)
+        if (rsiNumMatch != null) {
+            val v = rsiNumMatch.groupValues[1].toDoubleOrNull()?.coerceIn(5.0, 95.0) ?: 30.0
+            val afterIdx = (rsiNumMatch.range.last + 1).coerceAtMost(lower.length)
+            val window = lower.substring(maxOf(0, rsiNumMatch.range.first - 6), minOf(lower.length, afterIdx + 12))
+            val isUpper = window.contains("이상") || window.contains("초과") || window.contains("위") ||
+                window.contains("돌파") || window.contains(">") || (v >= 60.0 && !window.contains("이하") && !window.contains("미만"))
+            val op = when {
+                window.contains("초과") || window.contains(">") && !window.contains(">=") -> EvalOperator.GT
+                window.contains("미만") || window.contains("<") && !window.contains("<=") -> EvalOperator.LT
+                isUpper -> EvalOperator.GTE
+                else -> EvalOperator.LTE
+            }
+            entryClauses.add(ConditionClause(EvalMetric.RSI14, op, OperandType.CONSTANT, v))
+            exitClauses.add(
+                ConditionClause(
+                    EvalMetric.RSI14,
+                    if (isUpper) EvalOperator.LTE else EvalOperator.GTE,
+                    OperandType.CONSTANT,
+                    if (isUpper) 45.0 else 70.0
+                )
+            )
+            titleParts.add("RSI ${v.toInt()}${if (isUpper) "↑" else "↓"}")
+        } else if (lower.contains("과매도")) {
+            entryClauses.add(ConditionClause(EvalMetric.RSI14, EvalOperator.LTE, OperandType.CONSTANT, 30.0))
+            exitClauses.add(ConditionClause(EvalMetric.RSI14, EvalOperator.GTE, OperandType.CONSTANT, 70.0))
+            titleParts.add("RSI 과매도")
+        } else if (lower.contains("과매수")) {
+            entryClauses.add(ConditionClause(EvalMetric.RSI14, EvalOperator.GTE, OperandType.CONSTANT, 70.0))
+            exitClauses.add(ConditionClause(EvalMetric.RSI14, EvalOperator.LTE, OperandType.CONSTANT, 45.0))
+            titleParts.add("RSI 과매수")
+        }
+
+        // 2. Moving Average Golden/Dead Cross or Price vs MA
+        val maMatches = Regex("""(?:ma\s*|이평\s*|이동평균\s*)?(5|20|60|120)\s*(?:일\s*이동평균선?|일\s*이평선?|일선|이평선|이평|이동평균선?|봉)?""")
+            .findAll(lower)
+            .mapNotNull { m ->
+                val raw = m.value
+                val num = m.groupValues[1].toIntOrNull()
+                val looksLikeMa = raw.contains("ma") || raw.contains("이평") || raw.contains("이동평균") ||
+                    raw.contains("일선") || lower.contains("골든") || lower.contains("데드")
+                if (looksLikeMa && num != null) (num to m.range) else null
+            }
+            .distinctBy { it.first }
+            .toList()
+        val maNumbers = maMatches.map { it.first }
+
+        fun intToMa(n: Int): EvalMetric = when (n) {
+            5 -> EvalMetric.MA5
+            20 -> EvalMetric.MA20
+            60 -> EvalMetric.MA60
+            else -> EvalMetric.MA120
+        }
+
+        if (lower.contains("골든크로스") || lower.contains("골든 크로스") || lower.contains("정배열")) {
+            val fast = if (maNumbers.size >= 2) intToMa(maNumbers[0]) else EvalMetric.MA5
+            val slow = if (maNumbers.size >= 2) intToMa(maNumbers[1]) else EvalMetric.MA20
+            val op = if (lower.contains("정배열") && !lower.contains("골든")) EvalOperator.GT else EvalOperator.CROSS_OVER
+            entryClauses.add(ConditionClause(fast, op, OperandType.METRIC, 0.0, slow))
+            exitClauses.add(ConditionClause(fast, EvalOperator.CROSS_UNDER, OperandType.METRIC, 0.0, slow))
+            titleParts.add(if (op == EvalOperator.CROSS_OVER) "이평 골든크로스" else "이평 정배열")
+        } else if (lower.contains("데드크로스") || lower.contains("데드 크로스") || lower.contains("역배열")) {
+            val fast = if (maNumbers.size >= 2) intToMa(maNumbers[0]) else EvalMetric.MA5
+            val slow = if (maNumbers.size >= 2) intToMa(maNumbers[1]) else EvalMetric.MA20
+            val op = if (lower.contains("역배열") && !lower.contains("데드")) EvalOperator.LT else EvalOperator.CROSS_UNDER
+            entryClauses.add(ConditionClause(fast, op, OperandType.METRIC, 0.0, slow))
+            exitClauses.add(ConditionClause(fast, EvalOperator.CROSS_OVER, OperandType.METRIC, 0.0, slow))
+            titleParts.add(if (op == EvalOperator.CROSS_UNDER) "이평 데드크로스" else "이평 역배열")
+        } else if (maMatches.isNotEmpty() && !lower.contains("평균 거래량") && !lower.contains("평균거래량")) {
+            val (maPeriod, maRange) = maMatches.first()
+            val targetMa = intToMa(maPeriod)
+            val maWindow = lower.substring(
+                maxOf(0, maRange.first - 6),
+                minOf(lower.length, maRange.last + 18)
+            )
+            val isExplicitAbove = maWindow.contains("위") || maWindow.contains("상단") ||
+                maWindow.contains("이상") || maWindow.contains("돌파") || maWindow.contains("상향") || maWindow.contains("지지")
+            val isBelow = !isExplicitAbove && (
+                maWindow.contains("이하") || maWindow.contains("아래") ||
+                    maWindow.contains("이탈") || maWindow.contains("하회") || maWindow.contains("하향")
+                )
+            val isCross = maWindow.contains("돌파") || maWindow.contains("이탈")
+            val op = when {
+                isCross && isBelow -> EvalOperator.CROSS_UNDER
+                isCross -> EvalOperator.CROSS_OVER
+                isBelow -> EvalOperator.LTE
+                else -> EvalOperator.GTE
+            }
+            entryClauses.add(ConditionClause(EvalMetric.CLOSE, op, OperandType.METRIC, 0.0, targetMa))
+            titleParts.add("${maPeriod}이평 ${if (isBelow) "이탈" else "상단"}")
+        }
+
+        // 3. Bollinger Bands
+        if (lower.contains("볼린저") || lower.contains("bollinger") || lower.contains("bb")) {
+            when {
+                lower.contains("상단") || lower.contains("upper") -> {
+                    entryClauses.add(ConditionClause(EvalMetric.CLOSE, EvalOperator.GTE, OperandType.METRIC, 0.0, EvalMetric.BOLLINGER_UPPER))
+                    exitClauses.add(ConditionClause(EvalMetric.CLOSE, EvalOperator.LTE, OperandType.METRIC, 0.0, EvalMetric.BOLLINGER_MIDDLE))
+                    titleParts.add("볼린저 상단")
+                }
+                lower.contains("중심") || lower.contains("중단") || lower.contains("middle") -> {
+                    val op = if (lower.contains("이하") || lower.contains("아래")) EvalOperator.LTE else EvalOperator.GTE
+                    entryClauses.add(ConditionClause(EvalMetric.CLOSE, op, OperandType.METRIC, 0.0, EvalMetric.BOLLINGER_MIDDLE))
+                    titleParts.add("볼린저 중심")
+                }
+                else -> {
+                    entryClauses.add(ConditionClause(EvalMetric.CLOSE, EvalOperator.LTE, OperandType.METRIC, 0.0, EvalMetric.BOLLINGER_LOWER))
+                    exitClauses.add(ConditionClause(EvalMetric.CLOSE, EvalOperator.GTE, OperandType.METRIC, 0.0, EvalMetric.BOLLINGER_MIDDLE))
+                    titleParts.add("볼린저 하단")
+                }
+            }
+        }
+
+        // 4. Volume Ratio / Surge
+        if (lower.contains("거래량") || lower.contains("volume")) {
+            val multMatch = Regex("""(\d+(?:\.\d+)?)\s*배""").find(lower)
+            val mult = multMatch?.groupValues?.get(1)?.toDoubleOrNull()?.coerceIn(0.5, 20.0) ?: 2.0
+            entryClauses.add(ConditionClause(EvalMetric.VOLUME_RATIO, EvalOperator.GTE, OperandType.CONSTANT, mult))
+            titleParts.add("거래량 ${if (mult == mult.toInt().toDouble()) mult.toInt() else mult}배")
+        }
+
+        // 5. MACD
+        if (lower.contains("macd")) {
+            when {
+                lower.contains("데드") || lower.contains("하향") || lower.contains("음수") || lower.contains("이하") -> {
+                    entryClauses.add(ConditionClause(EvalMetric.MACD, EvalOperator.CROSS_UNDER, OperandType.METRIC, 0.0, EvalMetric.MACD_SIGNAL))
+                    exitClauses.add(ConditionClause(EvalMetric.MACD, EvalOperator.CROSS_OVER, OperandType.METRIC, 0.0, EvalMetric.MACD_SIGNAL))
+                    titleParts.add("MACD 하향")
+                }
+                lower.contains("히스토") || lower.contains("0 이상") || lower.contains("양수") -> {
+                    entryClauses.add(ConditionClause(EvalMetric.MACD_HIST, EvalOperator.GT, OperandType.CONSTANT, 0.0))
+                    titleParts.add("MACD 양전환")
+                }
+                else -> {
+                    entryClauses.add(ConditionClause(EvalMetric.MACD, EvalOperator.CROSS_OVER, OperandType.METRIC, 0.0, EvalMetric.MACD_SIGNAL))
+                    exitClauses.add(ConditionClause(EvalMetric.MACD, EvalOperator.CROSS_UNDER, OperandType.METRIC, 0.0, EvalMetric.MACD_SIGNAL))
+                    titleParts.add("MACD 상향")
+                }
+            }
+        }
+
+        // 6. Change Rate (%)
+        val pctMatch = Regex("""([+-]?\d+(?:\.\d+)?)\s*%""").find(lower)
+        if (pctMatch != null && !lower.contains("익절") && !lower.contains("손절")) {
+            val rawPct = pctMatch.groupValues[1].toDoubleOrNull() ?: 3.0
+            val isDrop = rawPct < 0.0 || lower.contains("급락") || lower.contains("하락") || lower.contains("폭락")
+            val signed = if (isDrop) -abs(rawPct) else abs(rawPct)
+            val op = if (isDrop) EvalOperator.LTE else EvalOperator.GTE
+            entryClauses.add(ConditionClause(EvalMetric.CHANGE_RATE_PCT, op, OperandType.CONSTANT, signed))
+            titleParts.add(if (isDrop) "${signed}% 급락" else "+${signed}% 급등")
+        } else if (lower.contains("급등")) {
+            entryClauses.add(ConditionClause(EvalMetric.CHANGE_RATE_PCT, EvalOperator.GTE, OperandType.CONSTANT, 4.0))
+            titleParts.add("+4% 급등")
+        } else if (lower.contains("급락")) {
+            entryClauses.add(ConditionClause(EvalMetric.CHANGE_RATE_PCT, EvalOperator.LTE, OperandType.CONSTANT, -3.5))
+            titleParts.add("-3.5% 급락")
+        }
+
+        // 7. Explicit Price Threshold (e.g. "현재가 70000원 이상", "가격 $50000 돌파")
+        val priceMatch = Regex("""(?:현재가|종가|가격|주가)\s*(?:가|이)?\s*(\$)?(\d+(?:,\d+)*(?:\.\d+)?)\s*(원|달러)?(?!\s*(?:일|봉|선|이평|이동평균|%))""").find(lower)
+        if (priceMatch != null) {
+            val hasCurrency = priceMatch.groupValues[1].isNotEmpty() || priceMatch.groupValues[3].isNotEmpty()
+            val priceVal = priceMatch.groupValues[2].replace(",", "").toDoubleOrNull()
+            if (priceVal != null && (hasCurrency || priceVal >= 100.0)) {
+                val pWindow = lower.substring(
+                    maxOf(0, priceMatch.range.first - 4),
+                    minOf(lower.length, priceMatch.range.last + 14)
+                )
+                val isBelow = pWindow.contains("이하") || pWindow.contains("미만") || pWindow.contains("이탈") || pWindow.contains("아래")
+                entryClauses.add(
+                    ConditionClause(
+                        EvalMetric.CLOSE,
+                        if (isBelow) EvalOperator.LTE else EvalOperator.GTE,
+                        OperandType.CONSTANT,
+                        priceVal
+                    )
+                )
+                titleParts.add("가격 ${if (isBelow) "이탈" else "돌파"}")
+            }
+        }
+
+        // 7b. Candle direction ("양봉" / "음봉")
+        if (lower.contains("양봉")) {
+            entryClauses.add(ConditionClause(EvalMetric.CLOSE, EvalOperator.GT, OperandType.METRIC, 0.0, EvalMetric.OPEN))
+            titleParts.add("양봉")
+        } else if (lower.contains("음봉")) {
+            entryClauses.add(ConditionClause(EvalMetric.CLOSE, EvalOperator.LT, OperandType.METRIC, 0.0, EvalMetric.OPEN))
+            titleParts.add("음봉")
+        }
+
+        // 8. Optional TP / SL extraction
+        val tpMatch = Regex("""익절[^0-9]{0,6}(\d+(?:\.\d+)?)\s*%?""").find(lower)
+        val slMatch = Regex("""손절[^0-9]{0,6}(\d+(?:\.\d+)?)\s*%?""").find(lower)
+        val takeProfit = tpMatch?.groupValues?.get(1)?.toDoubleOrNull()?.coerceIn(1.0, 25.0) ?: 5.0
+        val stopLoss = slMatch?.groupValues?.get(1)?.toDoubleOrNull()?.coerceIn(0.5, 15.0) ?: 2.5
+
+        // Fallback if user wrote a broad intent like "반등" / "눌림목" / "돌파" without explicit numbers
+        if (entryClauses.isEmpty()) {
+            when {
+                lower.contains("숏") || lower.contains("하락") || lower.contains("매도") -> {
+                    entryClauses.add(ConditionClause(EvalMetric.MA5, EvalOperator.CROSS_UNDER, OperandType.METRIC, 0.0, EvalMetric.MA20))
+                    entryClauses.add(ConditionClause(EvalMetric.RSI14, EvalOperator.GTE, OperandType.CONSTANT, 55.0))
+                    exitClauses.add(ConditionClause(EvalMetric.MA5, EvalOperator.CROSS_OVER, OperandType.METRIC, 0.0, EvalMetric.MA20))
+                    titleParts.add("하락 추세 이탈")
+                }
+                lower.contains("눌림") || lower.contains("반등") || lower.contains("저점") -> {
+                    entryClauses.add(ConditionClause(EvalMetric.RSI14, EvalOperator.LTE, OperandType.CONSTANT, 35.0))
+                    entryClauses.add(ConditionClause(EvalMetric.CLOSE, EvalOperator.LTE, OperandType.METRIC, 0.0, EvalMetric.BOLLINGER_LOWER))
+                    exitClauses.add(ConditionClause(EvalMetric.RSI14, EvalOperator.GTE, OperandType.CONSTANT, 65.0))
+                    titleParts.add("눌림목 반등 포착")
+                }
+                else -> {
+                    entryClauses.add(ConditionClause(EvalMetric.CLOSE, EvalOperator.GTE, OperandType.METRIC, 0.0, EvalMetric.MA20))
+                    entryClauses.add(ConditionClause(EvalMetric.VOLUME_RATIO, EvalOperator.GTE, OperandType.CONSTANT, 1.5))
+                    exitClauses.add(ConditionClause(EvalMetric.CLOSE, EvalOperator.CROSS_UNDER, OperandType.METRIC, 0.0, EvalMetric.MA20))
+                    titleParts.add("추세 돌파 모멘텀")
+                }
+            }
+        }
+
+        val moduleName = titleParts.take(3).joinToString(" + ").ifBlank { "나만의 조건식" }
+        val description = "입력: \"$normalized\" → ${entryClauses.size}개 조건(${entryCombinator.name})으로 구성된 나만의 조건식"
+
+        return ModularConditionSpec(
+            id = "ai_${System.currentTimeMillis()}",
+            name = moduleName,
+            description = description,
+            sourceTag = ModuleSourceTag.AI_AGENT,
+            iconEmoji = "⚡",
+            entryCombinator = entryCombinator,
+            entryClauses = entryClauses,
+            exitCombinator = LogicalCombinator.OR,
+            exitClauses = exitClauses,
+            recommendedTakeProfitPct = takeProfit,
+            recommendedStopLossPct = stopLoss,
+            recommendedMaxHoldBars = 20,
+            exitOnOppositeSignal = exitClauses.isNotEmpty()
+        )
     }
 
     private suspend fun requestWithModel(
@@ -201,8 +478,8 @@ object ConditionModuleAgent {
         val obj = JSONObject(cleaned)
 
         val moduleName = obj.optString("moduleName").trim().ifBlank { "AI 커스텀 조건 모듈" }
-        val description = obj.optString("description").trim().ifBlank { "AI 에이전트가 생성한 백테스트 조건 모듈" }
-        val iconEmoji = obj.optString("iconEmoji").trim().ifBlank { "🤖" }
+        val description = obj.optString("description").trim().ifBlank { "AI 에이전트가 생성한 조건식 모듈" }
+        val iconEmoji = obj.optString("iconEmoji").trim().ifBlank { "⚡" }
 
         val entryCombinator = parseCombinator(obj.optString("entryCombinator", "AND"))
         val entryClauses = parseClauseArray(obj.optJSONArray("entryClauses"))

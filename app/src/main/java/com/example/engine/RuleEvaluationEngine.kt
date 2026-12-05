@@ -232,6 +232,30 @@ object RuleEvaluationEngine {
                     }
                 }
             }
+            RuleType.CUSTOM_EXPRESSION -> {
+                val spec = com.example.data.ModularStrategyStore.deserializeSpecFromJson(rule.customExpressionJson)
+                if (spec != null && lastCandle != null) {
+                    val prev = prevCandle ?: lastCandle
+                    val input = BacktestEvaluationInput(
+                        stock = stock,
+                        barIndex = lastIdx,
+                        prev = prev,
+                        current = lastCandle,
+                        lookbackCandles = candles,
+                        inPosition = false,
+                        entryPrice = 0.0,
+                        barsHeld = 0,
+                        unrealizedReturnPct = 0.0
+                    )
+                    if (spec.evaluateEntry(input)) {
+                        return EvaluationResult(
+                            isTriggered = true,
+                            message = "${spec.name}: ${spec.entrySummary()}",
+                            triggeredPrice = currentPrice
+                        )
+                    }
+                }
+            }
         }
 
         return EvaluationResult(isTriggered = false, message = "", triggeredPrice = currentPrice)

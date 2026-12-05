@@ -244,11 +244,27 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                         }
 
                         is Screen.ConditionScanner -> {
+                            val customModules = remember(availableModules) {
+                                availableModules.filter { it.sourceTag != com.example.engine.ModuleSourceTag.BUILTIN }
+                            }
                             ConditionScannerScreen(
                                 dataManager = viewModel.dataManager,
                                 onSelectStock = { viewModel.navigateTo(Screen.StockDetail(it)) },
                                 onAddAlertForRule = { stock, ruleType ->
                                     viewModel.navigateTo(Screen.RuleBuilder(stock = stock, ruleType = ruleType))
+                                },
+                                customModules = customModules,
+                                agentState = agentState,
+                                onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
+                                onClearAgentState = { viewModel.resetAgentState() },
+                                onAddAlertForCustomModule = { stock, module ->
+                                    viewModel.navigateTo(
+                                        Screen.RuleBuilder(
+                                            stock = stock,
+                                            ruleType = com.example.model.RuleType.CUSTOM_EXPRESSION,
+                                            initialCustomModule = module
+                                        )
+                                    )
                                 }
                             )
                         }
@@ -306,9 +322,17 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 dataManager = viewModel.dataManager,
                                 initialStock = screen.stock,
                                 initialRuleType = screen.ruleType,
+                                initialCustomModule = screen.initialCustomModule,
+                                availableModules = availableModules,
+                                agentState = agentState,
+                                onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
+                                onClearAgentState = { viewModel.resetAgentState() },
                                 onSaveRule = { rule -> viewModel.saveRule(rule) },
                                 onOpenBacktest = { stock, ruleType ->
                                     viewModel.navigateTo(Screen.Backtest(stock = stock, ruleType = ruleType))
+                                },
+                                onOpenBacktestWithModule = { stock, module ->
+                                    viewModel.openBacktestWithModule(stock, module)
                                 },
                                 onNavigateBack = { viewModel.navigateTo(Screen.MarketWatch) }
                             )

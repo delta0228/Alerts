@@ -576,7 +576,7 @@ class StockDataManager(
     }
 
     /**
-     * Run manual full-market scan on cached M5 candles
+     * Run manual full-market scan on cached M5/DAILY candles
      */
     fun runPresetScan(ruleType: RuleType, threshold: Double, param1: Int = 5, param2: Int = 20): List<Pair<Stock, String>> {
         val results = mutableListOf<Pair<Stock, String>>()
@@ -591,7 +591,36 @@ class StockDataManager(
 
         _stocks.value.forEach { stock ->
             if (stock.currentPrice <= 0.0) return@forEach
-            val candles = getCandles(stock.symbol, ChartTimeframe.M5)
+            val candles = getCandles(stock.symbol, ChartTimeframe.M5).ifEmpty {
+                getCandles(stock.symbol, ChartTimeframe.DAILY)
+            }
+            if (candles.isEmpty()) return@forEach
+            val alert = RuleEvaluationEngine.evaluateRule(dummyRule, stock, candles)
+            if (alert != null) {
+                results.add(stock to alert.message)
+            }
+        }
+        return results
+    }
+
+    /**
+     * Run full-market scan for a custom agent-generated composite expression (ModularConditionSpec).
+     */
+    fun runCustomModuleScan(spec: com.example.engine.ModularConditionSpec): List<Pair<Stock, String>> {
+        val results = mutableListOf<Pair<Stock, String>>()
+        val json = ModularStrategyStore.serializeSpecToJson(spec)
+        val dummyRule = AlertRule(
+            name = spec.name,
+            ruleType = RuleType.CUSTOM_EXPRESSION,
+            cooldownMinutes = 0,
+            customExpressionJson = json,
+            customExpressionSummary = spec.entrySummary()
+        )
+        _stocks.value.forEach { stock ->
+            if (stock.currentPrice <= 0.0) return@forEach
+            val candles = getCandles(stock.symbol, ChartTimeframe.DAILY).ifEmpty {
+                getCandles(stock.symbol, ChartTimeframe.M5)
+            }
             if (candles.isEmpty()) return@forEach
             val alert = RuleEvaluationEngine.evaluateRule(dummyRule, stock, candles)
             if (alert != null) {

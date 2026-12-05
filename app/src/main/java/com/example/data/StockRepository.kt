@@ -99,7 +99,9 @@ private fun AlertRuleEntity.toDomain(): AlertRule {
         cooldownMinutes = cooldownMinutes,
         isEnabled = isEnabled,
         lastTriggeredAt = lastTriggeredAt,
-        createdAt = createdAt
+        createdAt = createdAt,
+        customExpressionJson = customExpressionJson,
+        customExpressionSummary = customExpressionSummary
     )
 }
 
@@ -118,7 +120,9 @@ private fun AlertRule.toEntity(): AlertRuleEntity {
         cooldownMinutes = cooldownMinutes,
         isEnabled = isEnabled,
         lastTriggeredAt = lastTriggeredAt,
-        createdAt = createdAt
+        createdAt = createdAt,
+        customExpressionJson = customExpressionJson,
+        customExpressionSummary = customExpressionSummary
     )
 }
 

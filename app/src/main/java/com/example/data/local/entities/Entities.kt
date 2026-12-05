@@ -75,7 +75,9 @@ data class AlertRuleEntity(
     val cooldownMinutes: Int,
     val isEnabled: Boolean,
     val lastTriggeredAt: Long,
-    val createdAt: Long
+    val createdAt: Long,
+    val customExpressionJson: String = "",
+    val customExpressionSummary: String = ""
 )
 
 @Entity(tableName = "alert_histories")

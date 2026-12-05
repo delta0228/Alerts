@@ -873,6 +873,44 @@ fun RuleConditionBlueprintCanvas(
                 )
             }
 
+            RuleType.CUSTOM_EXPRESSION -> {
+                // Multi-clause AST node schematic for Agent-built custom expressions
+                val node1 = Offset(padX + uw * 0.14f, padY + uh * 0.48f)
+                val node2 = Offset(padX + uw * 0.14f, padY + uh * 0.84f)
+                val gateNode = Offset(padX + uw * 0.54f, padY + uh * 0.66f)
+                val triggerNode = Offset(w - padX - uw * 0.08f, padY + uh * 0.66f)
+
+                val p1 = Path().apply {
+                    moveTo(node1.x, node1.y)
+                    cubicTo(padX + uw * 0.34f, node1.y, padX + uw * 0.34f, gateNode.y, gateNode.x, gateNode.y)
+                }
+                val p2 = Path().apply {
+                    moveTo(node2.x, node2.y)
+                    cubicTo(padX + uw * 0.34f, node2.y, padX + uw * 0.34f, gateNode.y, gateNode.x, gateNode.y)
+                }
+                drawPath(p1, color = NeonCyan.copy(alpha = 0.85f), style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(p2, color = NeonGreen.copy(alpha = 0.85f), style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                drawLine(
+                    color = NeonGreen,
+                    start = gateNode,
+                    end = triggerNode,
+                    strokeWidth = 2.4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+
+                listOf(node1 to NeonCyan, node2 to NeonGreen, gateNode to NeonAmber, triggerNode to NeonGreen).forEach { (pt, col) ->
+                    drawCircle(color = col.copy(alpha = 0.22f), radius = 10.dp.toPx(), center = pt)
+                    drawCircle(color = ClaySurfaceBright, radius = 5.5.dp.toPx(), center = pt)
+                    drawCircle(color = col, radius = 3.8.dp.toPx(), center = pt)
+                }
+                drawContext.canvas.nativeCanvas.drawText(
+                    "AGENT AST · COMPOSITE EXPRESSION",
+                    padX + 4f,
+                    padY + 12.dp.toPx(),
+                    labelPaint
+                )
+            }
+
             else -> {
                 // Price or Change-Rate Breakout Preview
                 val isUpRule = ruleType == RuleType.PRICE_ABOVE || ruleType == RuleType.CHANGE_RATE_SURGE

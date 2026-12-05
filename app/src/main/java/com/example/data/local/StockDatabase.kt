@@ -14,7 +14,7 @@ import com.example.data.local.entities.StockEntity
         AlertRuleEntity::class,
         AlertHistoryEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {

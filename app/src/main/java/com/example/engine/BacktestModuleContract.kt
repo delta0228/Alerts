@@ -464,6 +464,7 @@ class RuleTypeAdapterModule(
             RuleType.ELLIOTT_WAVE_5_TOP -> {
                 current.candle.high > prev.candle.high && !current.candle.isBullish
             }
+            RuleType.CUSTOM_EXPRESSION -> false
         }
     }
 

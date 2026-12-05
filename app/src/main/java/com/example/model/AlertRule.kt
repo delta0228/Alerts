@@ -7,7 +7,8 @@ enum class RuleCategory(val title: String, val description: String) {
     MOVING_AVERAGE("이동평균선 (이평선)", "골든크로스 / 데드크로스 및 배열"),
     RSI("RSI (상대강도지수)", "과매수(Overbought) 및 과매도(Oversold)"),
     BOLLINGER("볼린저 밴드", "상/하단 밴드 터치 및 돌파"),
-    VOLUME("거래량", "직전 평균 대비 거래량 폭증")
+    VOLUME("거래량", "직전 평균 대비 거래량 폭증"),
+    CUSTOM_AGENT("에이전트 조건식", "자연어로 생성한 나만의 복합 조건식")
 }
 
 enum class RuleType(
@@ -28,7 +29,8 @@ enum class RuleType(
     RSI_OVERBOUGHT(RuleCategory.RSI, "RSI 과매수 구간 진입", "RSI(14)가 {value} 이상으로 과매수 진입 시"),
     BOLLINGER_LOWER_TOUCH(RuleCategory.BOLLINGER, "볼린저 밴드 하단 터치/반등", "주가가 볼린저 밴드 하단선 이하로 진입 시"),
     BOLLINGER_UPPER_BREAK(RuleCategory.BOLLINGER, "볼린저 밴드 상단 돌파", "주가가 볼린저 밴드 상단선을 상향 돌파 시"),
-    VOLUME_SURGE(RuleCategory.VOLUME, "거래량 급증", "현재 거래량이 20일 평균 거래량의 {value}배 이상 급증 시")
+    VOLUME_SURGE(RuleCategory.VOLUME, "거래량 급증", "현재 거래량이 20일 평균 거래량의 {value}배 이상 급증 시"),
+    CUSTOM_EXPRESSION(RuleCategory.CUSTOM_AGENT, "나만의 복합 조건식", "에이전트로 생성한 복합 AND/OR 조건식 충족 시")
 }
 
 enum class RuleScope(val displayName: String) {
@@ -54,7 +56,9 @@ data class AlertRule(
     val cooldownMinutes: Int = 30, // 중복 방지 쿨다운
     val isEnabled: Boolean = true,
     val lastTriggeredAt: Long = 0L,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val customExpressionJson: String = "",
+    val customExpressionSummary: String = ""
 ) {
     fun isCoolingDown(currentTime: Long): Boolean {
         if (lastTriggeredAt <= 0) return false
@@ -78,6 +82,7 @@ data class AlertRule(
             RuleType.BOLLINGER_LOWER_TOUCH -> "볼린저 밴드 하단 터치"
             RuleType.BOLLINGER_UPPER_BREAK -> "볼린저 밴드 상단 돌파"
             RuleType.VOLUME_SURGE -> "20일 평균 거래량 대비 %.1f배 폭증".format(thresholdValue)
+            RuleType.CUSTOM_EXPRESSION -> customExpressionSummary.ifBlank { "나만의 에이전트 복합 조건식" }
         }
     }
 }
