@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
@@ -38,12 +39,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.MarketType
 import com.example.model.Stock
 import com.example.ui.theme.AccentGold
 import com.example.ui.theme.BrandPrimary
+import com.example.ui.theme.ClayButter
 import com.example.ui.theme.ClayCoral
 import com.example.ui.theme.ClayLavender
 import com.example.ui.theme.ClayMint
@@ -51,6 +54,7 @@ import com.example.ui.theme.ClaySky
 import com.example.ui.theme.ClaySurface
 import com.example.ui.theme.ClaySurfaceBright
 import com.example.ui.theme.ClaySurfaceRecessed
+import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.NeonPurple
@@ -60,6 +64,9 @@ import com.example.ui.theme.TabularRateBadge
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun StockListItem(
@@ -69,6 +76,8 @@ fun StockListItem(
     onQuickAddAlert: () -> Unit,
     onQuickTrade: (() -> Unit)? = null,
     sparkline: List<Double> = emptyList(),
+    activeRuleCount: Int = 0,
+    lastAlertTimestamp: Long? = null,
     modifier: Modifier = Modifier
 ) {
     val isUp = stock.isRising
@@ -127,7 +136,8 @@ fun StockListItem(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -140,14 +150,19 @@ fun StockListItem(
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = marketText,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = stock.symbol,
                             fontSize = 11.sp,
-                            color = TextMuted
+                            color = TextMuted,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -156,10 +171,10 @@ fun StockListItem(
             // Middle: Smooth Clay Bezier Sparkline with Glowing Bead
             Box(
                 modifier = Modifier
-                    .width(62.dp)
+                    .width(54.dp)
                     .height(34.dp)
                     .clayRecessed(cornerRadius = 12.dp, baseColor = ClaySurfaceRecessed.copy(alpha = 0.7f))
-                    .padding(horizontal = 6.dp, vertical = 5.dp)
+                    .padding(horizontal = 5.dp, vertical = 5.dp)
             ) {
                 Canvas(modifier = Modifier.fillMaxWidth().height(24.dp)) {
                     val w = size.width
@@ -240,10 +255,15 @@ fun StockListItem(
 
                     Spacer(modifier = Modifier.height(3.dp))
 
-                    val changeText = if (stock.currentPrice <= 0.0) "--%" else "%+,.2f%%".format(stock.changeRate)
+                    val changeText = when {
+                        stock.currentPrice <= 0.0 -> "--%"
+                        stock.changeRate > 0.0 -> "▲ %+,.2f%%".format(stock.changeRate)
+                        stock.changeRate < 0.0 -> "▼ %+,.2f%%".format(stock.changeRate)
+                        else -> "0.00%"
+                    }
                     Box(
                         modifier = Modifier
-                            .background(badgeBg, RoundedCornerShape(10.dp))
+                            .background(badgeBg, RoundedCornerShape(8.dp))
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
@@ -254,15 +274,17 @@ fun StockListItem(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
 
                 if (onQuickTrade != null) {
-                    IconButton(
-                        onClick = onQuickTrade,
+                    Box(
                         modifier = Modifier
                             .size(34.dp)
-                            .clayPill(color = ClaySky, cornerRadius = 17.dp, elevation = 3.dp)
-                            .testTag("quick_trade_btn_${stock.symbol}")
+                            .clayPill(color = ClaySky, cornerRadius = 10.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onQuickTrade)
+                            .testTag("quick_trade_btn_${stock.symbol}"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Bolt,
@@ -271,24 +293,121 @@ fun StockListItem(
                             modifier = Modifier.size(16.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                 }
 
-                IconButton(
-                    onClick = onQuickAddAlert,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clayPill(color = ClaySurfaceBright, cornerRadius = 17.dp, elevation = 3.dp)
-                        .testTag("quick_alert_btn_${stock.symbol}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.NotificationsActive,
-                        contentDescription = "알림 설정",
-                        tint = BrandPrimary,
-                        modifier = Modifier.size(15.dp)
-                    )
+                Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clayPill(color = ClaySurfaceBright, cornerRadius = 10.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onQuickAddAlert)
+                            .testTag("quick_alert_btn_${stock.symbol}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.NotificationsActive,
+                            contentDescription = "알림 설정",
+                            tint = BrandPrimary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                    if (activeRuleCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .size(16.dp)
+                                .background(BrandPrimary, CircleShape)
+                                .testTag("rule_count_badge_${stock.symbol}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (activeRuleCount > 9) "9+" else "$activeRuleCount",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }
+
+        // Bottom Metadata Strip: Active Alert Rule Count & Last Alert Time
+        if (activeRuleCount > 0 || lastAlertTimestamp != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (activeRuleCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = ClaySky.copy(alpha = 0.85f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.NotificationsActive,
+                                contentDescription = null,
+                                tint = BrandPrimary,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "활성 조건 ${activeRuleCount}개",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandPrimary
+                            )
+                        }
+                    }
+                }
+
+                if (lastAlertTimestamp != null) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = ClayButter.copy(alpha = 0.85f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Schedule,
+                                contentDescription = null,
+                                tint = NeonAmber,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "최근 알림 ${formatCompactRelativeTime(lastAlertTimestamp)}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = NeonAmber,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatCompactRelativeTime(timestampMs: Long): String {
+    val diffSec = ((System.currentTimeMillis() - timestampMs) / 1000L).coerceAtLeast(0L)
+    return when {
+        diffSec < 60L -> "방금 전"
+        diffSec < 3600L -> "${diffSec / 60L}분 전"
+        diffSec < 86400L -> "${diffSec / 3600L}시간 전"
+        diffSec < 86400L * 7 -> "${diffSec / 86400L}일 전"
+        else -> SimpleDateFormat("MM.dd", Locale.KOREA).format(Date(timestampMs))
     }
 }

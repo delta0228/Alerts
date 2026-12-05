@@ -61,9 +61,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.AlertHistory
+import com.example.model.AlertRule
 import com.example.model.MarketIndex
 import com.example.model.MarketSyncStatus
 import com.example.model.MarketType
+import com.example.model.RuleScope
 import com.example.model.Stock
 import com.example.ui.components.ClayCard
 import com.example.ui.components.ClayChip
@@ -115,6 +118,8 @@ fun MarketWatchScreen(
     marketIndices: List<MarketIndex> = emptyList(),
     sparklines: Map<String, List<Double>> = emptyMap(),
     syncStatus: MarketSyncStatus = MarketSyncStatus(),
+    rules: List<AlertRule> = emptyList(),
+    histories: List<AlertHistory> = emptyList(),
     onRefreshNow: () -> Unit = {},
     onClearCooldownNotice: () -> Unit = {},
     onSearchRemoteStock: suspend (String) -> List<Stock> = { emptyList() },
@@ -141,6 +146,35 @@ fun MarketWatchScreen(
 
     val tabCategories = listOf("전체", "코스피", "코스닥", "해외(US)", "관심종목")
 
+    val totalActiveRules = remember(rules) { rules.count { it.isEnabled } }
+
+    val activeRuleCountBySymbol = remember(stocks, rules) {
+        val enabledRules = rules.filter { it.isEnabled }
+        stocks.associate { stock ->
+            val count = enabledRules.count { rule ->
+                when (rule.scope) {
+                    RuleScope.SPECIFIC -> rule.targetSymbol.equals(stock.symbol, ignoreCase = true)
+                    RuleScope.ALL_KOSPI -> stock.market == MarketType.KOSPI
+                    RuleScope.ALL_KOSDAQ -> stock.market == MarketType.KOSDAQ
+                    RuleScope.ALL_US -> stock.market == MarketType.US
+                    RuleScope.FAVORITES -> stock.isFavorite
+                }
+            }
+            stock.symbol to count
+        }
+    }
+
+    val lastAlertTimeBySymbol = remember(histories) {
+        val map = HashMap<String, Long>()
+        histories.forEach { h ->
+            val prev = map[h.symbol]
+            if (prev == null || h.timestamp > prev) {
+                map[h.symbol] = h.timestamp
+            }
+        }
+        map
+    }
+
     val filteredStocks = remember(stocks, selectedTabIndex, searchQuery) {
         stocks.filter { stock ->
             val matchesTab = when (selectedTabIndex) {
@@ -158,17 +192,6 @@ fun MarketWatchScreen(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseAlpha"
-    )
-
     Scaffold(
         containerColor = ClayCanvas,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -177,11 +200,9 @@ fun MarketWatchScreen(
                 onClick = onOpenRuleBuilder,
                 containerColor = BrandPrimary,
                 contentColor = Color.White,
-                shape = CircleShape,
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp),
-                modifier = Modifier
-                    .clayPill(color = BrandPrimary, cornerRadius = 28.dp, elevation = 6.dp)
-                    .testTag("fab_create_rule_main")
+                shape = RoundedCornerShape(14.dp),
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
+                modifier = Modifier.testTag("fab_create_rule_main")
             ) {
                 Icon(imageVector = Icons.Filled.Add, contentDescription = "새 조건 알림 생성")
             }
@@ -216,9 +237,9 @@ fun MarketWatchScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(9.dp)
+                            .size(8.dp)
                             .background(
-                                if (isMonitoring) NeonGreen.copy(alpha = pulseAlpha) else TextMuted,
+                                if (isMonitoring) NeonGreen else TextMuted,
                                 CircleShape
                             )
                     )
@@ -292,6 +313,7 @@ fun MarketWatchScreen(
             LiveMarketSummaryCard(
                 stocks = stocks,
                 syncStatus = syncStatus,
+                activeRuleCount = totalActiveRules,
                 onRefreshNow = onRefreshNow,
                 onQuickTradeClick = {
                     activeQuickOrderStock = stocks.firstOrNull { it.currentPrice > 0.0 } ?: stocks.firstOrNull()
@@ -473,7 +495,9 @@ fun MarketWatchScreen(
                             onToggleFavorite = { onToggleFavorite(stock.symbol) },
                             onQuickAddAlert = { onQuickAddAlert(stock) },
                             onQuickTrade = { activeQuickOrderStock = stock },
-                            sparkline = sparklines[stock.symbol].orEmpty()
+                            sparkline = sparklines[stock.symbol].orEmpty(),
+                            activeRuleCount = activeRuleCountBySymbol[stock.symbol] ?: 0,
+                            lastAlertTimestamp = lastAlertTimeBySymbol[stock.symbol]
                         )
                     }
                 }
@@ -494,6 +518,7 @@ fun MarketWatchScreen(
 private fun LiveMarketSummaryCard(
     stocks: List<Stock>,
     syncStatus: MarketSyncStatus,
+    activeRuleCount: Int = 0,
     onRefreshNow: () -> Unit,
     onQuickTradeClick: () -> Unit
 ) {
@@ -566,7 +591,12 @@ private fun LiveMarketSummaryCard(
                 }
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = if (loadedStocks.isEmpty()) "시세 조회 중..." else "평균 %+,.2f%%".format(avgChangeRate),
+                    text = if (loadedStocks.isEmpty()) {
+                        "시세 조회 중..."
+                    } else {
+                        val dir = if (avgChangeRate > 0.0) "▲" else if (avgChangeRate < 0.0) "▼" else "•"
+                        "$dir %+,.2f%%".format(avgChangeRate)
+                    },
                     style = TabularPriceLarge,
                     color = if (loadedStocks.isEmpty()) TextMuted else if (isPnlUp) NeonGreen else NeonRed
                 )
@@ -620,25 +650,13 @@ private fun LiveMarketSummaryCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Drawing UX: Market Breadth Trajectory & Allocation Clay Ring
-        PortfolioPulseDrawingCanvas(
-            isPnlUp = isPnlUp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed.copy(alpha = 0.65f))
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clayRecessed(cornerRadius = 14.dp, baseColor = ClaySurfaceRecessed)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .clayRecessed(cornerRadius = 10.dp, baseColor = ClaySurfaceRecessed)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -665,6 +683,13 @@ private fun LiveMarketSummaryCard(
                     fontWeight = FontWeight.Bold,
                     color = NeonCyan
                 )
+                Text(" · 활성 조건 ", fontSize = 11.sp, color = TextMuted)
+                Text(
+                    text = "${activeRuleCount}개",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = BrandPrimary
+                )
             }
         }
 
@@ -689,24 +714,25 @@ private fun MarketHeatmapTile(
     sparkline: List<Double> = emptyList(),
     modifier: Modifier = Modifier
 ) {
-    val bgColor = if (isUp) ClayMint else ClayCoral
+    val bgColor = ClaySurface
     val color = if (isUp) NeonGreen else NeonRed
+    val arrow = if (isUp) "▲" else "▼"
 
     Column(
         modifier = modifier
-            .claySurface(cornerRadius = 14.dp, baseColor = bgColor, elevation = 3.dp)
-            .padding(vertical = 7.dp, horizontal = 5.dp),
+            .claySurface(cornerRadius = 12.dp, baseColor = bgColor, accentBorder = color.copy(alpha = 0.28f))
+            .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = title, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
-        Spacer(modifier = Modifier.height(2.dp))
+        Text(text = title, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = TextSecondary, maxLines = 1)
+        Spacer(modifier = Modifier.height(3.dp))
         IndexMiniSparklineCanvas(
             isUp = isUp,
             prices = sparkline,
             modifier = Modifier.fillMaxWidth().height(16.dp).padding(horizontal = 4.dp)
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1)
-        Text(text = change, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
+        Text(text = "$arrow $change", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
     }
 }

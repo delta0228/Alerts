@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -32,201 +31,110 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.ClayBorder
 import com.example.ui.theme.ClayCanvas
-import com.example.ui.theme.ClayCanvasDeep
-import com.example.ui.theme.ClayInnerHighlight
-import com.example.ui.theme.ClayInnerShade
-import com.example.ui.theme.ClayOuterHighlight
-import com.example.ui.theme.ClayOuterShadow
 import com.example.ui.theme.ClaySurface
 import com.example.ui.theme.ClaySurfaceBright
 import com.example.ui.theme.ClaySurfaceRecessed
+import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 
 /**
- * Tactile 3D Claymorphism surface modifier (API 24+ safe):
- * - Soft ambient outer drop shadow (bottom-right)
- * - Soft top-left light aura
- * - Plump rounded gradient body
- * - Inner specular highlight (top-left) + inner shade bevel (bottom-right)
+ * Minimalist Financial Card surface:
+ * Clean flat elevation on dark navy separated by crisp 1dp hairline border.
+ * Eliminates heavy multi-layer drop shadows and gradient wash for both clarity and 60fps performance.
  */
 fun Modifier.claySurface(
-    cornerRadius: Dp = 24.dp,
+    cornerRadius: Dp = 14.dp,
     baseColor: Color = ClaySurface,
-    shadowColor: Color = ClayOuterShadow,
-    highlightColor: Color = ClayOuterHighlight,
-    elevation: Dp = 7.dp,
+    shadowColor: Color = ClayBorder,
+    highlightColor: Color = Color.Transparent,
+    elevation: Dp = 0.dp,
     accentBorder: Color? = null
 ): Modifier = this.drawBehind {
-    val radiusPx = cornerRadius.toPx()
-    val corner = CornerRadius(radiusPx, radiusPx)
-    val elevPx = elevation.toPx()
+    val clampedRadius = cornerRadius.coerceAtMost(16.dp).toPx()
+    val corner = CornerRadius(clampedRadius, clampedRadius)
 
-    // 1. Multi-layer soft outer drop shadow (bottom-right)
     drawRoundRect(
-        color = shadowColor.copy(alpha = 0.22f),
-        topLeft = Offset(elevPx * 0.55f, elevPx * 0.85f),
-        size = Size(size.width, size.height),
-        cornerRadius = corner
-    )
-    drawRoundRect(
-        color = shadowColor.copy(alpha = 0.36f),
-        topLeft = Offset(elevPx * 0.30f, elevPx * 0.45f),
-        size = Size(size.width, size.height),
+        color = baseColor,
         cornerRadius = corner
     )
 
-    // 2. Top-left outer highlight aura
+    val strokePx = 1.dp.toPx()
+    val borderColor = accentBorder?.copy(alpha = 0.65f) ?: ClayBorder
     drawRoundRect(
-        color = highlightColor.copy(alpha = 0.72f),
-        topLeft = Offset(-elevPx * 0.28f, -elevPx * 0.32f),
-        size = Size(size.width, size.height),
-        cornerRadius = corner
-    )
-
-    // 3. Plump clay body with subtle top-left to bottom-right gradient
-    val topTint = blendColors(baseColor, Color.White, 0.28f)
-    val bottomTint = blendColors(baseColor, ClayInnerShade, 0.14f)
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = listOf(topTint, baseColor, bottomTint),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height)
-        ),
-        cornerRadius = corner
-    )
-
-    // 4. Inner specular rim (top-left bright, bottom-right soft shade)
-    val strokePx = 1.6.dp.toPx()
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = listOf(
-                ClayInnerHighlight.copy(alpha = 0.92f),
-                Color.Transparent,
-                shadowColor.copy(alpha = 0.26f)
-            ),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height)
-        ),
+        color = borderColor,
         topLeft = Offset(strokePx * 0.5f, strokePx * 0.5f),
-        size = Size((size.width - strokePx).coerceAtLeast(0f), (size.height - strokePx).coerceAtLeast(0f)),
-        cornerRadius = CornerRadius((radiusPx - strokePx * 0.5f).coerceAtLeast(0f)),
+        size = Size(
+            (size.width - strokePx).coerceAtLeast(0f),
+            (size.height - strokePx).coerceAtLeast(0f)
+        ),
+        cornerRadius = CornerRadius((clampedRadius - strokePx * 0.5f).coerceAtLeast(0f)),
         style = Stroke(width = strokePx)
     )
-
-    if (accentBorder != null) {
-        drawRoundRect(
-            color = accentBorder.copy(alpha = 0.55f),
-            cornerRadius = corner,
-            style = Stroke(width = 1.3.dp.toPx())
-        )
-    }
 }
 
 /**
- * Concave/recessed sculpted clay well for search bars, chart wells, tracks, and inner badges.
+ * Inset/recessed metric well & chart container with subtle 1dp hairline outline.
  */
 fun Modifier.clayRecessed(
-    cornerRadius: Dp = 18.dp,
+    cornerRadius: Dp = 10.dp,
     baseColor: Color = ClaySurfaceRecessed,
     accentBorder: Color? = null
 ): Modifier = this.drawBehind {
-    val radiusPx = cornerRadius.toPx()
-    val corner = CornerRadius(radiusPx, radiusPx)
-    val darkWell = blendColors(baseColor, ClayOuterShadow, 0.22f)
-    val lightWell = blendColors(baseColor, Color.White, 0.35f)
+    val clampedRadius = cornerRadius.coerceAtMost(12.dp).toPx()
+    val corner = CornerRadius(clampedRadius, clampedRadius)
 
-    // Concave gradient (darker top-left, lighter bottom-right)
     drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = listOf(darkWell, baseColor, lightWell),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height)
-        ),
+        color = baseColor,
         cornerRadius = corner
     )
 
-    // Inner recessed lip
-    val strokePx = 1.4.dp.toPx()
+    val strokePx = 1.dp.toPx()
+    val borderColor = accentBorder?.copy(alpha = 0.55f) ?: ClayBorder.copy(alpha = 0.7f)
     drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = listOf(
-                ClayOuterShadow.copy(alpha = 0.45f),
-                Color.Transparent,
-                Color.White.copy(alpha = 0.85f)
-            ),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height)
-        ),
+        color = borderColor,
         topLeft = Offset(strokePx * 0.5f, strokePx * 0.5f),
-        size = Size((size.width - strokePx).coerceAtLeast(0f), (size.height - strokePx).coerceAtLeast(0f)),
-        cornerRadius = CornerRadius((radiusPx - strokePx * 0.5f).coerceAtLeast(0f)),
+        size = Size(
+            (size.width - strokePx).coerceAtLeast(0f),
+            (size.height - strokePx).coerceAtLeast(0f)
+        ),
+        cornerRadius = CornerRadius((clampedRadius - strokePx * 0.5f).coerceAtLeast(0f)),
         style = Stroke(width = strokePx)
     )
-
-    if (accentBorder != null) {
-        drawRoundRect(
-            color = accentBorder.copy(alpha = 0.5f),
-            cornerRadius = corner,
-            style = Stroke(width = 1.2.dp.toPx())
-        )
-    }
 }
 
 /**
- * Puffy 3D colored clay pill/button modifier.
+ * Clean minimalist action button / badge surface.
  */
 fun Modifier.clayPill(
     color: Color,
-    cornerRadius: Dp = 20.dp,
-    elevation: Dp = 5.dp
+    cornerRadius: Dp = 12.dp,
+    elevation: Dp = 0.dp
 ): Modifier = this.drawBehind {
-    val radiusPx = cornerRadius.toPx()
-    val corner = CornerRadius(radiusPx, radiusPx)
-    val elevPx = elevation.toPx()
+    val clampedRadius = cornerRadius.coerceAtMost(14.dp).toPx()
+    val corner = CornerRadius(clampedRadius, clampedRadius)
 
-    // Colored ambient clay shadow
     drawRoundRect(
-        color = blendColors(color, Color.Black, 0.25f).copy(alpha = 0.22f),
-        topLeft = Offset(elevPx * 0.3f, elevPx * 0.75f),
-        size = Size(size.width, size.height),
+        color = color,
         cornerRadius = corner
     )
 
-    // Plump gradient fill
-    val topColor = blendColors(color, Color.White, 0.22f)
-    val bottomColor = blendColors(color, Color.Black, 0.10f)
+    val strokePx = 1.dp.toPx()
     drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = listOf(topColor, color, bottomColor),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height)
-        ),
-        cornerRadius = corner
-    )
-
-    // Top-left inner specular highlight
-    val strokePx = 1.4.dp.toPx()
-    drawRoundRect(
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.65f),
-                Color.Transparent,
-                Color.Black.copy(alpha = 0.14f)
-            ),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height)
-        ),
+        color = Color.White.copy(alpha = 0.10f),
         topLeft = Offset(strokePx * 0.5f, strokePx * 0.5f),
-        size = Size((size.width - strokePx).coerceAtLeast(0f), (size.height - strokePx).coerceAtLeast(0f)),
-        cornerRadius = CornerRadius((radiusPx - strokePx * 0.5f).coerceAtLeast(0f)),
+        size = Size(
+            (size.width - strokePx).coerceAtLeast(0f),
+            (size.height - strokePx).coerceAtLeast(0f)
+        ),
+        cornerRadius = CornerRadius((clampedRadius - strokePx * 0.5f).coerceAtLeast(0f)),
         style = Stroke(width = strokePx)
     )
 }
@@ -234,15 +142,16 @@ fun Modifier.clayPill(
 @Composable
 fun ClayCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 24.dp,
+    cornerRadius: Dp = 14.dp,
     baseColor: Color = ClaySurface,
-    elevation: Dp = 7.dp,
+    elevation: Dp = 0.dp,
     accentBorder: Color? = null,
     onClick: (() -> Unit)? = null,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    contentPadding: PaddingValues = PaddingValues(14.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val resolvedRadius = cornerRadius.coerceAtMost(16.dp)
+    val shape = RoundedCornerShape(resolvedRadius)
     val clickMod = if (onClick != null) {
         Modifier
             .clip(shape)
@@ -258,7 +167,7 @@ fun ClayCard(
     Column(
         modifier = modifier
             .claySurface(
-                cornerRadius = cornerRadius,
+                cornerRadius = resolvedRadius,
                 baseColor = baseColor,
                 elevation = elevation,
                 accentBorder = accentBorder
@@ -275,18 +184,19 @@ fun ClayPillButton(
     modifier: Modifier = Modifier,
     containerColor: Color = ClaySurfaceBright,
     contentColor: Color = TextPrimary,
-    cornerRadius: Dp = 18.dp,
-    elevation: Dp = 5.dp,
+    cornerRadius: Dp = 12.dp,
+    elevation: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
     content: @Composable RowScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val resolvedRadius = cornerRadius.coerceAtMost(14.dp)
+    val shape = RoundedCornerShape(resolvedRadius)
     CompositionLocalProvider(LocalContentColor provides contentColor) {
-        ProvideTextStyle(value = MaterialTheme.typography.bodyLarge.copy(color = contentColor)) {
+        ProvideTextStyle(value = MaterialTheme.typography.labelLarge.copy(color = contentColor)) {
             Row(
                 modifier = modifier
                     .defaultMinSize(minHeight = 40.dp)
-                    .clayPill(color = containerColor, cornerRadius = cornerRadius, elevation = elevation)
+                    .clayPill(color = containerColor, cornerRadius = resolvedRadius, elevation = elevation)
                     .clip(shape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -311,22 +221,23 @@ fun ClayChip(
     unselectedColor: Color = ClaySurface,
     selectedContentColor: Color = Color.White,
     unselectedContentColor: Color = TextPrimary,
-    cornerRadius: Dp = 14.dp,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    cornerRadius: Dp = 10.dp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
     content: @Composable RowScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val resolvedRadius = cornerRadius.coerceAtMost(12.dp)
+    val shape = RoundedCornerShape(resolvedRadius)
     val bgMod = if (selected) {
-        Modifier.clayPill(color = selectedColor, cornerRadius = cornerRadius, elevation = 4.dp)
+        Modifier.clayPill(color = selectedColor, cornerRadius = resolvedRadius)
     } else {
-        Modifier.claySurface(cornerRadius = cornerRadius, baseColor = unselectedColor, elevation = 4.dp)
+        Modifier.claySurface(cornerRadius = resolvedRadius, baseColor = unselectedColor)
     }
 
     val resolvedContentColor = if (selected) selectedContentColor else unselectedContentColor
     CompositionLocalProvider(
         LocalContentColor provides resolvedContentColor
     ) {
-        ProvideTextStyle(value = MaterialTheme.typography.bodyLarge.copy(color = resolvedContentColor)) {
+        ProvideTextStyle(value = MaterialTheme.typography.labelLarge.copy(color = resolvedContentColor)) {
             Row(
                 modifier = modifier
                     .then(bgMod)
@@ -345,13 +256,13 @@ fun ClayChip(
 fun ClayIconSphere(
     color: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 38.dp,
+    size: Dp = 36.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
         modifier = modifier
             .size(size)
-            .clayPill(color = color, cornerRadius = size / 2, elevation = 4.dp),
+            .clayPill(color = color, cornerRadius = 10.dp),
         contentAlignment = Alignment.Center,
         content = content
     )
@@ -363,11 +274,7 @@ fun ClayCanvasBox(
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
-        modifier = modifier.background(
-            Brush.verticalGradient(
-                colors = listOf(ClayCanvas, ClayCanvasDeep, ClayCanvas)
-            )
-        ),
+        modifier = modifier.background(ClayCanvas),
         content = content
     )
 }
@@ -388,19 +295,9 @@ fun ClaySectionLabel(
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
-                fontSize = 11.sp,
-                color = com.example.ui.theme.TextMuted
+                fontSize = 12.sp,
+                color = TextMuted
             )
         }
     }
-}
-
-private fun blendColors(from: Color, to: Color, fraction: Float): Color {
-    val t = fraction.coerceIn(0f, 1f)
-    return Color(
-        red = from.red + (to.red - from.red) * t,
-        green = from.green + (to.green - from.green) * t,
-        blue = from.blue + (to.blue - from.blue) * t,
-        alpha = from.alpha + (to.alpha - from.alpha) * t
-    )
 }

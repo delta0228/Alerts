@@ -81,10 +81,8 @@ fun RulesListScreen(
                 onClick = onAddNewRule,
                 containerColor = BrandPrimary,
                 contentColor = Color.White,
-                shape = CircleShape,
-                modifier = Modifier
-                    .clayPill(color = BrandPrimary, cornerRadius = 28.dp, elevation = 6.dp)
-                    .testTag("fab_add_rule")
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.testTag("fab_add_rule")
             ) {
                 Icon(imageVector = Icons.Filled.Add, contentDescription = "규칙 추가")
             }

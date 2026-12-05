@@ -27,12 +27,12 @@ fun getNotoSansKrTypeface(context: Context): Typeface? {
     }
 }
 
-// Tabular numeric styles powered by Noto Sans KR with 'tnum' to avoid tick jitter
+// Tabular numeric hierarchy ('tnum' prevents jitter and establishes financial authority)
 val TabularPriceLarge = TextStyle(
     fontFamily = NotoSansKrFontFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 24.sp,
-    letterSpacing = (-0.5).sp,
+    fontSize = 28.sp,
+    letterSpacing = (-0.6).sp,
     fontFeatureSettings = "tnum"
 )
 
@@ -41,14 +41,14 @@ val TabularPriceHeader = TabularPriceLarge
 val TabularPriceMedium = TextStyle(
     fontFamily = NotoSansKrFontFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 16.sp,
+    fontSize = 17.sp,
     letterSpacing = (-0.3).sp,
     fontFeatureSettings = "tnum"
 )
 
 val TabularRateBadge = TextStyle(
     fontFamily = NotoSansKrFontFamily,
-    fontWeight = FontWeight.Bold,
+    fontWeight = FontWeight.SemiBold,
     fontSize = 12.sp,
     letterSpacing = 0.sp,
     fontFeatureSettings = "tnum"
@@ -66,25 +66,29 @@ val Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 34.sp,
+        fontSize = 32.sp,
+        letterSpacing = (-0.6).sp,
         color = TextPrimary
     ),
     headlineLarge = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
+        letterSpacing = (-0.4).sp,
         color = TextPrimary
     ),
     headlineMedium = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
+        fontSize = 24.sp,
+        letterSpacing = (-0.3).sp,
         color = TextPrimary
     ),
     headlineSmall = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 19.sp,
+        fontSize = 22.sp,
+        letterSpacing = (-0.3).sp,
         color = TextPrimary
     ),
     titleLarge = TextStyle(
@@ -96,13 +100,13 @@ val Typography = Typography(
     titleMedium = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
+        fontSize = 16.sp,
         color = TextPrimary
     ),
     titleSmall = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
+        fontSize = 14.sp,
         color = TextPrimary
     ),
     bodyLarge = TextStyle(
@@ -115,31 +119,32 @@ val Typography = Typography(
     bodyMedium = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         color = TextSecondary
     ),
     bodySmall = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         color = TextMuted
     ),
     labelLarge = TextStyle(
         fontFamily = NotoSansKrFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         color = TextPrimary
     ),
     labelMedium = TextStyle(
         fontFamily = NotoSansKrFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
         color = TextSecondary
     ),
     labelSmall = TextStyle(
         fontFamily = NotoSansKrFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 10.sp,
+        fontSize = 11.sp,
         color = TextMuted
     )
 )

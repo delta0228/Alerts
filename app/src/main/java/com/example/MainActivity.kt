@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -15,12 +16,17 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.Bolt
@@ -62,7 +68,9 @@ import com.example.ui.screens.RuleBuilderScreen
 import com.example.ui.screens.RulesListScreen
 import com.example.ui.screens.StockDetailScreen
 import com.example.ui.theme.BrandPrimary
+import com.example.ui.theme.ClayBorder
 import com.example.ui.theme.ClayCanvas
+import com.example.ui.theme.ClayCanvasDeep
 import com.example.ui.theme.ClaySurface
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.NeonRed
@@ -75,10 +83,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
 
         setContent {
-            MyApplicationTheme(darkTheme = false) {
+            MyApplicationTheme(darkTheme = true) {
                 StockAlertApp(viewModel = viewModel)
             }
         }
@@ -131,11 +142,11 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val showBottomBar = currentScreen !is Screen.StockDetail && currentScreen !is Screen.RuleBuilder
 
     val navItemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = Color.White,
+        selectedIconColor = BrandPrimary,
         selectedTextColor = BrandPrimary,
         unselectedIconColor = TextMuted,
         unselectedTextColor = TextMuted,
-        indicatorColor = BrandPrimary
+        indicatorColor = BrandPrimary.copy(alpha = 0.16f)
     )
 
     ClayCanvasBox(modifier = Modifier.fillMaxSize()) {
@@ -143,21 +154,20 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
             containerColor = ClayCanvas,
             bottomBar = {
                 if (showBottomBar) {
-                    Box(
+                    Column(
                         modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ClayCanvasDeep)
                             .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .claySurface(
-                                cornerRadius = 26.dp,
-                                baseColor = ClaySurface,
-                                elevation = 8.dp
-                            )
                     ) {
+                        HorizontalDivider(thickness = 1.dp, color = ClayBorder)
                         NavigationBar(
                             containerColor = Color.Transparent,
                             tonalElevation = 0.dp,
                             windowInsets = WindowInsets(0, 0, 0, 0),
-                            modifier = Modifier.testTag("main_bottom_nav_bar")
+                            modifier = Modifier
+                                .height(64.dp)
+                                .testTag("main_bottom_nav_bar")
                         ) {
                             NavigationBarItem(
                                 selected = currentScreen is Screen.MarketWatch,
@@ -253,6 +263,8 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 marketIndices = marketIndices,
                                 sparklines = sparklines,
                                 syncStatus = syncStatus,
+                                rules = allRules,
+                                histories = allHistories,
                                 onRefreshNow = { viewModel.refreshMarketData() },
                                 onClearCooldownNotice = { viewModel.clearCooldownNotice() },
                                 onSearchRemoteStock = { query -> viewModel.searchAndAddRemoteStock(query) }
