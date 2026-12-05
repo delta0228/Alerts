@@ -3,6 +3,15 @@
 > **"No excess, no confusion — just a system that holds up when decisions matter."**  
 > 한국(KOSPI · KOSDAQ), 미국(US), 가상자산(CRYPTO)의 실시간 시세·캔들스틱·엘리엇 파동을 온디바이스에서 감시하고, **Vanilla(티커 단독) / 선택형 지표 기반 롱·숏 전략 추천**과 **1~20년 LONG/SHORT 백테스트**를 제공하는 프로 트레이더용 Android 네이티브 트레이딩 앱입니다.
 
+### 📱 모바일에서 바로 설치하기 (Android APK)
+
+[![Download Latest APK](https://img.shields.io/badge/Android_APK-STOCKY--latest.apk-00E5B8?style=for-the-badge&logo=android&logoColor=041210)](https://github.com/delta0228/Alerts/releases/latest/download/STOCKY-latest.apk)
+[![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-0E1313?style=for-the-badge&logo=github)](https://github.com/delta0228/Alerts/releases/latest)
+
+1. 모바일 브라우저에서 위 **`Download Latest APK`** 버튼(또는 [Releases 페이지](https://github.com/delta0228/Alerts/releases/latest))을 누르면 `STOCKY-latest.apk`가 바로 다운로드됩니다.
+2. 다운로드 완료 알림을 터치하고 **`출처를 알 수 없는 앱 설치 허용`** 후 설치하세요.
+3. *(자동 배포)* `main` 브랜치에 커밋이 푸시될 때마다 GitHub Actions([android-release.yml](.github/workflows/android-release.yml))가 최신 APK를 자동 빌드해 Release를 갱신합니다.
+
 ---
 
 ## 주요 화면 UX (Screenshots)
