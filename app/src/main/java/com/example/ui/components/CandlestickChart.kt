@@ -339,7 +339,15 @@ fun CandlestickChart(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val fmtPrice: (Double) -> String = { p ->
-                    if (stock.market == MarketType.US) "$%,.2f".format(p) else "%,.0f".format(p)
+                    if (stock.market.isUsdPriced) {
+                        when {
+                            p < 1.0 -> "$%,.4f".format(p)
+                            p < 10.0 -> "$%,.3f".format(p)
+                            else -> "$%,.2f".format(p)
+                        }
+                    } else {
+                        "%,.0f".format(p)
+                    }
                 }
                 Text(dateStr, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Text("시: ${fmtPrice(scrubbed.candle.open)}", color = TextPrimary, fontSize = 11.sp)

@@ -36,6 +36,7 @@ enum class RuleScope(val displayName: String) {
     ALL_KOSPI("코스피 전체"),
     ALL_KOSDAQ("코스닥 전체"),
     ALL_US("미국 주식 전체"),
+    ALL_CRYPTO("코인 전체"),
     FAVORITES("내 관심종목 전체")
 }
 

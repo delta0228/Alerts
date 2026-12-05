@@ -186,7 +186,7 @@ fun ClayPillButton(
     contentColor: Color = TextPrimary,
     cornerRadius: Dp = 12.dp,
     elevation: Dp = 0.dp,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 13.dp, vertical = 9.dp),
     content: @Composable RowScope.() -> Unit
 ) {
     val resolvedRadius = cornerRadius.coerceAtMost(14.dp)
@@ -195,7 +195,7 @@ fun ClayPillButton(
         ProvideTextStyle(value = MaterialTheme.typography.labelLarge.copy(color = contentColor)) {
             Row(
                 modifier = modifier
-                    .defaultMinSize(minHeight = 40.dp)
+                    .defaultMinSize(minHeight = 38.dp)
                     .clayPill(color = containerColor, cornerRadius = resolvedRadius, elevation = elevation)
                     .clip(shape)
                     .clickable(
@@ -222,7 +222,7 @@ fun ClayChip(
     selectedContentColor: Color = Color.White,
     unselectedContentColor: Color = TextPrimary,
     cornerRadius: Dp = 10.dp,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
     content: @Composable RowScope.() -> Unit
 ) {
     val resolvedRadius = cornerRadius.coerceAtMost(12.dp)
@@ -256,7 +256,7 @@ fun ClayChip(
 fun ClayIconSphere(
     color: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 36.dp,
+    size: Dp = 34.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(

@@ -121,9 +121,28 @@ class StockDataManager(
     }
 
     private suspend fun initWatchlistAndRules() {
+        val defaultCryptoList = listOf(
+            Stock("BTC-USD", "비트코인 (BTC)", MarketType.CRYPTO, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 87L, isFavorite = true),
+            Stock("ETH-USD", "이더리움 (ETH)", MarketType.CRYPTO, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 86L, isFavorite = true),
+            Stock("SOL-USD", "솔라나 (SOL)", MarketType.CRYPTO, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 85L),
+            Stock("XRP-USD", "리플 (XRP)", MarketType.CRYPTO, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 84L),
+            Stock("DOGE-USD", "도지코인 (DOGE)", MarketType.CRYPTO, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 83L)
+        )
         val persistedStocks = repository.allStocks.first()
         val watchlist = if (persistedStocks.isNotEmpty()) {
-            persistedStocks
+            val hasCrypto = persistedStocks.any { it.market == MarketType.CRYPTO }
+            if (!hasCrypto) {
+                val existingSymbols = persistedStocks.map { it.symbol.uppercase() }.toSet()
+                val missingCoins = defaultCryptoList.filter { it.symbol.uppercase() !in existingSymbols }
+                if (missingCoins.isNotEmpty()) {
+                    repository.insertStocks(missingCoins)
+                    persistedStocks + missingCoins
+                } else {
+                    persistedStocks
+                }
+            } else {
+                persistedStocks
+            }
         } else {
             val defaultWatchlist = listOf(
                 Stock("005930", "삼성전자", MarketType.KOSPI, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 100L, isFavorite = true),
@@ -139,7 +158,7 @@ class StockDataManager(
                 Stock("NVDA", "엔비디아 (NVIDIA)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 90L, isFavorite = true),
                 Stock("AAPL", "애플 (Apple)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 89L),
                 Stock("TSLA", "테슬라 (Tesla)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 88L)
-            )
+            ) + defaultCryptoList
             repository.insertStocks(defaultWatchlist)
             defaultWatchlist
         }

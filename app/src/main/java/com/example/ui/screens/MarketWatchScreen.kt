@@ -6,6 +6,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -144,7 +146,7 @@ fun MarketWatchScreen(
         }
     }
 
-    val tabCategories = listOf("전체", "코스피", "코스닥", "해외(US)", "관심종목")
+    val tabCategories = listOf("전체", "코스피", "코스닥", "해외(US)", "코인", "관심종목")
 
     val totalActiveRules = remember(rules) { rules.count { it.isEnabled } }
 
@@ -157,6 +159,7 @@ fun MarketWatchScreen(
                     RuleScope.ALL_KOSPI -> stock.market == MarketType.KOSPI
                     RuleScope.ALL_KOSDAQ -> stock.market == MarketType.KOSDAQ
                     RuleScope.ALL_US -> stock.market == MarketType.US
+                    RuleScope.ALL_CRYPTO -> stock.market == MarketType.CRYPTO
                     RuleScope.FAVORITES -> stock.isFavorite
                 }
             }
@@ -182,7 +185,8 @@ fun MarketWatchScreen(
                 1 -> stock.market == MarketType.KOSPI
                 2 -> stock.market == MarketType.KOSDAQ
                 3 -> stock.market == MarketType.US
-                4 -> stock.isFavorite
+                4 -> stock.market == MarketType.CRYPTO
+                5 -> stock.isFavorite
                 else -> true
             }
             val matchesSearch = searchQuery.isBlank() ||
@@ -202,9 +206,15 @@ fun MarketWatchScreen(
                 contentColor = Color.White,
                 shape = RoundedCornerShape(14.dp),
                 elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
-                modifier = Modifier.testTag("fab_create_rule_main")
+                modifier = Modifier
+                    .size(52.dp)
+                    .testTag("fab_create_rule_main")
             ) {
-                Icon(imageVector = Icons.Filled.Add, contentDescription = "새 조건 알림 생성")
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "새 조건 알림 생성",
+                    modifier = Modifier.size(22.dp)
+                )
             }
         }
     ) { innerPadding ->
@@ -232,7 +242,7 @@ fun MarketWatchScreen(
                     selectedContentColor = NeonGreen,
                     unselectedContentColor = TextMuted,
                     cornerRadius = 20.dp,
-                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                     modifier = Modifier.testTag("monitoring_status_badge")
                 ) {
                     Box(
@@ -258,7 +268,7 @@ fun MarketWatchScreen(
                         contentColor = TextPrimary,
                         cornerRadius = 16.dp,
                         elevation = 4.dp,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
                         modifier = Modifier.testTag("open_backtest_btn")
                     ) {
                         Icon(
@@ -277,7 +287,7 @@ fun MarketWatchScreen(
                         contentColor = TextPrimary,
                         cornerRadius = 16.dp,
                         elevation = 4.dp,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
                         modifier = Modifier.testTag("open_scanner_btn")
                     ) {
                         Icon(
@@ -293,15 +303,15 @@ fun MarketWatchScreen(
                     IconButton(
                         onClick = onOpenDocs,
                         modifier = Modifier
-                            .size(38.dp)
-                            .claySurface(cornerRadius = 19.dp, baseColor = ClaySurfaceBright, elevation = 4.dp)
+                            .size(36.dp)
+                            .claySurface(cornerRadius = 18.dp, baseColor = ClaySurfaceBright, elevation = 4.dp)
                             .testTag("open_docs_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Description,
                             contentDescription = "설계 명세",
                             tint = TextSecondary,
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -358,7 +368,7 @@ fun MarketWatchScreen(
                         searchQuery = it
                         remoteSearchHint = null
                     },
-                    placeholder = { Text("종목명/코드 검색 또는 티커 추가 (예: MSFT, 005930)", fontSize = 12.sp, color = TextMuted) },
+                    placeholder = { Text("종목명/코드/코인 검색 (예: BTC, MSFT, 005930)", fontSize = 12.sp, color = TextMuted) },
                     leadingIcon = {
                         Icon(imageVector = Icons.Filled.Search, contentDescription = null, tint = TextMuted)
                     },
@@ -388,35 +398,35 @@ fun MarketWatchScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 5. Clay Pill Market Tabs
-            ScrollableTabRow(
-                selectedTabIndex = selectedTabIndex,
-                containerColor = Color.Transparent,
-                edgePadding = 0.dp,
-                divider = {},
-                indicator = {},
-                modifier = Modifier.fillMaxWidth()
+            // 5. Compact Pill Market Tabs (all major markets visible without excessive M3 tab padding)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 tabCategories.forEachIndexed { index, title ->
                     val isSelected = selectedTabIndex == index
-                    Box(modifier = Modifier.padding(end = 6.dp, bottom = 4.dp)) {
-                        ClayChip(
-                            selected = isSelected,
-                            onClick = { selectedTabIndex = index },
-                            selectedColor = BrandPrimary,
-                            unselectedColor = ClaySurface,
-                            selectedContentColor = Color.White,
-                            unselectedContentColor = TextSecondary,
-                            cornerRadius = 16.dp,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
-                            modifier = Modifier.testTag("market_tab_$index")
-                        ) {
-                            Text(
-                                text = title,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                            )
-                        }
+                    ClayChip(
+                        selected = isSelected,
+                        onClick = { selectedTabIndex = index },
+                        selectedColor = BrandPrimary,
+                        unselectedColor = ClaySurface,
+                        selectedContentColor = Color.White,
+                        unselectedContentColor = TextSecondary,
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("market_tab_$index")
+                    ) {
+                        Text(
+                            text = title,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
@@ -609,7 +619,7 @@ private fun LiveMarketSummaryCard(
                     contentColor = if (inCooldown) NeonAmber else BrandPrimary,
                     cornerRadius = 16.dp,
                     elevation = 4.dp,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp),
                     modifier = Modifier.testTag("refresh_quotes_btn")
                 ) {
                     if (syncStatus.isLoading) {
@@ -640,7 +650,7 @@ private fun LiveMarketSummaryCard(
                     contentColor = Color.White,
                     cornerRadius = 16.dp,
                     elevation = 5.dp,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
                     modifier = Modifier.testTag("bento_quick_trade_btn")
                 ) {
                     Icon(imageVector = Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))

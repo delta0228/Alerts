@@ -321,7 +321,7 @@ fun AlertHistoryScreen(
                         val dateStr = dateFormatter.format(Date(alert.timestamp))
                         val relativeStr = formatHistoryRelativeTime(alert.timestamp)
                         val relatedStock = stockBySymbol[alert.symbol]
-                        val isUS = relatedStock?.market == MarketType.US
+                        val isUS = relatedStock?.market?.isUsdPriced == true
                         val livePrice = relatedStock?.currentPrice?.takeIf { it > 0.0 }
                         val postAlertChangePct = if (livePrice != null && alert.triggeredPrice > 0.0) {
                             ((livePrice - alert.triggeredPrice) / alert.triggeredPrice) * 100.0
@@ -570,7 +570,11 @@ private fun AlertPerformanceSummaryCard(stats: AlertTrackingStats) {
 
 private fun formatAlertPrice(price: Double, isUS: Boolean): String {
     return if (isUS) {
-        "$%,.2f".format(price)
+        when {
+            price < 1.0 -> "$%,.4f".format(price)
+            price < 10.0 -> "$%,.3f".format(price)
+            else -> "$%,.2f".format(price)
+        }
     } else {
         "%,.0f원".format(price)
     }

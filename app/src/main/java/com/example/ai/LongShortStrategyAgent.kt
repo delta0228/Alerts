@@ -191,19 +191,19 @@ object LongShortStrategyAgent {
         if (StrategyContextOption.PRICE_MA in selectedOptions) {
             sb.appendLine()
             sb.appendLine("[가격 · 이동평균선]")
-            val priceStr = formatPrice(stock.currentPrice, stock.market == MarketType.US)
+            val priceStr = formatPrice(stock.currentPrice, stock.market.isUsdPriced)
             sb.appendLine("- 현재가: $priceStr (등락률 %+.2f%%)".format(stock.changeRate))
             if (ind != null) {
-                val ma5 = ind.ma5?.let { formatPrice(it, stock.market == MarketType.US) } ?: "N/A"
-                val ma20 = ind.ma20?.let { formatPrice(it, stock.market == MarketType.US) } ?: "N/A"
-                val ma60 = ind.ma60?.let { formatPrice(it, stock.market == MarketType.US) } ?: "N/A"
+                val ma5 = ind.ma5?.let { formatPrice(it, stock.market.isUsdPriced) } ?: "N/A"
+                val ma20 = ind.ma20?.let { formatPrice(it, stock.market.isUsdPriced) } ?: "N/A"
+                val ma60 = ind.ma60?.let { formatPrice(it, stock.market.isUsdPriced) } ?: "N/A"
                 sb.appendLine("- MA5: $ma5 / MA20: $ma20 / MA60: $ma60")
                 val recent20 = candles.takeLast(20)
                 if (recent20.isNotEmpty()) {
                     val hi = recent20.maxOf { it.candle.high }
                     val lo = recent20.minOf { it.candle.low }
                     sb.appendLine(
-                        "- 최근 20봉 범위: 저가 ${formatPrice(lo, stock.market == MarketType.US)} ~ 고가 ${formatPrice(hi, stock.market == MarketType.US)}"
+                        "- 최근 20봉 범위: 저가 ${formatPrice(lo, stock.market.isUsdPriced)} ~ 고가 ${formatPrice(hi, stock.market.isUsdPriced)}"
                     )
                 }
             }
@@ -226,9 +226,9 @@ object LongShortStrategyAgent {
             sb.appendLine()
             sb.appendLine("[볼린저 밴드 · 거래량]")
             if (latest != null && ind != null) {
-                val bbU = ind.bollingerUpper?.let { formatPrice(it, stock.market == MarketType.US) } ?: "N/A"
-                val bbM = ind.bollingerMiddle?.let { formatPrice(it, stock.market == MarketType.US) } ?: "N/A"
-                val bbL = ind.bollingerLower?.let { formatPrice(it, stock.market == MarketType.US) } ?: "N/A"
+                val bbU = ind.bollingerUpper?.let { formatPrice(it, stock.market.isUsdPriced) } ?: "N/A"
+                val bbM = ind.bollingerMiddle?.let { formatPrice(it, stock.market.isUsdPriced) } ?: "N/A"
+                val bbL = ind.bollingerLower?.let { formatPrice(it, stock.market.isUsdPriced) } ?: "N/A"
                 sb.appendLine("- 볼린저 밴드: 상단 $bbU / 중심 $bbM / 하단 $bbL")
                 val volRatio = if ((ind.volumeMa20 ?: 0.0) > 0.0) {
                     latest.candle.volume.toDouble() / ind.volumeMa20!!
@@ -310,9 +310,12 @@ object LongShortStrategyAgent {
         }
 
         onProgress(
-            if (selectedOptions.isEmpty()) "Vanilla 티커 전략 생성 중..." else "선택 지표 기반 롱/숏 전략 계산 중...",
+            if (selectedOptions.isEmpty()) "Vanilla 티커 컨텍스트 분석 중..." else "선택 지표(${selectedOptions.size}개) 분석 중...",
             0
         )
+        kotlinx.coroutines.delay(220L)
+        onProgress("롱/숏 진입·목표·손절 전략 구성 중...", 0)
+        kotlinx.coroutines.delay(220L)
         return buildOnDeviceFallbackRecommendation(
             stock = stock,
             timeframe = timeframe,
@@ -470,16 +473,18 @@ object LongShortStrategyAgent {
         selectedOptions: Set<StrategyContextOption>,
         contextText: String
     ): LongShortRecommendation {
-        val isUS = stock.market == MarketType.US
+        val isUS = stock.market.isUsdPriced
         val entryPrice = stock.currentPrice.takeIf { it > 0.0 } ?: candles.lastOrNull()?.candle?.close ?: 0.0
 
         // Pure Vanilla Mode: do NOT inspect technical indicator values; derive clean ticker-level strategy
         if (selectedOptions.isEmpty()) {
+            val isCrypto = stock.market == MarketType.CRYPTO
             val isGrowthTech = stock.market == MarketType.US ||
+                isCrypto ||
                 stock.symbol in setOf("005930", "000660", "035420", "035720", "247540")
             val position = if (stock.changeRate <= -4.5) RecommendedPosition.SHORT else RecommendedPosition.LONG
-            val tp = if (isGrowthTech) 6.0 else 4.5
-            val sl = if (isGrowthTech) 3.0 else 2.2
+            val tp = if (isCrypto) 8.0 else if (isGrowthTech) 6.0 else 4.5
+            val sl = if (isCrypto) 4.0 else if (isGrowthTech) 3.0 else 2.2
             val (entryClauses, exitClauses) = defaultClausesForPosition(position)
             val title = if (position == RecommendedPosition.SHORT) {
                 "${stock.name} 단기 하락추세 숏"
@@ -786,6 +791,14 @@ object LongShortStrategyAgent {
     }
 
     private fun formatPrice(price: Double, isUS: Boolean): String {
-        return if (isUS) "$%,.2f".format(price) else "%,.0f원".format(price)
+        return if (isUS) {
+            when {
+                price < 1.0 -> "$%,.4f".format(price)
+                price < 10.0 -> "$%,.3f".format(price)
+                else -> "$%,.2f".format(price)
+            }
+        } else {
+            "%,.0f원".format(price)
+        }
     }
 }

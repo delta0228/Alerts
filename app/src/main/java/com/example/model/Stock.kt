@@ -4,7 +4,38 @@ enum class MarketType(val displayName: String) {
     ALL("전체"),
     KOSPI("코스피"),
     KOSDAQ("코스닥"),
-    US("해외(US)")
+    US("해외(US)"),
+    CRYPTO("코인");
+
+    val isUsdPriced: Boolean
+        get() = this == US || this == CRYPTO
+}
+
+fun formatAssetPrice(price: Double, market: MarketType, includeUnit: Boolean = true): String {
+    if (price <= 0.0) return "조회 중..."
+    return if (market.isUsdPriced) {
+        val prefix = if (includeUnit) "$" else ""
+        when {
+            price < 1.0 -> "$prefix%,.4f".format(price)
+            price < 10.0 -> "$prefix%,.3f".format(price)
+            else -> "$prefix%,.2f".format(price)
+        }
+    } else {
+        if (includeUnit) "%,.0f원".format(price) else "%,.0f".format(price)
+    }
+}
+
+fun formatAssetDelta(changePrice: Double, changeRate: Double, market: MarketType): String {
+    return if (market.isUsdPriced) {
+        val absPrice = kotlin.math.abs(changePrice)
+        when {
+            absPrice < 0.1 -> "%+,.4f (%+,.2f%%)".format(changePrice, changeRate)
+            absPrice < 1.0 -> "%+,.3f (%+,.2f%%)".format(changePrice, changeRate)
+            else -> "%+,.2f (%+,.2f%%)".format(changePrice, changeRate)
+        }
+    } else {
+        "%+,.0f (%+,.2f%%)".format(changePrice, changeRate)
+    }
 }
 
 data class Stock(

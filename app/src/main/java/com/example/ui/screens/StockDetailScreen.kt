@@ -128,16 +128,12 @@ fun StockDetailScreen(
         ?.recommendation
         ?.takeIf { it.symbol == stock.symbol }
 
-    val isUS = stock.market == MarketType.US
-    val priceStr = when {
-        stock.currentPrice <= 0.0 -> "조회 중..."
-        isUS -> "$%,.2f".format(stock.currentPrice)
-        else -> "%,.0f원".format(stock.currentPrice)
-    }
-    val deltaStr = when {
-        stock.currentPrice <= 0.0 -> ""
-        isUS -> "%+,.2f (%+,.2f%%)".format(stock.changePrice, stock.changeRate)
-        else -> "%+,.0f (%+,.2f%%)".format(stock.changePrice, stock.changeRate)
+    val isUS = stock.market.isUsdPriced
+    val priceStr = com.example.model.formatAssetPrice(stock.currentPrice, stock.market)
+    val deltaStr = if (stock.currentPrice <= 0.0) {
+        ""
+    } else {
+        com.example.model.formatAssetDelta(stock.changePrice, stock.changeRate, stock.market)
     }
     val deltaColor = if (stock.isRising) NeonGreen else if (stock.isFalling) NeonRed else TextSecondary
 
@@ -285,16 +281,16 @@ fun StockDetailScreen(
                         color = ClaySurface,
                         border = BorderStroke(1.dp, ClayBorder),
                         modifier = Modifier
-                            .height(46.dp)
+                            .height(43.dp)
                             .testTag("cta_add_alert_btn")
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp)
                         ) {
                             Text(
                                 text = "알림",
-                                fontSize = 13.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
@@ -313,13 +309,13 @@ fun StockDetailScreen(
                         color = NeonRed,
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp)
+                            .height(43.dp)
                             .testTag("cta_short_backtest_btn")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = "숏 백테스트",
-                                fontSize = 14.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -338,13 +334,13 @@ fun StockDetailScreen(
                         color = NeonGreen,
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp)
+                            .height(43.dp)
                             .testTag("cta_long_backtest_btn")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = "롱 백테스트",
-                                fontSize = 14.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -431,7 +427,7 @@ fun StockDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             val fmtStat: (Double) -> String = { p ->
-                                if (isUS) "$%,.2f".format(p) else "%,.0f".format(p)
+                                com.example.model.formatAssetPrice(p, stock.market, includeUnit = stock.market.isUsdPriced)
                             }
                             StatColumn(label = "시가", value = fmtStat(stock.openPrice))
                             StatColumn(label = "고가", value = fmtStat(stock.highPrice), color = NeonGreen)
@@ -467,7 +463,8 @@ fun StockDetailScreen(
                         agentState = longShortAgentState,
                         onRunRecommendation = { options ->
                             onRecommendLongShort(stock, selectedTimeframe, candles, options)
-                        }
+                        },
+                        onApplyToBacktest = onApplyLongShortToBacktest
                     )
                 }
 

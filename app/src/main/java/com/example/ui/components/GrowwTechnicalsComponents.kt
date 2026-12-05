@@ -72,6 +72,7 @@ import com.example.ui.theme.ChartVolumeTotal
 import com.example.ui.theme.ClayBorder
 import com.example.ui.theme.ClayButter
 import com.example.ui.theme.ClayCoral
+import com.example.ui.theme.ClayMint
 import com.example.ui.theme.ClaySurface
 import com.example.ui.theme.ClaySurfaceBright
 import com.example.ui.theme.ClaySurfaceRecessed
@@ -116,6 +117,7 @@ fun GrowwTechnicalsOverviewTab(
     onTimeframeSelected: (ChartTimeframe) -> Unit,
     agentState: LongShortAgentState,
     onRunRecommendation: (Set<StrategyContextOption>) -> Unit,
+    onApplyToBacktest: (LongShortRecommendation) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Vanilla (emptySet) by default — user can toggle indicator options at will
@@ -128,7 +130,7 @@ fun GrowwTechnicalsOverviewTab(
     var indicatorsExpanded by remember { mutableStateOf(true) }
     var supportResistanceExpanded by remember { mutableStateOf(true) }
 
-    val isUS = stock.market == MarketType.US
+    val isUS = stock.market.isUsdPriced
     val activeRec = (agentState as? LongShortAgentState.Success)
         ?.recommendation
         ?.takeIf { it.symbol == stock.symbol }
@@ -190,7 +192,7 @@ fun GrowwTechnicalsOverviewTab(
                         recommendation = activeRec
                     )
 
-                    // Agent Vanilla / Optional Indicator Context Controls
+                    // Agent Vanilla / Optional Indicator Context Controls + Inline Result Panel
                     GrowwAgentControlPanel(
                         stock = stock,
                         selectedOptions = selectedOptions,
@@ -202,7 +204,9 @@ fun GrowwTechnicalsOverviewTab(
                         onToggleContextPreview = { showContextPreview = !showContextPreview },
                         contextPreview = contextPreview,
                         agentState = agentState,
-                        onRun = { onRunRecommendation(selectedOptions) }
+                        activeRec = activeRec,
+                        onRun = { onRunRecommendation(selectedOptions) },
+                        onApplyToBacktest = onApplyToBacktest
                     )
                 }
             }
@@ -495,7 +499,7 @@ private fun GrowwSentimentGaugeCard(
 
         // If Agent Recommendation exists, display compact Entry / Target / Stop strip inside card
         if (recommendation != null) {
-            val isUS = stock.market == MarketType.US
+            val isUS = stock.market.isUsdPriced
             Spacer(modifier = Modifier.height(14.dp))
             HorizontalDivider(color = ClayBorder)
             Spacer(modifier = Modifier.height(12.dp))
@@ -581,10 +585,13 @@ private fun GrowwAgentControlPanel(
     onToggleContextPreview: () -> Unit,
     contextPreview: String,
     agentState: LongShortAgentState,
-    onRun: () -> Unit
+    activeRec: LongShortRecommendation?,
+    onRun: () -> Unit,
+    onApplyToBacktest: (LongShortRecommendation) -> Unit
 ) {
     val isVanilla = selectedOptions.isEmpty()
     val isAnalyzing = agentState is LongShortAgentState.Analyzing
+    val optionsChangedSinceLastRun = activeRec != null && activeRec.usedOptions != selectedOptions
 
     Column(
         modifier = Modifier
@@ -671,7 +678,7 @@ private fun GrowwAgentControlPanel(
             border = BorderStroke(1.dp, if (isAnalyzing) ClayBorder else BrandPrimary.copy(alpha = 0.65f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp)
+                .height(40.dp)
                 .testTag("run_long_short_agent_btn")
         ) {
             Row(
@@ -701,9 +708,16 @@ private fun GrowwAgentControlPanel(
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
+                    val runLabel = when {
+                        activeRec == null && isVanilla -> "Vanilla 롱/숏 전략 추천 실행"
+                        activeRec == null -> "선택 지표(${selectedOptions.size}개) 롱/숏 추천 실행"
+                        optionsChangedSinceLastRun && isVanilla -> "Vanilla 모드로 다시 추천 실행"
+                        optionsChangedSinceLastRun -> "선택 지표(${selectedOptions.size}개)로 재분석 실행"
+                        else -> "롱/숏 전략 다시 분석하기"
+                    }
                     Text(
-                        text = if (isVanilla) "Vanilla 롱/숏 전략 추천 실행" else "선택 지표로 롱/숏 전략 추천 실행",
-                        fontSize = 13.sp,
+                        text = runLabel,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary
                     )
@@ -717,6 +731,161 @@ private fun GrowwAgentControlPanel(
                 fontSize = 11.sp,
                 color = NeonRed
             )
+        }
+
+        // Inline AI Recommendation Result Panel immediately visible below the Execute button
+        AnimatedVisibility(
+            visible = activeRec != null && !isAnalyzing,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            activeRec?.let { rec ->
+                val isUS = stock.market.isUsdPriced
+                val (posColor, posBg, posLabel) = when (rec.position) {
+                    RecommendedPosition.LONG -> Triple(NeonGreen, ClayMint, "LONG · 롱 추천")
+                    RecommendedPosition.SHORT -> Triple(NeonRed, ClayCoral, "SHORT · 숏 추천")
+                    RecommendedPosition.NEUTRAL -> Triple(NeonAmber, ClayButter, "NEUTRAL · 관망")
+                }
+                val modeLabel = if (rec.isVanilla) {
+                    "Vanilla(티커만)"
+                } else {
+                    "선택 지표 ${rec.usedOptions.size}개"
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clayRecessed(
+                            cornerRadius = 11.dp,
+                            baseColor = ClaySurfaceRecessed,
+                            accentBorder = posColor.copy(alpha = 0.45f)
+                        )
+                        .padding(12.dp)
+                        .testTag("ls_inline_result_card"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(7.dp),
+                            color = posBg
+                        ) {
+                            Text(
+                                text = posLabel,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = posColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        Text(
+                            text = "$modeLabel · 신뢰도 ${rec.confidencePct}% · R:R 1:${"%.1f".format(rec.riskRewardRatio)}",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSecondary
+                        )
+                    }
+
+                    Text(
+                        text = rec.strategyTitle,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+
+                    Text(
+                        text = rec.summary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = TextSecondary
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .claySurface(cornerRadius = 9.dp, baseColor = ClaySurface)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        CompactTargetStat(
+                            label = "진입 기준가",
+                            value = formatGrowwPrice(rec.entryPrice, isUS),
+                            valueColor = TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CompactTargetStat(
+                            label = "목표 (+${"%.1f".format(rec.takeProfitPct)}%)",
+                            value = formatGrowwPrice(rec.targetPrice, isUS),
+                            valueColor = NeonGreen,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CompactTargetStat(
+                            label = "손절 (-${"%.1f".format(rec.stopLossPct)}%)",
+                            value = formatGrowwPrice(rec.stopLossPrice, isUS),
+                            valueColor = NeonRed,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    if (rec.rationale.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            rec.rationale.take(3).forEachIndexed { idx, line ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Text(
+                                        text = "${idx + 1}.",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = posColor
+                                    )
+                                    Text(
+                                        text = line,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.sp,
+                                        color = TextPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (rec.invalidationNote.isNotBlank()) {
+                        Text(
+                            text = "무효화 기준: ${rec.invalidationNote}",
+                            fontSize = 11.sp,
+                            color = NeonAmber,
+                            lineHeight = 15.sp
+                        )
+                    }
+
+                    Surface(
+                        onClick = { onApplyToBacktest(rec) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = posColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                            .testTag("ls_inline_apply_backtest_btn")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            val sideText = if (rec.position == RecommendedPosition.SHORT) "숏" else "롱"
+                            Text(
+                                text = "이 추천 전략으로 $sideText 백테스트 바로 실행",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1114,7 +1283,7 @@ private fun GrowwNumberedInsightsSection(
             }
         }
 
-        if (recommendation != null && recommendation.position == RecommendedPosition.SHORT && stock.market != MarketType.US) {
+        if (recommendation != null && recommendation.position == RecommendedPosition.SHORT && !stock.market.isUsdPriced) {
             Surface(
                 shape = RoundedCornerShape(8.dp),
                 color = ClayButter
@@ -1146,10 +1315,10 @@ private fun GrowwOutlinePill(
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (selected) TextPrimary else TextSecondary,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
         )
     }
 }
@@ -1157,7 +1326,7 @@ private fun GrowwOutlinePill(
 private fun buildIndicatorRows(stock: Stock, candles: List<CalculatedCandle>): List<IndicatorRowData> {
     val latest = candles.lastOrNull()
     val ind = latest?.indicators
-    val isUS = stock.market == MarketType.US
+    val isUS = stock.market.isUsdPriced
     val rows = mutableListOf<IndicatorRowData>()
 
     val rsi = ind?.rsi14
@@ -1245,5 +1414,13 @@ private fun computePivotLevels(stock: Stock, candles: List<CalculatedCandle>): P
 
 private fun formatGrowwPrice(price: Double, isUS: Boolean): String {
     if (price <= 0.0) return "-"
-    return if (isUS) "$%,.2f".format(price) else "%,.0f원".format(price)
+    return if (isUS) {
+        when {
+            price < 1.0 -> "$%,.4f".format(price)
+            price < 10.0 -> "$%,.3f".format(price)
+            else -> "$%,.2f".format(price)
+        }
+    } else {
+        "%,.0f원".format(price)
+    }
 }

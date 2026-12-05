@@ -59,11 +59,12 @@ class MarketDataRemoteSource {
         .create(YahooFinanceApi::class.java)
 
     fun toYahooTicker(symbol: String, market: MarketType): String {
-        val trimmed = symbol.trim()
+        val trimmed = symbol.trim().uppercase()
         if (trimmed.contains(".") || trimmed.startsWith("^")) return trimmed
         return when (market) {
             MarketType.KOSPI -> if (trimmed.all { it.isDigit() }) "$trimmed.KS" else trimmed
             MarketType.KOSDAQ -> if (trimmed.all { it.isDigit() }) "$trimmed.KQ" else trimmed
+            MarketType.CRYPTO -> if (trimmed.contains("-")) trimmed else "$trimmed-USD"
             MarketType.US, MarketType.ALL -> trimmed
         }
     }
@@ -240,9 +241,53 @@ class MarketDataRemoteSource {
         }
     }
 
+    private val cryptoQueryAliases = mapOf(
+        "비트코인" to ("BTC-USD" to "비트코인 (BTC)"),
+        "비트" to ("BTC-USD" to "비트코인 (BTC)"),
+        "BTC" to ("BTC-USD" to "비트코인 (BTC)"),
+        "이더리움" to ("ETH-USD" to "이더리움 (ETH)"),
+        "이더" to ("ETH-USD" to "이더리움 (ETH)"),
+        "ETH" to ("ETH-USD" to "이더리움 (ETH)"),
+        "솔라나" to ("SOL-USD" to "솔라나 (SOL)"),
+        "SOL" to ("SOL-USD" to "솔라나 (SOL)"),
+        "리플" to ("XRP-USD" to "리플 (XRP)"),
+        "XRP" to ("XRP-USD" to "리플 (XRP)"),
+        "도지" to ("DOGE-USD" to "도지코인 (DOGE)"),
+        "도지코인" to ("DOGE-USD" to "도지코인 (DOGE)"),
+        "DOGE" to ("DOGE-USD" to "도지코인 (DOGE)"),
+        "에이다" to ("ADA-USD" to "에이다 (ADA)"),
+        "ADA" to ("ADA-USD" to "에이다 (ADA)"),
+        "비앤비" to ("BNB-USD" to "바이낸스코인 (BNB)"),
+        "BNB" to ("BNB-USD" to "바이낸스코인 (BNB)"),
+        "아발란체" to ("AVAX-USD" to "아발란체 (AVAX)"),
+        "AVAX" to ("AVAX-USD" to "아발란체 (AVAX)"),
+        "수이" to ("SUI20947-USD" to "수이 (SUI)")
+    )
+
     suspend fun searchRemoteStocks(query: String): List<Stock> = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         if (cleanQuery.isBlank()) return@withContext emptyList()
+
+        val upperQuery = cleanQuery.uppercase()
+        val aliasHit = cryptoQueryAliases[cleanQuery] ?: cryptoQueryAliases[upperQuery]
+        if (aliasHit != null) {
+            val (ticker, label) = aliasHit
+            val stub = Stock(
+                symbol = ticker,
+                name = label,
+                market = MarketType.CRYPTO,
+                currentPrice = 0.0,
+                changePrice = 0.0,
+                changeRate = 0.0,
+                openPrice = 0.0,
+                highPrice = 0.0,
+                lowPrice = 0.0,
+                prevClosePrice = 0.0,
+                volume = 0L,
+                tradingValue = 0L
+            )
+            fetchLiveQuote(stub)?.let { return@withContext listOf(it.stock) }
+        }
 
         val response = runCatching { primaryApi.searchSymbols(cleanQuery) }.getOrNull()
             ?: runCatching { fallbackApi.searchSymbols(cleanQuery) }.getOrNull()
@@ -251,14 +296,20 @@ class MarketDataRemoteSource {
         val candidates = response.quotes.orEmpty()
             .filter { q ->
                 val type = q.quoteType.orEmpty()
-                type.equals("EQUITY", ignoreCase = true) || type.equals("ETF", ignoreCase = true)
+                type.equals("EQUITY", ignoreCase = true) ||
+                    type.equals("ETF", ignoreCase = true) ||
+                    type.equals("CRYPTOCURRENCY", ignoreCase = true)
             }
             .take(5)
 
         val resolved = mutableListOf<Stock>()
         for (q in candidates) {
             val rawSym = q.symbol ?: continue
+            val isCrypto = q.quoteType.equals("CRYPTOCURRENCY", ignoreCase = true) ||
+                rawSym.endsWith("-USD", ignoreCase = true) ||
+                rawSym.endsWith("-KRW", ignoreCase = true)
             val (domainSym, market) = when {
+                isCrypto -> rawSym.uppercase() to MarketType.CRYPTO
                 rawSym.endsWith(".KS") -> rawSym.removeSuffix(".KS") to MarketType.KOSPI
                 rawSym.endsWith(".KQ") -> rawSym.removeSuffix(".KQ") to MarketType.KOSDAQ
                 else -> rawSym to MarketType.US

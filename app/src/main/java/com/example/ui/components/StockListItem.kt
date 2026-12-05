@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.MarketType
 import com.example.model.Stock
+import com.example.model.formatAssetPrice
 import com.example.ui.theme.AccentGold
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayButter
@@ -84,37 +84,40 @@ fun StockListItem(
     val trendColor = if (isUp) NeonGreen else if (stock.isFalling) NeonRed else TextMuted
     val badgeBg = if (isUp) ClayMint else if (stock.isFalling) ClayCoral else ClaySurfaceRecessed
 
-    val (marketBg, marketText) = when (stock.market) {
-        MarketType.KOSPI -> ClaySky to BrandPrimary
-        MarketType.KOSDAQ -> ClayMint to NeonGreen
-        MarketType.US -> ClayLavender to NeonPurple
-        else -> ClaySurfaceRecessed to TextSecondary
+    val (marketBg, marketText, marketBadgeLabel) = when (stock.market) {
+        MarketType.KOSPI -> Triple(ClaySky, BrandPrimary, "KOSPI")
+        MarketType.KOSDAQ -> Triple(ClayMint, NeonGreen, "KOSDAQ")
+        MarketType.US -> Triple(ClayLavender, NeonPurple, "US")
+        MarketType.CRYPTO -> Triple(ClayButter, NeonAmber, "코인")
+        else -> Triple(ClaySurfaceRecessed, TextSecondary, stock.market.name)
     }
 
     ClayCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("stock_item_${stock.symbol}"),
-        cornerRadius = 22.dp,
+        cornerRadius = 14.dp,
         baseColor = ClaySurface,
-        elevation = 6.dp,
+        elevation = 0.dp,
         onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp)
     ) {
+        // Row 1: Full Stock Identity (never ellipsized) + Live Price & Delta
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left: Favorite star & Name/Symbol/Market
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1.1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 10.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clayRecessed(cornerRadius = 18.dp, baseColor = ClaySurfaceRecessed)
+                        .size(33.dp)
+                        .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed)
                         .clip(CircleShape)
                         .clickable(onClick = onToggleFavorite)
                         .testTag("fav_btn_${stock.symbol}"),
@@ -124,35 +127,39 @@ fun StockListItem(
                         imageVector = if (stock.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                         contentDescription = "관심종목 토글",
                         tint = if (stock.isFavorite) AccentGold else TextMuted,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(9.dp))
 
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stock.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 15.sp,
+                            lineHeight = 19.sp
+                        ),
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Clip
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = marketBg
                         ) {
                             Text(
-                                text = stock.market.name,
+                                text = marketBadgeLabel,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = marketText,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(5.dp))
@@ -161,127 +168,192 @@ fun StockListItem(
                             fontSize = 11.sp,
                             color = TextMuted,
                             maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
                     }
                 }
             }
 
-            // Middle: Smooth Clay Bezier Sparkline with Glowing Bead
-            Box(
-                modifier = Modifier
-                    .width(54.dp)
-                    .height(34.dp)
-                    .clayRecessed(cornerRadius = 12.dp, baseColor = ClaySurfaceRecessed.copy(alpha = 0.7f))
-                    .padding(horizontal = 5.dp, vertical = 5.dp)
-            ) {
-                Canvas(modifier = Modifier.fillMaxWidth().height(24.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    val pts = if (sparkline.size >= 2) {
-                        val minP = sparkline.minOrNull() ?: 0.0
-                        val maxP = sparkline.maxOrNull() ?: 1.0
-                        val range = (maxP - minP).takeIf { it > 0.0 } ?: 1.0
-                        val stepX = w / (sparkline.size - 1).coerceAtLeast(1)
-                        sparkline.mapIndexed { idx, price ->
-                            val norm = ((price - minP) / range).toFloat().coerceIn(0f, 1f)
-                            Offset(idx * stepX, h * 0.86f - norm * (h * 0.70f))
-                        }
-                    } else if (isUp) {
-                        listOf(
-                            Offset(0f, h * 0.85f),
-                            Offset(w * 0.35f, h * 0.60f),
-                            Offset(w * 0.65f, h * 0.70f),
-                            Offset(w, h * 0.16f)
-                        )
-                    } else {
-                        listOf(
-                            Offset(0f, h * 0.18f),
-                            Offset(w * 0.35f, h * 0.40f),
-                            Offset(w * 0.65f, h * 0.28f),
-                            Offset(w, h * 0.86f)
-                        )
-                    }
-                    val path = Path().apply {
-                        moveTo(pts.first().x, pts.first().y)
-                        for (i in 0 until pts.lastIndex) {
-                            val p0 = pts[i]
-                            val p1 = pts[i + 1]
-                            val mx = (p0.x + p1.x) / 2f
-                            cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
-                        }
-                    }
-                    val fillPath = Path().apply {
-                        addPath(path)
-                        lineTo(w, h)
-                        lineTo(0f, h)
-                        close()
-                    }
-                    drawPath(
-                        path = fillPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(trendColor.copy(alpha = 0.22f), Color.Transparent)
-                        )
-                    )
-                    drawPath(
-                        path = path,
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = formatAssetPrice(stock.currentPrice, stock.market),
+                    style = TabularPriceMedium.copy(fontSize = 15.sp),
+                    color = if (stock.currentPrice <= 0.0) TextMuted else TextPrimary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+
+                Spacer(modifier = Modifier.height(3.dp))
+
+                val changeText = when {
+                    stock.currentPrice <= 0.0 -> "--%"
+                    stock.changeRate > 0.0 -> "▲ %+,.2f%%".format(stock.changeRate)
+                    stock.changeRate < 0.0 -> "▼ %+,.2f%%".format(stock.changeRate)
+                    else -> "0.00%"
+                }
+                Box(
+                    modifier = Modifier
+                        .background(badgeBg, RoundedCornerShape(7.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = changeText,
+                        style = TabularRateBadge.copy(fontSize = 11.sp),
                         color = trendColor,
-                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                        maxLines = 1,
+                        softWrap = false
                     )
-                    drawCircle(color = ClaySurfaceBright, radius = 3.dp.toPx(), center = pts.last())
-                    drawCircle(color = trendColor, radius = 2.dp.toPx(), center = pts.last())
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-            // Right: Price, Rate Pill & Tactile Clay Quick Action Spheres
+        // Row 2: Compact Sparkline + Active Rules/Last Alert Metadata + Compact Action Buttons (-5% sizing)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
             ) {
-                Column(horizontalAlignment = Alignment.End) {
-                    val priceText = when {
-                        stock.currentPrice <= 0.0 -> "조회 중..."
-                        stock.market == MarketType.US -> "$%,.2f".format(stock.currentPrice)
-                        else -> "%,.0f원".format(stock.currentPrice)
-                    }
-                    Text(
-                        text = priceText,
-                        style = TabularPriceMedium,
-                        color = if (stock.currentPrice <= 0.0) TextMuted else TextPrimary
-                    )
-
-                    Spacer(modifier = Modifier.height(3.dp))
-
-                    val changeText = when {
-                        stock.currentPrice <= 0.0 -> "--%"
-                        stock.changeRate > 0.0 -> "▲ %+,.2f%%".format(stock.changeRate)
-                        stock.changeRate < 0.0 -> "▼ %+,.2f%%".format(stock.changeRate)
-                        else -> "0.00%"
-                    }
-                    Box(
-                        modifier = Modifier
-                            .background(badgeBg, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = changeText,
-                            style = TabularRateBadge,
-                            color = trendColor
+                Box(
+                    modifier = Modifier
+                        .width(54.dp)
+                        .height(26.dp)
+                        .clayRecessed(cornerRadius = 8.dp, baseColor = ClaySurfaceRecessed.copy(alpha = 0.7f))
+                        .padding(horizontal = 5.dp, vertical = 4.dp)
+                ) {
+                    Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        val pts = if (sparkline.size >= 2) {
+                            val minP = sparkline.minOrNull() ?: 0.0
+                            val maxP = sparkline.maxOrNull() ?: 1.0
+                            val range = (maxP - minP).takeIf { it > 0.0 } ?: 1.0
+                            val stepX = w / (sparkline.size - 1).coerceAtLeast(1)
+                            sparkline.mapIndexed { idx, price ->
+                                val norm = ((price - minP) / range).toFloat().coerceIn(0f, 1f)
+                                Offset(idx * stepX, h * 0.86f - norm * (h * 0.72f))
+                            }
+                        } else if (isUp) {
+                            listOf(
+                                Offset(0f, h * 0.85f),
+                                Offset(w * 0.35f, h * 0.60f),
+                                Offset(w * 0.65f, h * 0.70f),
+                                Offset(w, h * 0.16f)
+                            )
+                        } else {
+                            listOf(
+                                Offset(0f, h * 0.18f),
+                                Offset(w * 0.35f, h * 0.40f),
+                                Offset(w * 0.65f, h * 0.28f),
+                                Offset(w, h * 0.86f)
+                            )
+                        }
+                        val path = Path().apply {
+                            moveTo(pts.first().x, pts.first().y)
+                            for (i in 0 until pts.lastIndex) {
+                                val p0 = pts[i]
+                                val p1 = pts[i + 1]
+                                val mx = (p0.x + p1.x) / 2f
+                                cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y)
+                            }
+                        }
+                        val fillPath = Path().apply {
+                            addPath(path)
+                            lineTo(w, h)
+                            lineTo(0f, h)
+                            close()
+                        }
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(trendColor.copy(alpha = 0.22f), Color.Transparent)
+                            )
                         )
+                        drawPath(
+                            path = path,
+                            color = trendColor,
+                            style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        drawCircle(color = ClaySurfaceBright, radius = 2.6.dp.toPx(), center = pts.last())
+                        drawCircle(color = trendColor, radius = 1.7.dp.toPx(), center = pts.last())
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                if (activeRuleCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(7.dp),
+                        color = ClaySky.copy(alpha = 0.85f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.NotificationsActive,
+                                contentDescription = null,
+                                tint = BrandPrimary,
+                                modifier = Modifier.size(10.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "조건 ${activeRuleCount}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandPrimary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
 
+                if (lastAlertTimestamp != null) {
+                    Surface(
+                        shape = RoundedCornerShape(7.dp),
+                        color = ClayButter.copy(alpha = 0.85f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Schedule,
+                                contentDescription = null,
+                                tint = NeonAmber,
+                                modifier = Modifier.size(10.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = formatCompactRelativeTime(lastAlertTimestamp),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = NeonAmber,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 if (onQuickTrade != null) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .clayPill(color = ClaySky, cornerRadius = 10.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(32.dp)
+                            .clayPill(color = ClaySky, cornerRadius = 9.dp)
+                            .clip(RoundedCornerShape(9.dp))
                             .clickable(onClick = onQuickTrade)
                             .testTag("quick_trade_btn_${stock.symbol}"),
                         contentAlignment = Alignment.Center
@@ -290,18 +362,17 @@ fun StockListItem(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = "퀵 주문",
                             tint = NeonCyan,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
                 }
 
-                Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.size(35.dp), contentAlignment = Alignment.Center) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .clayPill(color = ClaySurfaceBright, cornerRadius = 10.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(32.dp)
+                            .clayPill(color = ClaySurfaceBright, cornerRadius = 9.dp)
+                            .clip(RoundedCornerShape(9.dp))
                             .clickable(onClick = onQuickAddAlert)
                             .testTag("quick_alert_btn_${stock.symbol}"),
                         contentAlignment = Alignment.Center
@@ -310,88 +381,24 @@ fun StockListItem(
                             imageVector = Icons.Filled.NotificationsActive,
                             contentDescription = "알림 설정",
                             tint = BrandPrimary,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                     if (activeRuleCount > 0) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .size(16.dp)
+                                .size(15.dp)
                                 .background(BrandPrimary, CircleShape)
                                 .testTag("rule_count_badge_${stock.symbol}"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = if (activeRuleCount > 9) "9+" else "$activeRuleCount",
-                                fontSize = 9.sp,
+                                fontSize = 8.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
                                 maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Bottom Metadata Strip: Active Alert Rule Count & Last Alert Time
-        if (activeRuleCount > 0 || lastAlertTimestamp != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (activeRuleCount > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = ClaySky.copy(alpha = 0.85f)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.NotificationsActive,
-                                contentDescription = null,
-                                tint = BrandPrimary,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = "활성 조건 ${activeRuleCount}개",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = BrandPrimary
-                            )
-                        }
-                    }
-                }
-
-                if (lastAlertTimestamp != null) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = ClayButter.copy(alpha = 0.85f)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Schedule,
-                                contentDescription = null,
-                                tint = NeonAmber,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = "최근 알림 ${formatCompactRelativeTime(lastAlertTimestamp)}",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = NeonAmber,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

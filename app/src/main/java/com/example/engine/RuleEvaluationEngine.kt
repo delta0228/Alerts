@@ -33,6 +33,7 @@ object RuleEvaluationEngine {
             RuleScope.ALL_KOSPI -> stock.market.name == "KOSPI"
             RuleScope.ALL_KOSDAQ -> stock.market.name == "KOSDAQ"
             RuleScope.ALL_US -> stock.market.name == "US"
+            RuleScope.ALL_CRYPTO -> stock.market.name == "CRYPTO"
             RuleScope.FAVORITES -> stock.isFavorite
         }
         if (!matchesScope) return null

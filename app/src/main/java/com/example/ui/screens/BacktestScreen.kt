@@ -564,7 +564,7 @@ fun BacktestScreen(
                                         .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    stocks.take(8).forEach { stock ->
+                                    stocks.forEach { stock ->
                                         val isSelected = stock.symbol == selectedStock.symbol
                                         ClayChip(
                                             selected = isSelected,
@@ -574,17 +574,17 @@ fun BacktestScreen(
                                             },
                                             selectedColor = BrandPrimary,
                                             unselectedColor = ClaySurfaceBright,
-                                            cornerRadius = 14.dp,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                            cornerRadius = 12.dp,
+                                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp)
                                         ) {
                                             Text(
                                                 text = stock.name,
-                                                fontSize = 13.sp,
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
-                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Spacer(modifier = Modifier.width(5.dp))
                                             Text(
-                                                text = if (stock.market == MarketType.US) "$${stock.currentPrice}" else "${stock.currentPrice.toInt()}원",
+                                                text = com.example.model.formatAssetPrice(stock.currentPrice, stock.market),
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = if (isSelected) Color.White.copy(alpha = 0.85f) else if (stock.isRising) StockRed else StockBlue
@@ -1339,7 +1339,7 @@ private fun BacktestResultDashboard(
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
-                            text = if (result.stock.market == MarketType.US) {
+                            text = if (result.stock.market.isUsdPriced) {
                                 "${if (result.totalProfit >= 0) "+" else ""}$%,.2f".format(result.totalProfit)
                             } else {
                                 "${if (result.totalProfit >= 0) "+" else ""}%,.0f원".format(result.totalProfit)
@@ -1574,7 +1574,7 @@ private fun BacktestResultDashboard(
                     visibleTrades.forEach { trade ->
                         TradeLogRow(
                             trade = trade,
-                            isUS = result.stock.market == MarketType.US,
+                            isUS = result.stock.market.isUsdPriced,
                             dateFormat = dateFormat
                         )
                     }

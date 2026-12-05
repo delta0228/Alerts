@@ -82,9 +82,15 @@ fun RulesListScreen(
                 containerColor = BrandPrimary,
                 contentColor = Color.White,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.testTag("fab_add_rule")
+                modifier = Modifier
+                    .size(52.dp)
+                    .testTag("fab_add_rule")
             ) {
-                Icon(imageVector = Icons.Filled.Add, contentDescription = "규칙 추가")
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "규칙 추가",
+                    modifier = Modifier.size(22.dp)
+                )
             }
         }
     ) { innerPadding ->
@@ -185,6 +191,7 @@ fun RulesListScreen(
                             RuleScope.ALL_KOSPI -> ClaySky to NeonCyan
                             RuleScope.ALL_KOSDAQ -> ClayMint to NeonGreen
                             RuleScope.ALL_US -> ClayLavender to NeonPurple
+                            RuleScope.ALL_CRYPTO -> ClayButter to NeonAmber
                             RuleScope.FAVORITES -> ClayButter to NeonAmber
                         }
 
@@ -261,7 +268,7 @@ fun RulesListScreen(
 
                                 IconButton(
                                     onClick = { onDeleteRule(rule.id) },
-                                    modifier = Modifier.size(34.dp).testTag("delete_rule_manage_btn_${rule.id}")
+                                    modifier = Modifier.size(32.dp).testTag("delete_rule_manage_btn_${rule.id}")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Delete,

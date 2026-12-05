@@ -115,7 +115,13 @@ fun QuickOrderBottomSheet(
 
     val orderBookLevels = remember(stock, orderPrice) {
         val basePrice = stock.currentPrice
-        val step = if (stock.market == MarketType.US) 0.5 else if (basePrice > 100000) 500.0 else 100.0
+        val step = when {
+            stock.market.isUsdPriced && basePrice < 1.0 -> 0.005
+            stock.market.isUsdPriced && basePrice < 10.0 -> 0.05
+            stock.market.isUsdPriced -> 0.5
+            basePrice > 100000 -> 500.0
+            else -> 100.0
+        }
         val asks = listOf(
             OrderBookLevel(basePrice + step * 5, 240, 0.45f, true),
             OrderBookLevel(basePrice + step * 4, 520, 0.75f, true),
@@ -293,7 +299,7 @@ fun QuickOrderBottomSheet(
                 ) {
                     Text("현재가", fontSize = 11.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = if (stock.market == MarketType.US) "$%,.2f".format(stock.currentPrice) else "%,.0f원".format(stock.currentPrice),
+                        text = com.example.model.formatAssetPrice(stock.currentPrice, stock.market),
                         style = TabularPriceMedium,
                         color = if (stock.isRising) NeonGreen else NeonRed
                     )
@@ -337,30 +343,30 @@ fun QuickOrderBottomSheet(
                     ) {
                         IconButton(
                             onClick = {
-                                val step = if (stock.market == MarketType.US) 0.5 else if (orderPrice > 100000) 500.0 else 100.0
-                                orderPrice = (orderPrice - step).coerceAtLeast(1.0)
+                                val step = if (stock.market.isUsdPriced) (if (orderPrice < 1.0) 0.005 else if (orderPrice < 10.0) 0.05 else 0.5) else if (orderPrice > 100000) 500.0 else 100.0
+                                orderPrice = (orderPrice - step).coerceAtLeast(if (stock.market.isUsdPriced) 0.0001 else 1.0)
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             },
                             modifier = Modifier
-                                .size(32.dp)
-                                .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed)
+                                .size(30.dp)
+                                .clayRecessed(cornerRadius = 15.dp, baseColor = ClaySurfaceRecessed)
                         ) {
-                            Icon(Icons.Default.Remove, contentDescription = "감소", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Remove, contentDescription = "감소", tint = TextPrimary, modifier = Modifier.size(15.dp))
                         }
                         Text(
-                            text = if (stock.market == MarketType.US) "$%,.2f".format(orderPrice) else "%,.0f".format(orderPrice),
+                            text = com.example.model.formatAssetPrice(orderPrice, stock.market, includeUnit = stock.market.isUsdPriced),
                             style = TabularPriceMedium,
                             color = TextPrimary
                         )
                         IconButton(
                             onClick = {
-                                val step = if (stock.market == MarketType.US) 0.5 else if (orderPrice > 100000) 500.0 else 100.0
+                                val step = if (stock.market.isUsdPriced) (if (orderPrice < 1.0) 0.005 else if (orderPrice < 10.0) 0.05 else 0.5) else if (orderPrice > 100000) 500.0 else 100.0
                                 orderPrice += step
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             },
                             modifier = Modifier
-                                .size(32.dp)
-                                .clayRecessed(cornerRadius = 16.dp, baseColor = ClaySurfaceRecessed)
+                                .size(30.dp)
+                                .clayRecessed(cornerRadius = 15.dp, baseColor = ClaySurfaceRecessed)
                         ) {
                             Icon(Icons.Default.Add, contentDescription = "증가", tint = TextPrimary, modifier = Modifier.size(16.dp))
                         }
@@ -452,7 +458,7 @@ fun QuickOrderBottomSheet(
             ) {
                 Text("총 체결 예상 금액", fontSize = 13.sp, color = TextSecondary)
                 Text(
-                    text = if (stock.market == MarketType.US) "$%,.2f".format(totalAmount) else "%,.0f원".format(totalAmount),
+                    text = com.example.model.formatAssetPrice(totalAmount, stock.market),
                     style = TabularPriceLarge,
                     color = if (selectedSide == OrderSide.BUY) NeonGreen else NeonRed
                 )
