@@ -1,0 +1,1050 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.ai.AgentGenerationState
+import com.example.data.ModularStrategyStore
+import com.example.data.StockDataManager
+import com.example.engine.AttachedModulePipeline
+import com.example.engine.BacktestConfig
+import com.example.engine.BacktestEngine
+import com.example.engine.BacktestResult
+import com.example.engine.LogicalCombinator
+import com.example.engine.ModularConditionSpec
+import com.example.engine.ModuleSourceTag
+import com.example.engine.TradeSide
+import com.example.model.AlertHistory
+import com.example.model.AlertRule
+import com.example.model.ChartTimeframe
+import com.example.model.RuleScope
+import com.example.model.RuleType
+import com.example.model.Stock
+import com.example.ui.theme.BrandPrimary
+import com.example.ui.theme.ClayBorder
+import com.example.ui.theme.ClayCanvas
+import com.example.ui.theme.ClayCoral
+import com.example.ui.theme.ClayMint
+import com.example.ui.theme.ClaySky
+import com.example.ui.theme.ClaySurface
+import com.example.ui.theme.ClaySurfaceBright
+import com.example.ui.theme.ClaySurfaceRecessed
+import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.NeonGreen
+import com.example.ui.theme.NeonRed
+import com.example.ui.theme.PriceBadgeInk
+import com.example.ui.theme.TabularRateBadge
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private data class ComboComparisonRow(
+    val label: String,
+    val isHighlighted: Boolean,
+    val result: BacktestResult
+)
+
+/**
+ * STOCKY v2.0 — Unified Alerts · Agent Rule Creation · Multi-Rule Combination Backtest Hub:
+ * - Tab 0 (규칙 생성): Natural-language Agent prompt -> compiles AND/OR rule -> Save & Backtest + Rules list
+ * - Tab 1 (조합 백테스트): Multi-rule combination selector (AND/OR, LONG/SHORT, 1Y/3Y/5Y), Drawing Equity Curve, Side-by-Side Combo Comparison
+ * - Tab 2 (알림 내역): Triggered alert history with tap-to-chart
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RulesBacktestHubScreen(
+    stocks: List<Stock>,
+    dataManager: StockDataManager,
+    rules: List<AlertRule>,
+    histories: List<AlertHistory>,
+    availableModules: List<ModularConditionSpec>,
+    agentState: AgentGenerationState,
+    initialTab: Int = 0,
+    initialStockSymbol: String? = null,
+    onGenerateModuleWithAgent: (String) -> Unit,
+    onClearAgentState: () -> Unit,
+    onSaveRule: (AlertRule) -> Unit,
+    onToggleRule: (Long, Boolean) -> Unit,
+    onDeleteRule: (Long) -> Unit,
+    onSelectStock: (Stock) -> Unit,
+    onMarkAsRead: (Long) -> Unit,
+    onMarkAllAsRead: () -> Unit,
+    onClearAllHistories: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
+
+    // Tab 0: Agent Rule Creation State
+    var agentPrompt by remember { mutableStateOf("") }
+    var waitingForAgent by remember { mutableStateOf(false) }
+    var previewModule by remember { mutableStateOf<ModularConditionSpec?>(null) }
+    var agentError by remember { mutableStateOf<String?>(null) }
+
+    // Tab 1: Multi-Rule Combination Backtest State
+    var selectedBtSymbol by remember(stocks, initialStockSymbol) {
+        mutableStateOf(
+            initialStockSymbol?.takeIf { sym -> stocks.any { it.symbol == sym } }
+                ?: stocks.find { it.symbol == "MSFT" }?.symbol
+                ?: stocks.firstOrNull()?.symbol
+                ?: "005930"
+        )
+    }
+    var btSide by remember { mutableStateOf(TradeSide.LONG) }
+    var btYears by remember { mutableIntStateOf(3) }
+    var btCombinator by remember { mutableStateOf(LogicalCombinator.AND) }
+    val selectedModuleIds = remember {
+        mutableStateListOf<String>().apply {
+            availableModules.take(2).forEach { add(it.id) }
+        }
+    }
+    var isBtRunning by remember { mutableStateOf(false) }
+    var btResult by remember { mutableStateOf<BacktestResult?>(null) }
+    var comboComparisons by remember { mutableStateOf<List<ComboComparisonRow>>(emptyList()) }
+    var btAnimKey by remember { mutableIntStateOf(0) }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(agentState) {
+        if (waitingForAgent && agentState is AgentGenerationState.Success) {
+            previewModule = agentState.module
+            agentError = null
+            waitingForAgent = false
+            onClearAgentState()
+        } else if (waitingForAgent && agentState is AgentGenerationState.Error) {
+            agentError = agentState.message
+            waitingForAgent = false
+        }
+    }
+
+    // Run real on-device Multi-Rule Combination Backtest whenever Tab 1 params change
+    fun triggerComboBacktest() {
+        val stock = stocks.find { it.symbol == selectedBtSymbol } ?: stocks.firstOrNull() ?: return
+        val chosenModules = availableModules.filter { it.id in selectedModuleIds }
+        if (chosenModules.isEmpty()) {
+            btResult = null
+            comboComparisons = emptyList()
+            return
+        }
+        coroutineScope.launch {
+            isBtRunning = true
+            val candles = dataManager.ensureCandlesLoaded(
+                symbol = stock.symbol,
+                timeframe = ChartTimeframe.DAILY,
+                lookbackYears = btYears
+            )
+            val (mainRes, comps) = withContext(Dispatchers.Default) {
+                val avgTp = chosenModules.map { it.recommendedTakeProfitPct }.average().coerceIn(2.0, 20.0)
+                val avgSl = chosenModules.map { it.recommendedStopLossPct }.average().coerceIn(1.0, 12.0)
+                val baseConfig = BacktestConfig(
+                    symbol = stock.symbol,
+                    timeframe = ChartTimeframe.DAILY,
+                    lookbackYears = btYears,
+                    side = btSide,
+                    ruleType = RuleType.CUSTOM_EXPRESSION,
+                    takeProfitPct = avgTp,
+                    stopLossPct = avgSl,
+                    maxHoldBars = 20
+                )
+                val mainPipeline = AttachedModulePipeline(chosenModules, btCombinator)
+                val primary = BacktestEngine.runBacktest(stock, candles, baseConfig, mainPipeline)
+
+                val rows = mutableListOf<ComboComparisonRow>()
+                if (chosenModules.size >= 2) {
+                    val andRes = if (btCombinator == LogicalCombinator.AND) primary
+                    else BacktestEngine.runBacktest(stock, candles, baseConfig, AttachedModulePipeline(chosenModules, LogicalCombinator.AND))
+                    val orRes = if (btCombinator == LogicalCombinator.OR) primary
+                    else BacktestEngine.runBacktest(stock, candles, baseConfig, AttachedModulePipeline(chosenModules, LogicalCombinator.OR))
+                    rows.add(ComboComparisonRow("선택 ${chosenModules.size}개 AND 조합", btCombinator == LogicalCombinator.AND, andRes))
+                    rows.add(ComboComparisonRow("선택 ${chosenModules.size}개 OR 조합", btCombinator == LogicalCombinator.OR, orRes))
+                }
+                chosenModules.take(3).forEach { mod ->
+                    val singleRes = BacktestEngine.runBacktest(
+                        stock, candles, baseConfig, AttachedModulePipeline(listOf(mod), LogicalCombinator.AND)
+                    )
+                    rows.add(ComboComparisonRow("[단독] ${mod.name}", chosenModules.size == 1, singleRes))
+                }
+                primary to rows
+            }
+            btResult = mainRes
+            comboComparisons = comps
+            btAnimKey++
+            isBtRunning = false
+        }
+    }
+
+    LaunchedEffect(selectedTab, selectedBtSymbol, btSide, btYears, btCombinator, selectedModuleIds.toList()) {
+        if (selectedTab == 1) {
+            triggerComboBacktest()
+        }
+    }
+
+    val unreadCount = histories.count { !it.isRead }
+    val enabledRuleCount = rules.count { it.isEnabled }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ClayCanvas)
+            .statusBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("rules_backtest_hub_screen"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "알림 · 규칙 생성 & 백테스트",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "에이전트 프롬프트 규칙 생성 및 다중 조합 백테스트",
+                    fontSize = 11.sp,
+                    color = TextSecondary
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = ClayMint
+            ) {
+                Text(
+                    text = "활성 $enabledRuleCount · 미확인 $unreadCount",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = BrandPrimary,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                )
+            }
+        }
+
+        // 3-Way Segmented Tabs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(7.dp))
+                .background(ClaySurface)
+                .border(1.dp, ClayBorder, RoundedCornerShape(7.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf(
+                0 to "규칙 생성",
+                1 to "조합 백테스트",
+                2 to if (unreadCount > 0) "알림 ($unreadCount)" else "알림 내역"
+            ).forEach { (idx, title) ->
+                val active = selectedTab == idx
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (active) BrandPrimary else Color.Transparent)
+                        .clickable { selectedTab = idx }
+                        .padding(vertical = 8.dp)
+                        .testTag("rules_hub_tab_$idx"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (active) PriceBadgeInk else TextSecondary
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            when (selectedTab) {
+                // TAB 0: Agent Rule Creation + Saved Rules List
+                0 -> {
+                    val samplePrompts = listOf(
+                        "RSI 30 이하이고 거래량 2배 돌파, 익절 7% 손절 3%",
+                        "5일선 20일선 골든크로스 + MACD 상향",
+                        "볼린저 하단 터치 또는 RSI 28 이하 매수"
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ClaySurface)
+                            .border(1.dp, BrandPrimary.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = BrandPrimary, modifier = Modifier.size(14.dp))
+                                Text(
+                                    text = "AGENT RULE PROMPT",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.8.sp,
+                                    color = BrandPrimary
+                                )
+                            }
+                            Surface(shape = RoundedCornerShape(4.dp), color = ClayMint) {
+                                Text(
+                                    text = "ON-DEVICE",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BrandPrimary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+
+                        // Unclipped BasicTextField prompt box
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 64.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(ClaySurfaceRecessed)
+                                .border(1.dp, ClayBorder, RoundedCornerShape(6.dp))
+                                .padding(horizontal = 10.dp, vertical = 10.dp)
+                        ) {
+                            BasicTextField(
+                                value = agentPrompt,
+                                onValueChange = {
+                                    agentPrompt = it
+                                    agentError = null
+                                },
+                                textStyle = TextStyle(color = TextPrimary, fontSize = 12.sp, lineHeight = 18.sp),
+                                cursorBrush = SolidColor(BrandPrimary),
+                                modifier = Modifier.fillMaxWidth().testTag("hub_agent_prompt_input"),
+                                decorationBox = { inner ->
+                                    if (agentPrompt.isEmpty()) {
+                                        Text(
+                                            text = "원하는 알림·매매 규칙을 자연어로 입력하세요 (예: RSI 30 이하이고 거래량 2배 돌파, 익절 8% 손절 3%)",
+                                            fontSize = 11.5.sp,
+                                            color = TextMuted,
+                                            lineHeight = 17.sp
+                                        )
+                                    }
+                                    inner()
+                                }
+                            )
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            samplePrompts.forEach { sp ->
+                                Surface(
+                                    onClick = { agentPrompt = sp; agentError = null },
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = ClaySurfaceBright,
+                                    border = BorderStroke(1.dp, ClayBorder)
+                                ) {
+                                    Text(
+                                        text = sp,
+                                        fontSize = 10.sp,
+                                        color = TextSecondary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        val isGenerating = agentState is AgentGenerationState.Generating
+                        Surface(
+                            onClick = {
+                                if (!isGenerating) {
+                                    val p = agentPrompt.trim().ifEmpty { samplePrompts.first() }
+                                    agentPrompt = p
+                                    agentError = null
+                                    waitingForAgent = true
+                                    onGenerateModuleWithAgent(p)
+                                }
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                            color = BrandPrimary,
+                            modifier = Modifier.fillMaxWidth().testTag("hub_agent_generate_btn")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (isGenerating) {
+                                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = PriceBadgeInk)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text((agentState as AgentGenerationState.Generating).stageLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PriceBadgeInk)
+                                } else {
+                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = PriceBadgeInk, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("에이전트로 규칙 생성", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = PriceBadgeInk)
+                                }
+                            }
+                        }
+
+                        if (agentError != null) {
+                            Text(text = agentError!!, fontSize = 11.sp, color = NeonRed)
+                        }
+
+                        val mod = previewModule
+                        if (mod != null) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(ClayCanvas)
+                                    .border(1.dp, BrandPrimary, RoundedCornerShape(6.dp))
+                                    .padding(10.dp)
+                                    .testTag("hub_agent_preview_card"),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(mod.name, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                                    Surface(shape = RoundedCornerShape(3.dp), color = ClayMint) {
+                                        Text("생성 완료", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = BrandPrimary, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                    }
+                                }
+                                Text(
+                                    text = mod.entrySummary(),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NeonGreen
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "익절 +%.1f%% · 손절 -%.1f%%".format(mod.recommendedTakeProfitPct, mod.recommendedStopLossPct),
+                                        fontSize = 10.sp,
+                                        color = TextSecondary
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Surface(
+                                            onClick = {
+                                                onSaveRule(
+                                                    AlertRule(
+                                                        name = mod.name,
+                                                        scope = RuleScope.ALL_KOSPI,
+                                                        timeframe = ChartTimeframe.M5,
+                                                        ruleType = RuleType.CUSTOM_EXPRESSION,
+                                                        thresholdValue = mod.recommendedTakeProfitPct,
+                                                        param1 = mod.entryClauses.size,
+                                                        param2 = mod.recommendedMaxHoldBars,
+                                                        cooldownMinutes = 30,
+                                                        customExpressionJson = ModularStrategyStore.serializeSpecToJson(mod),
+                                                        customExpressionSummary = mod.entrySummary()
+                                                    )
+                                                )
+                                                previewModule = null
+                                                agentPrompt = ""
+                                            },
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = ClaySurfaceBright,
+                                            border = BorderStroke(1.dp, BrandPrimary)
+                                        ) {
+                                            Text("규칙 저장", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = BrandPrimary, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                                        }
+                                        Surface(
+                                            onClick = {
+                                                onSaveRule(
+                                                    AlertRule(
+                                                        name = mod.name,
+                                                        scope = RuleScope.ALL_KOSPI,
+                                                        timeframe = ChartTimeframe.M5,
+                                                        ruleType = RuleType.CUSTOM_EXPRESSION,
+                                                        thresholdValue = mod.recommendedTakeProfitPct,
+                                                        param1 = mod.entryClauses.size,
+                                                        param2 = mod.recommendedMaxHoldBars,
+                                                        cooldownMinutes = 30,
+                                                        customExpressionJson = ModularStrategyStore.serializeSpecToJson(mod),
+                                                        customExpressionSummary = mod.entrySummary()
+                                                    )
+                                                )
+                                                if (mod.id !in selectedModuleIds) selectedModuleIds.add(mod.id)
+                                                previewModule = null
+                                                agentPrompt = ""
+                                                selectedTab = 1
+                                            },
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = BrandPrimary
+                                        ) {
+                                            Text("저장 + 백테스트 ›", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = PriceBadgeInk, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Saved Rules Library
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ClaySurface)
+                            .border(1.dp, ClayBorder, RoundedCornerShape(8.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("내 감시 규칙 (${rules.size})", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                            Surface(
+                                onClick = { selectedTab = 1 },
+                                shape = RoundedCornerShape(4.dp),
+                                color = ClayMint,
+                                border = BorderStroke(1.dp, BrandPrimary.copy(alpha = 0.5f))
+                            ) {
+                                Text("조합 백테스트 ›", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = BrandPrimary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                        HorizontalDivider(color = ClayBorder)
+                        if (rules.isEmpty()) {
+                            Text(
+                                text = "등록된 규칙이 없습니다. 위 에이전트 프롬프트로 규칙을 생성해 보세요.",
+                                fontSize = 11.5.sp,
+                                color = TextMuted,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        } else {
+                            rules.forEachIndexed { idx, rule ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(rule.name, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(rule.formattedSummary(), fontSize = 10.5.sp, color = NeonGreen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("${rule.scope.displayName} · ${rule.timeframe.label} · 쿨다운 ${rule.cooldownMinutes}분", fontSize = 9.5.sp, color = TextMuted)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Switch(
+                                            checked = rule.isEnabled,
+                                            onCheckedChange = { onToggleRule(rule.id, it) },
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = PriceBadgeInk,
+                                                checkedTrackColor = BrandPrimary
+                                            )
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Filled.DeleteOutline,
+                                            contentDescription = "삭제",
+                                            tint = TextMuted,
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clickable { onDeleteRule(rule.id) }
+                                        )
+                                    }
+                                }
+                                if (idx < rules.lastIndex) HorizontalDivider(color = ClayBorder.copy(alpha = 0.6f))
+                            }
+                        }
+                    }
+                }
+
+                // TAB 1: Multi-Rule Combination Backtest Simulator
+                1 -> {
+                    val activeStock = stocks.find { it.symbol == selectedBtSymbol } ?: stocks.firstOrNull()
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ClaySurface)
+                            .border(1.dp, ClayBorder, RoundedCornerShape(8.dp))
+                            .padding(11.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Stock selector horizontal chips
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            stocks.forEach { st ->
+                                val active = st.symbol == selectedBtSymbol
+                                Surface(
+                                    onClick = { selectedBtSymbol = st.symbol },
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = if (active) BrandPrimary else ClayCanvas,
+                                    border = BorderStroke(1.dp, if (active) BrandPrimary else ClayBorder)
+                                ) {
+                                    Text(
+                                        text = st.name.substringBefore(" ("),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (active) PriceBadgeInk else TextSecondary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Direction (LONG/SHORT) + Lookback (1Y/3Y/5Y) + Combinator (AND/OR)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(TradeSide.LONG to "LONG", TradeSide.SHORT to "SHORT").forEach { (s, lbl) ->
+                                    val active = btSide == s
+                                    Surface(
+                                        onClick = { btSide = s },
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = if (active) (if (s == TradeSide.LONG) BrandPrimary else NeonRed) else ClayCanvas,
+                                        border = BorderStroke(1.dp, ClayBorder)
+                                    ) {
+                                        Text(
+                                            text = lbl,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (active) (if (s == TradeSide.LONG) PriceBadgeInk else Color.White) else TextSecondary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(1, 3, 5).forEach { yr ->
+                                    val active = btYears == yr
+                                    Surface(
+                                        onClick = { btYears = yr },
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = if (active) ClaySky else ClayCanvas,
+                                        border = BorderStroke(1.dp, if (active) BrandPrimary else ClayBorder)
+                                    ) {
+                                        Text(
+                                            text = "${yr}Y",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (active) BrandPrimary else TextSecondary,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(LogicalCombinator.AND to "AND", LogicalCombinator.OR to "OR").forEach { (comb, lbl) ->
+                                    val active = btCombinator == comb
+                                    Surface(
+                                        onClick = { btCombinator = comb },
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = if (active) (if (comb == LogicalCombinator.AND) BrandPrimary else NeonCyan) else ClayCanvas,
+                                        border = BorderStroke(1.dp, ClayBorder)
+                                    ) {
+                                        Text(
+                                            text = lbl,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (active) PriceBadgeInk else TextSecondary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = ClayBorder)
+
+                        Text(
+                            text = "조합할 규칙 선택 (${selectedModuleIds.size}개 선택됨)",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = BrandPrimary
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            availableModules.forEach { mod ->
+                                val isPicked = mod.id in selectedModuleIds
+                                Surface(
+                                    onClick = {
+                                        if (isPicked) {
+                                            if (selectedModuleIds.size > 1) selectedModuleIds.remove(mod.id)
+                                        } else {
+                                            selectedModuleIds.add(mod.id)
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = if (isPicked) ClayMint else ClayCanvas,
+                                    border = BorderStroke(1.dp, if (isPicked) BrandPrimary else ClayBorder),
+                                    modifier = Modifier.testTag("bt_combo_chip_${mod.id}")
+                                ) {
+                                    Text(
+                                        text = "${if (isPicked) "✓ " else "+ "}${mod.name}",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isPicked) BrandPrimary else TextSecondary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Equity Curve + KPI Card
+                    val res = btResult
+                    val eqAnim = remember { Animatable(0f) }
+                    LaunchedEffect(btAnimKey) {
+                        eqAnim.snapTo(0f)
+                        eqAnim.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(ClaySurface)
+                            .border(1.dp, BrandPrimary.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (isBtRunning) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = BrandPrimary)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("조합 백테스트 시뮬레이션 중...", fontSize = 11.5.sp, color = TextSecondary)
+                            }
+                        } else if (res != null) {
+                            val retCol = if (res.totalReturnPct >= 0.0) NeonGreen else NeonRed
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${activeStock?.name?.substringBefore(" (") ?: ""} · ${selectedModuleIds.size}개 ${btCombinator.name} 결과",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TextPrimary
+                                )
+                                Text(
+                                    text = "%+.2f%%".format(res.totalReturnPct),
+                                    style = TabularRateBadge.copy(fontSize = 14.sp, fontWeight = FontWeight.Black),
+                                    color = retCol
+                                )
+                            }
+
+                            // Drawing-Animated Equity Curve Canvas
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(92.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(ClayCanvas)
+                                    .border(1.dp, ClayBorder, RoundedCornerShape(5.dp))
+                                    .padding(8.dp)
+                            ) {
+                                val pts = res.equityCurve
+                                if (pts.size < 2) return@Canvas
+                                val minE = minOf(res.initialCapital, pts.minOf { it.equity })
+                                val maxE = maxOf(res.initialCapital, pts.maxOf { it.equity })
+                                val span = (maxE - minE).coerceAtLeast(1.0)
+                                fun yOf(v: Double): Float = size.height * (1f - ((v - minE) / span).toFloat())
+                                val stepX = size.width / (pts.size - 1).coerceAtLeast(1)
+
+                                val baseY = yOf(res.initialCapital)
+                                drawLine(
+                                    color = ClayBorder,
+                                    start = Offset(0f, baseY),
+                                    end = Offset(size.width, baseY),
+                                    strokeWidth = 1.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+                                )
+
+                                val fullPath = Path().apply {
+                                    pts.forEachIndexed { idx, pt ->
+                                        val x = idx * stepX
+                                        val y = yOf(pt.equity)
+                                        if (idx == 0) moveTo(x, y) else lineTo(x, y)
+                                    }
+                                }
+                                val pm = PathMeasure()
+                                pm.setPath(fullPath, false)
+                                val seg = Path()
+                                pm.getSegment(0f, pm.length * eqAnim.value, seg, true)
+                                drawPath(
+                                    path = seg,
+                                    color = retCol,
+                                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                )
+                            }
+
+                            // KPI 4-Column Strip
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    Triple("승률", "%.0f%%".format(res.winRatePct), NeonGreen),
+                                    Triple("MDD", "-%.1f%%".format(res.maxDrawdownPct), NeonRed),
+                                    Triple("손익비", "%.2f".format(res.profitFactor), NeonCyan),
+                                    Triple("거래수", "${res.totalTrades}회", TextPrimary)
+                                ).forEach { (k, v, col) ->
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(ClayCanvas)
+                                            .border(1.dp, ClayBorder, RoundedCornerShape(5.dp))
+                                            .padding(vertical = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(k, fontSize = 9.5.sp, color = TextMuted)
+                                        Text(v, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = col)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Multi-Combination Side-by-Side Comparison Table
+                    if (comboComparisons.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(ClaySurface)
+                                .border(1.dp, ClayBorder, RoundedCornerShape(8.dp))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("조합별 성과 비교", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NeonCyan)
+                                Text("수익률 · 승률 · MDD", fontSize = 10.sp, color = TextMuted)
+                            }
+                            HorizontalDivider(color = ClayBorder)
+                            comboComparisons.forEachIndexed { idx, row ->
+                                val col = if (row.result.totalReturnPct >= 0.0) NeonGreen else NeonRed
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(if (row.isHighlighted) ClayMint.copy(alpha = 0.6f) else Color.Transparent)
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = row.label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (row.isHighlighted) BrandPrimary else TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("%+.1f%%".format(row.result.totalReturnPct), style = TabularRateBadge.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold), color = col)
+                                        Text("%.0f%%".format(row.result.winRatePct), fontSize = 10.5.sp, color = TextSecondary)
+                                        Text("-%.1f%%".format(row.result.maxDrawdownPct), fontSize = 10.sp, color = NeonRed)
+                                    }
+                                }
+                                if (idx < comboComparisons.lastIndex) HorizontalDivider(color = ClayBorder.copy(alpha = 0.6f))
+                            }
+                        }
+                    }
+                }
+
+                // TAB 2: Triggered Alert History Feed
+                else -> {
+                    val fmt = remember { SimpleDateFormat("MM/dd HH:mm", Locale.KOREA) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("실시간 규칙 발동 내역 (${histories.size})", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (unreadCount > 0) {
+                                Text(
+                                    text = "모두 읽음",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BrandPrimary,
+                                    modifier = Modifier.clickable { onMarkAllAsRead() }
+                                )
+                            }
+                            if (histories.isNotEmpty()) {
+                                Text(
+                                    text = "전체 삭제",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextMuted,
+                                    modifier = Modifier.clickable { onClearAllHistories() }
+                                )
+                            }
+                        }
+                    }
+
+                    if (histories.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(ClaySurface)
+                                .border(1.dp, ClayBorder, RoundedCornerShape(8.dp))
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("아직 발동된 알림이 없습니다.", fontSize = 12.sp, color = TextMuted)
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(ClaySurface)
+                                .border(1.dp, ClayBorder, RoundedCornerShape(8.dp))
+                        ) {
+                            histories.forEachIndexed { idx, h ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onMarkAsRead(h.id)
+                                            stocks.find { it.symbol == h.symbol }?.let(onSelectStock)
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            if (!h.isRead) {
+                                                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(BrandPrimary))
+                                            }
+                                            Text(h.stockName, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                                            Surface(shape = RoundedCornerShape(3.dp), color = ClayMint) {
+                                                Text(h.ruleName, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = BrandPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(h.message, fontSize = 11.sp, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(fmt.format(Date(h.timestamp)), fontSize = 9.5.sp, color = TextMuted)
+                                }
+                                if (idx < histories.lastIndex) HorizontalDivider(color = ClayBorder.copy(alpha = 0.6f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}

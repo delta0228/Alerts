@@ -39,7 +39,7 @@ class StockDataManager(
 ) {
     companion object {
         const val AUTO_REFRESH_INTERVAL_MS = 2L * 60L * 60L * 1000L // 2 hours
-        const val MANUAL_REFRESH_COOLDOWN_MS = 5L * 60L * 1000L   // 5 minutes
+        const val MANUAL_REFRESH_COOLDOWN_MS = 30L * 1000L          // 30 seconds
         private const val PREFS_NAME = "market_sync_prefs"
         private const val KEY_LAST_SYNC_MS = "last_sync_millis"
         private const val KEY_CACHED_INDICES = "cached_indices"
@@ -77,6 +77,12 @@ class StockDataManager(
 
     private val _latestAlertEvent = MutableStateFlow<AlertHistory?>(null)
     val latestAlertEvent: StateFlow<AlertHistory?> = _latestAlertEvent.asStateFlow()
+
+    private val _refreshCooldownSeconds = MutableStateFlow(0)
+    val refreshCooldownSeconds: StateFlow<Int> = _refreshCooldownSeconds.asStateFlow()
+
+    @Volatile
+    private var lastManualRefreshAtMs: Long = 0L
 
     private val inFlightCandleKeys = ConcurrentHashMap.newKeySet<String>()
 
@@ -121,6 +127,11 @@ class StockDataManager(
     }
 
     private suspend fun initWatchlistAndRules() {
+        val defaultExtraUsList = listOf(
+            Stock("MSFT", "마이크로소프트 (Microsoft)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 89L, isFavorite = true),
+            Stock("GOOGL", "구글 (Alphabet)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 88L),
+            Stock("AMZN", "아마존 (Amazon)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 88L)
+        )
         val defaultCryptoList = listOf(
             Stock("BTC-USD", "비트코인 (BTC)", MarketType.CRYPTO, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 87L, isFavorite = true),
             Stock("ETH-USD", "이더리움 (ETH)", MarketType.CRYPTO, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 86L, isFavorite = true),
@@ -130,16 +141,12 @@ class StockDataManager(
         )
         val persistedStocks = repository.allStocks.first()
         val watchlist = if (persistedStocks.isNotEmpty()) {
-            val hasCrypto = persistedStocks.any { it.market == MarketType.CRYPTO }
-            if (!hasCrypto) {
-                val existingSymbols = persistedStocks.map { it.symbol.uppercase() }.toSet()
-                val missingCoins = defaultCryptoList.filter { it.symbol.uppercase() !in existingSymbols }
-                if (missingCoins.isNotEmpty()) {
-                    repository.insertStocks(missingCoins)
-                    persistedStocks + missingCoins
-                } else {
-                    persistedStocks
-                }
+            val existingSymbols = persistedStocks.map { it.symbol.uppercase() }.toSet()
+            val missingDefaults = (defaultExtraUsList + defaultCryptoList)
+                .filter { it.symbol.uppercase() !in existingSymbols }
+            if (missingDefaults.isNotEmpty()) {
+                repository.insertStocks(missingDefaults)
+                persistedStocks + missingDefaults
             } else {
                 persistedStocks
             }
@@ -158,7 +165,7 @@ class StockDataManager(
                 Stock("NVDA", "엔비디아 (NVIDIA)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 90L, isFavorite = true),
                 Stock("AAPL", "애플 (Apple)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 89L),
                 Stock("TSLA", "테슬라 (Tesla)", MarketType.US, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 88L)
-            ) + defaultCryptoList
+            ) + defaultExtraUsList + defaultCryptoList
             repository.insertStocks(defaultWatchlist)
             defaultWatchlist
         }
@@ -200,35 +207,87 @@ class StockDataManager(
     }
 
     /**
-     * Manual refresh trigger with 5-minute cooldown enforcement.
-     * Note: If initial connection failed (not yet live-connected or invalid prices), retries are allowed immediately.
+     * Manual refresh trigger with 30-second cooldown enforcement.
+     * Refreshes all live market quotes AND force-reloads candles for activeSymbol (chart) & scanner.
      */
-    fun refreshNow() {
+    fun refreshNow(activeSymbol: String? = null) {
         val currentStatus = _syncStatus.value
         if (currentStatus.isLoading) return
 
-        val lastSync = currentStatus.lastUpdatedMillis
-        val hasValidQuotes = _stocks.value.any { it.currentPrice > 0.0 }
-        if (lastSync != null && currentStatus.isLiveConnected && hasValidQuotes) {
-            val elapsed = System.currentTimeMillis() - lastSync
-            if (elapsed in 0 until MANUAL_REFRESH_COOLDOWN_MS) {
-                val remainSec = ((MANUAL_REFRESH_COOLDOWN_MS - elapsed) + 999L) / 1000L
-                val mins = remainSec / 60L
-                val secs = remainSec % 60L
-                val msg = if (mins > 0) {
-                    "수동 갱신은 5분마다 가능합니다. (${mins}분 ${secs}초 후 다시 시도)"
-                } else {
-                    "수동 갱신은 5분마다 가능합니다. (${secs}초 후 다시 시도)"
-                }
-                _syncStatus.value = currentStatus.copy(cooldownNotice = msg)
-                return
-            }
+        val now = System.currentTimeMillis()
+        val elapsed = now - lastManualRefreshAtMs
+        if (lastManualRefreshAtMs > 0L && elapsed in 0 until MANUAL_REFRESH_COOLDOWN_MS) {
+            val remainSec = ((MANUAL_REFRESH_COOLDOWN_MS - elapsed) + 999L) / 1000L
+            _refreshCooldownSeconds.value = remainSec.toInt()
+            _syncStatus.value = currentStatus.copy(
+                cooldownNotice = "차트·시세 갱신은 30초 쿨타임이 적용됩니다. (${remainSec}초 후 가능)"
+            )
+            return
         }
 
+        lastManualRefreshAtMs = now
+        startRefreshCooldownTicker()
         _syncStatus.value = currentStatus.copy(cooldownNotice = null)
         scope.launch {
             refreshAllMarketData()
+            if (!activeSymbol.isNullOrBlank()) {
+                ensureCandlesLoaded(activeSymbol, ChartTimeframe.DAILY, 1, forceRefresh = true)
+                ensureCandlesLoaded(activeSymbol, ChartTimeframe.M5, 1, forceRefresh = true)
+            }
             prefetchBaseCandlesForScanner(forceRefresh = true)
+        }
+    }
+
+    private fun startRefreshCooldownTicker() {
+        scope.launch {
+            while (isActive) {
+                val remainMs = MANUAL_REFRESH_COOLDOWN_MS - (System.currentTimeMillis() - lastManualRefreshAtMs)
+                if (remainMs <= 0L) {
+                    _refreshCooldownSeconds.value = 0
+                    break
+                }
+                _refreshCooldownSeconds.value = ((remainMs + 999L) / 1000L).toInt().coerceAtMost(30)
+                delay(500L)
+            }
+        }
+    }
+
+    fun getLatestCandlesForEvaluation(symbol: String): List<CalculatedCandle> {
+        val m5 = getCachedCandlesOrNull(symbol, ChartTimeframe.M5)
+        if (m5.size >= 2) return m5
+        return getCachedCandlesOrNull(symbol, ChartTimeframe.DAILY)
+    }
+
+    fun filterLocalStocks(query: String): List<Stock> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return _stocks.value
+        val aliasMap = mapOf(
+            "005930" to listOf("samsung", "삼전", "삼성"),
+            "000660" to listOf("sk hynix", "hynix", "하이닉스"),
+            "373220" to listOf("lg energy", "lges", "엘지"),
+            "005380" to listOf("hyundai", "현대"),
+            "035420" to listOf("naver", "네이버"),
+            "068270" to listOf("celltrion", "셀트리온"),
+            "247540" to listOf("ecopro", "에코프로"),
+            "035720" to listOf("kakao", "카카오"),
+            "005490" to listOf("posco", "포스코"),
+            "MSFT" to listOf("microsoft", "msft", "마소", "마이크로소프트"),
+            "NVDA" to listOf("nvidia", "nvda", "엔비디아"),
+            "AAPL" to listOf("apple", "aapl", "애플"),
+            "GOOGL" to listOf("google", "alphabet", "googl", "구글", "알파벳"),
+            "AMZN" to listOf("amazon", "amzn", "아마존"),
+            "TSLA" to listOf("tesla", "tsla", "테슬라"),
+            "BTC-USD" to listOf("bitcoin", "btc", "비트코인", "비트"),
+            "ETH-USD" to listOf("ethereum", "eth", "이더리움", "이더"),
+            "SOL-USD" to listOf("solana", "sol", "솔라나"),
+            "XRP-USD" to listOf("ripple", "xrp", "리플"),
+            "DOGE-USD" to listOf("dogecoin", "doge", "도지")
+        )
+        return _stocks.value.filter { stock ->
+            stock.name.lowercase().contains(q) ||
+                stock.symbol.lowercase().contains(q) ||
+                stock.market.name.lowercase().contains(q) ||
+                aliasMap[stock.symbol]?.any { it.contains(q) || q.contains(it) } == true
         }
     }
 

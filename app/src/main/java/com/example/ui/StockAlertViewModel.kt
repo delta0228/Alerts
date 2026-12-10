@@ -9,6 +9,8 @@ import com.example.ai.LongShortAgentState
 import com.example.ai.LongShortRecommendation
 import com.example.ai.LongShortStrategyAgent
 import com.example.ai.StrategyContextOption
+import com.example.data.FavoriteGroup
+import com.example.data.FavoriteGroupStore
 import com.example.data.ModularStrategyStore
 import com.example.data.StockDataManager
 import com.example.data.StockRepository
@@ -37,7 +39,14 @@ import kotlinx.coroutines.launch
 
 sealed class Screen {
     data object MarketWatch : Screen()
-    data class StockDetail(val stock: Stock) : Screen()
+    data class StockDetail(
+        val stock: Stock,
+        val returnToScanner: Boolean = false,
+        val activeConditionLabels: List<String> = emptyList(),
+        val highlightBollinger: Boolean = false,
+        val highlightRsi: Boolean = false,
+        val highlightMacd: Boolean = false
+    ) : Screen()
     data class RuleBuilder(
         val stock: Stock? = null,
         val ruleType: RuleType? = null,
@@ -52,7 +61,7 @@ sealed class Screen {
         val initialMaxHoldBars: Int? = null
     ) : Screen()
     data object RulesList : Screen()
-    data object AlertHistoryList : Screen()
+    data class AlertHistoryList(val initialTab: Int = 0, val initialStockId: String? = null) : Screen()
     data object ConditionScanner : Screen()
 }
 
@@ -62,13 +71,21 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     val repository = StockRepository(db.stockDao(), db.alertRuleDao(), db.alertHistoryDao())
     val dataManager = StockDataManager(application, repository)
     private val modularStrategyStore = ModularStrategyStore(application)
+    private val favoriteGroupStore = FavoriteGroupStore(application)
 
     val stocks: StateFlow<List<Stock>> = dataManager.stocks
     val marketIndices: StateFlow<List<MarketIndex>> = dataManager.marketIndices
     val sparklines: StateFlow<Map<String, List<Double>>> = dataManager.sparklines
     val syncStatus: StateFlow<MarketSyncStatus> = dataManager.syncStatus
+    val refreshCooldownSeconds: StateFlow<Int> = dataManager.refreshCooldownSeconds
     val isMonitoring: StateFlow<Boolean> = dataManager.isMonitoring
     val latestAlert: StateFlow<AlertHistory?> = dataManager.latestAlertEvent
+
+    private val _favoriteGroups = MutableStateFlow(favoriteGroupStore.loadGroups())
+    val favoriteGroups: StateFlow<List<FavoriteGroup>> = _favoriteGroups.asStateFlow()
+
+    private val _selectedGroupId = MutableStateFlow("ALL")
+    val selectedGroupId: StateFlow<String> = _selectedGroupId.asStateFlow()
 
     val allRules: StateFlow<List<AlertRule>> = repository.allRules.stateIn(
         scope = viewModelScope,
@@ -125,8 +142,85 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
         dataManager.toggleMonitoring()
     }
 
-    fun refreshMarketData() {
-        dataManager.refreshNow()
+    fun refreshMarketData(activeSymbol: String? = null) {
+        val targetSymbol = activeSymbol ?: (_currentScreen.value as? Screen.StockDetail)?.stock?.symbol
+        dataManager.refreshNow(activeSymbol = targetSymbol)
+    }
+
+    fun selectGroup(groupId: String) {
+        _selectedGroupId.value = groupId
+    }
+
+    fun createGroup(name: String, initialSymbol: String? = null) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val current = _favoriteGroups.value
+        val palette = FavoriteGroupStore.GROUP_COLOR_PALETTE
+        val newGroup = FavoriteGroup(
+            id = "g_${System.currentTimeMillis()}",
+            name = trimmed,
+            colorHex = palette[current.size % palette.size],
+            symbols = if (!initialSymbol.isNullOrBlank()) listOf(initialSymbol) else emptyList()
+        )
+        val updated = current + newGroup
+        favoriteGroupStore.saveGroups(updated)
+        _favoriteGroups.value = updated
+        if (initialSymbol == null) {
+            _selectedGroupId.value = newGroup.id
+        }
+    }
+
+    fun renameGroup(groupId: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        val updated = _favoriteGroups.value.map {
+            if (it.id == groupId) it.copy(name = trimmed) else it
+        }
+        favoriteGroupStore.saveGroups(updated)
+        _favoriteGroups.value = updated
+    }
+
+    fun cycleGroupColor(groupId: String) {
+        val palette = FavoriteGroupStore.GROUP_COLOR_PALETTE
+        val updated = _favoriteGroups.value.map { g ->
+            if (g.id == groupId) {
+                val nextIdx = (palette.indexOf(g.colorHex).takeIf { it >= 0 }?.plus(1) ?: 0) % palette.size
+                g.copy(colorHex = palette[nextIdx])
+            } else g
+        }
+        favoriteGroupStore.saveGroups(updated)
+        _favoriteGroups.value = updated
+    }
+
+    fun moveGroup(groupId: String, delta: Int) {
+        val list = _favoriteGroups.value.toMutableList()
+        val idx = list.indexOfFirst { it.id == groupId }
+        val target = idx + delta
+        if (idx < 0 || target !in list.indices) return
+        val item = list.removeAt(idx)
+        list.add(target, item)
+        favoriteGroupStore.saveGroups(list)
+        _favoriteGroups.value = list
+    }
+
+    fun toggleStockInGroup(groupId: String, symbol: String) {
+        val updated = _favoriteGroups.value.map { g ->
+            if (g.id == groupId) {
+                val next = if (symbol in g.symbols) g.symbols.filterNot { it == symbol } else g.symbols + symbol
+                g.copy(symbols = next)
+            } else g
+        }
+        favoriteGroupStore.saveGroups(updated)
+        _favoriteGroups.value = updated
+    }
+
+    fun deleteGroup(groupId: String) {
+        val updated = _favoriteGroups.value.filterNot { it.id == groupId }
+        favoriteGroupStore.saveGroups(updated)
+        _favoriteGroups.value = updated
+        if (_selectedGroupId.value == groupId) {
+            _selectedGroupId.value = "ALL"
+        }
     }
 
     fun clearCooldownNotice() {
@@ -141,10 +235,12 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
         dataManager.toggleFavorite(symbol)
     }
 
-    fun saveRule(rule: AlertRule) {
+    fun saveRule(rule: AlertRule, navigateToList: Boolean = true) {
         viewModelScope.launch {
             repository.insertRule(rule)
-            _currentScreen.value = Screen.RulesList
+            if (navigateToList) {
+                _currentScreen.value = Screen.RulesList
+            }
         }
     }
 

@@ -16,31 +16,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoGraph
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.ListAlt
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.ShowChart
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,38 +27,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ai.configureAppCheck
+import com.example.engine.ModuleSourceTag
+import com.example.model.RuleType
 import com.example.ui.Screen
 import com.example.ui.StockAlertViewModel
 import com.example.ui.components.ClayCanvasBox
 import com.example.ui.components.DrawingHubOverlay
 import com.example.ui.components.MinimalBottomCommandDock
 import com.example.ui.components.QuickAlertBanner
-import com.example.ui.components.claySurface
-import com.example.ui.screens.AlertHistoryScreen
 import com.example.ui.screens.ArchitectureDocsDialog
 import com.example.ui.screens.BacktestScreen
 import com.example.ui.screens.ConditionScannerScreen
 import com.example.ui.screens.MarketWatchScreen
 import com.example.ui.screens.RuleBuilderScreen
-import com.example.ui.screens.RulesListScreen
+import com.example.ui.screens.RulesBacktestHubScreen
 import com.example.ui.screens.StockDetailScreen
-import com.example.ui.theme.BrandPrimary
-import com.example.ui.theme.ClayBorder
 import com.example.ui.theme.ClayCanvas
-import com.example.ui.theme.ClayCanvasDeep
-import com.example.ui.theme.ClaySurface
 import com.example.ui.theme.MyApplicationTheme
-import com.example.ui.theme.NeonRed
-import com.example.ui.theme.TextMuted
 
 class MainActivity : ComponentActivity() {
 
@@ -105,7 +73,6 @@ class MainActivity : ComponentActivity() {
 fun StockAlertApp(viewModel: StockAlertViewModel) {
     val context = LocalContext.current
 
-    // Request Android 13+ Notification permission
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { _ -> }
@@ -127,6 +94,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val marketIndices by viewModel.marketIndices.collectAsStateWithLifecycle()
     val sparklines by viewModel.sparklines.collectAsStateWithLifecycle()
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
+    val refreshCooldownSeconds by viewModel.refreshCooldownSeconds.collectAsStateWithLifecycle()
     val isMonitoring by viewModel.isMonitoring.collectAsStateWithLifecycle()
     val latestAlert by viewModel.latestAlert.collectAsStateWithLifecycle()
     val allRules by viewModel.allRules.collectAsStateWithLifecycle()
@@ -138,14 +106,21 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val pipelineCombinator by viewModel.pipelineCombinator.collectAsStateWithLifecycle()
     val agentState by viewModel.agentState.collectAsStateWithLifecycle()
     val longShortState by viewModel.longShortState.collectAsStateWithLifecycle()
+    val favoriteGroups by viewModel.favoriteGroups.collectAsStateWithLifecycle()
+    val selectedGroupId by viewModel.selectedGroupId.collectAsStateWithLifecycle()
 
     if (currentScreen !is Screen.MarketWatch) {
         BackHandler {
-            viewModel.navigateTo(Screen.MarketWatch)
+            val detail = currentScreen as? Screen.StockDetail
+            if (detail?.returnToScanner == true) {
+                viewModel.navigateTo(Screen.ConditionScanner)
+            } else {
+                viewModel.navigateTo(Screen.MarketWatch)
+            }
         }
     }
 
-    val showBottomBar = currentScreen !is Screen.StockDetail && currentScreen !is Screen.RuleBuilder
+    val showBottomBar = currentScreen !is Screen.RuleBuilder
     var isHubExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(currentScreen) {
@@ -153,6 +128,13 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     }
 
     val activeRuleCount = remember(allRules) { allRules.count { it.isEnabled } }
+    val activeRouteKey = when (currentScreen) {
+        is Screen.MarketWatch -> "market"
+        is Screen.ConditionScanner -> "scanner"
+        is Screen.AlertHistoryList, is Screen.RulesList, is Screen.Backtest -> "alerts"
+        is Screen.StockDetail -> "chart"
+        is Screen.RuleBuilder -> "alerts"
+    }
 
     ClayCanvasBox(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -160,20 +142,10 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
             bottomBar = {
                 if (showBottomBar) {
                     MinimalBottomCommandDock(
-                        isMarketSelected = currentScreen is Screen.MarketWatch,
-                        isAlertsSelected = currentScreen is Screen.AlertHistoryList || currentScreen is Screen.RulesList,
                         isHubExpanded = isHubExpanded,
                         unreadCount = unreadCount,
-                        activeRuleCount = activeRuleCount,
-                        onSelectMarket = {
-                            isHubExpanded = false
-                            viewModel.navigateTo(Screen.MarketWatch)
-                        },
-                        onToggleHub = { isHubExpanded = !isHubExpanded },
-                        onSelectAlerts = {
-                            isHubExpanded = false
-                            viewModel.navigateTo(Screen.AlertHistoryList)
-                        }
+                        refreshCooldownSeconds = refreshCooldownSeconds,
+                        onToggleHub = { isHubExpanded = !isHubExpanded }
                     )
                 }
             },
@@ -189,6 +161,15 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                         is Screen.MarketWatch -> {
                             MarketWatchScreen(
                                 stocks = stocks,
+                                favoriteGroups = favoriteGroups,
+                                selectedGroupId = selectedGroupId,
+                                onSelectGroup = { viewModel.selectGroup(it) },
+                                onCreateGroup = { viewModel.createGroup(it) },
+                                onRenameGroup = { id, name -> viewModel.renameGroup(id, name) },
+                                onCycleGroupColor = { viewModel.cycleGroupColor(it) },
+                                onMoveGroup = { id, delta -> viewModel.moveGroup(id, delta) },
+                                onToggleStockInGroup = { gid, sym -> viewModel.toggleStockInGroup(gid, sym) },
+                                onDeleteGroup = { viewModel.deleteGroup(it) },
                                 isMonitoring = isMonitoring,
                                 onToggleMonitoring = { viewModel.toggleMonitoring() },
                                 onSelectStock = { viewModel.navigateTo(Screen.StockDetail(it)) },
@@ -197,13 +178,13 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                     viewModel.navigateTo(Screen.RuleBuilder(stock = stock))
                                 },
                                 onOpenRuleBuilder = {
-                                    viewModel.navigateTo(Screen.RuleBuilder())
+                                    viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 0))
                                 },
                                 onOpenConditionScanner = {
                                     viewModel.navigateTo(Screen.ConditionScanner)
                                 },
                                 onOpenBacktest = {
-                                    viewModel.navigateTo(Screen.Backtest())
+                                    viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 1))
                                 },
                                 onOpenDocs = { viewModel.openArchitectureDocs() },
                                 marketIndices = marketIndices,
@@ -238,18 +219,18 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 onDeleteCustomModule = { viewModel.deleteCustomModule(it) },
                                 onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
                                 onClearAgentState = { viewModel.resetAgentState() },
-                                onSaveRule = { rule -> viewModel.saveRule(rule) },
+                                onSaveRule = { rule -> viewModel.saveRule(rule, navigateToList = false) },
                                 onNavigateBack = { viewModel.navigateTo(Screen.MarketWatch) }
                             )
                         }
 
                         is Screen.ConditionScanner -> {
                             val customModules = remember(availableModules) {
-                                availableModules.filter { it.sourceTag != com.example.engine.ModuleSourceTag.BUILTIN }
+                                availableModules.filter { it.sourceTag != ModuleSourceTag.BUILTIN }
                             }
                             ConditionScannerScreen(
                                 dataManager = viewModel.dataManager,
-                                onSelectStock = { viewModel.navigateTo(Screen.StockDetail(it)) },
+                                onSelectStock = { viewModel.navigateTo(Screen.StockDetail(it, returnToScanner = true)) },
                                 onAddAlertForRule = { stock, ruleType ->
                                     viewModel.navigateTo(Screen.RuleBuilder(stock = stock, ruleType = ruleType))
                                 },
@@ -261,31 +242,47 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                     viewModel.navigateTo(
                                         Screen.RuleBuilder(
                                             stock = stock,
-                                            ruleType = com.example.model.RuleType.CUSTOM_EXPRESSION,
+                                            ruleType = RuleType.CUSTOM_EXPRESSION,
                                             initialCustomModule = module
+                                        )
+                                    )
+                                },
+                                onSelectStockWithIndicators = { stock, labels, hasBB, hasRsi, hasMacd ->
+                                    viewModel.navigateTo(
+                                        Screen.StockDetail(
+                                            stock = stock,
+                                            returnToScanner = true,
+                                            activeConditionLabels = labels,
+                                            highlightBollinger = hasBB,
+                                            highlightRsi = hasRsi,
+                                            highlightMacd = hasMacd
                                         )
                                     )
                                 }
                             )
                         }
 
-                        is Screen.RulesList -> {
-                            RulesListScreen(
+                        is Screen.RulesList, is Screen.AlertHistoryList -> {
+                            val hubInitialTab = (screen as? Screen.AlertHistoryList)?.initialTab ?: 0
+                            val hubInitialStock = (screen as? Screen.AlertHistoryList)?.initialStockId
+                            RulesBacktestHubScreen(
+                                stocks = stocks,
+                                dataManager = viewModel.dataManager,
                                 rules = allRules,
+                                histories = allHistories,
+                                availableModules = availableModules,
+                                agentState = agentState,
+                                initialTab = hubInitialTab,
+                                initialStockSymbol = hubInitialStock,
+                                onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
+                                onClearAgentState = { viewModel.resetAgentState() },
+                                onSaveRule = { rule -> viewModel.saveRule(rule, navigateToList = false) },
                                 onToggleRule = { id, enabled -> viewModel.toggleRule(id, enabled) },
                                 onDeleteRule = { id -> viewModel.deleteRule(id) },
-                                onAddNewRule = { viewModel.navigateTo(Screen.RuleBuilder()) }
-                            )
-                        }
-
-                        is Screen.AlertHistoryList -> {
-                            AlertHistoryScreen(
-                                histories = allHistories,
-                                stocks = stocks,
                                 onSelectStock = { viewModel.navigateTo(Screen.StockDetail(it)) },
                                 onMarkAsRead = { viewModel.markHistoryAsRead(it) },
                                 onMarkAllAsRead = { viewModel.markAllHistoriesAsRead() },
-                                onClearAll = { viewModel.clearAllHistories() }
+                                onClearAllHistories = { viewModel.clearAllHistories() }
                             )
                         }
 
@@ -296,13 +293,26 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                             }
                             StockDetailScreen(
                                 stock = liveStock,
+                                allStocks = stocks,
                                 dataManager = viewModel.dataManager,
                                 activeRulesForStock = rulesForStock,
+                                favoriteGroups = favoriteGroups,
+                                activeConditionLabels = screen.activeConditionLabels,
+                                onSwitchStock = { nextStock ->
+                                    viewModel.navigateTo(Screen.StockDetail(nextStock))
+                                },
+                                onSearchRemoteStock = { query -> viewModel.searchAndAddRemoteStock(query) },
+                                onToggleStockInGroup = { gid, sym -> viewModel.toggleStockInGroup(gid, sym) },
+                                onCreateGroupWithStock = { name, sym -> viewModel.createGroup(name, sym) },
+                                onRenameGroup = { gid, name -> viewModel.renameGroup(gid, name) },
+                                onCycleGroupColor = { viewModel.cycleGroupColor(it) },
+                                onMoveGroup = { gid, delta -> viewModel.moveGroup(gid, delta) },
+                                onDeleteGroup = { viewModel.deleteGroup(it) },
                                 onToggleRule = { id, enabled -> viewModel.toggleRule(id, enabled) },
                                 onDeleteRule = { id -> viewModel.deleteRule(id) },
-                                onAddAlert = { viewModel.navigateTo(Screen.RuleBuilder(stock = liveStock)) },
-                                onOpenBacktest = { stock, side ->
-                                    viewModel.navigateTo(Screen.Backtest(stock = stock, initialSide = side))
+                                onAddAlert = { viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 0, initialStockId = liveStock.symbol)) },
+                                onOpenBacktest = { stock, _ ->
+                                    viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 1, initialStockId = stock.symbol))
                                 },
                                 longShortAgentState = longShortState,
                                 onRecommendLongShort = { st, tf, candles, opts ->
@@ -312,7 +322,13 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                     viewModel.applyRecommendationToBacktest(rec)
                                 },
                                 onToggleFavorite = { viewModel.toggleFavorite(liveStock.symbol) },
-                                onNavigateBack = { viewModel.navigateTo(Screen.MarketWatch) }
+                                onNavigateBack = {
+                                    if (screen.returnToScanner) {
+                                        viewModel.navigateTo(Screen.ConditionScanner)
+                                    } else {
+                                        viewModel.navigateTo(Screen.MarketWatch)
+                                    }
+                                }
                             )
                         }
 
@@ -327,36 +343,47 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 agentState = agentState,
                                 onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
                                 onClearAgentState = { viewModel.resetAgentState() },
-                                onSaveRule = { rule -> viewModel.saveRule(rule) },
+                                onSaveRule = { rule -> viewModel.saveRule(rule, navigateToList = true) },
                                 onOpenBacktest = { stock, ruleType ->
                                     viewModel.navigateTo(Screen.Backtest(stock = stock, ruleType = ruleType))
                                 },
                                 onOpenBacktestWithModule = { stock, module ->
                                     viewModel.openBacktestWithModule(stock, module)
                                 },
-                                onNavigateBack = { viewModel.navigateTo(Screen.MarketWatch) }
+                                onNavigateBack = { viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 0)) }
                             )
                         }
                     }
                 }
 
-                // Drawing-Animated Consolidated Hub Overlay radiating from Bottom Dock Center
+                // Unified Gemini Drawing-Animation Navigation Hub + 30s Cooldown Refresh
                 DrawingHubOverlay(
                     visible = isHubExpanded && showBottomBar,
-                    isMonitoring = isMonitoring,
+                    activeRouteKey = activeRouteKey,
+                    unreadCount = unreadCount,
                     activeRuleCount = activeRuleCount,
+                    stockCount = stocks.size,
+                    refreshCooldownSeconds = refreshCooldownSeconds,
+                    isRefreshing = syncStatus.isLoading,
                     marketIndices = marketIndices,
                     onDismiss = { isHubExpanded = false },
-                    onOpenBacktest = { viewModel.navigateTo(Screen.Backtest()) },
+                    onOpenMarket = { viewModel.navigateTo(Screen.MarketWatch) },
                     onOpenScanner = { viewModel.navigateTo(Screen.ConditionScanner) },
-                    onOpenRuleBuilder = { viewModel.navigateTo(Screen.RuleBuilder()) },
-                    onOpenRulesList = { viewModel.navigateTo(Screen.RulesList) },
-                    onToggleMonitoring = { viewModel.toggleMonitoring() },
-                    onRefreshMarket = { viewModel.refreshMarketData() },
-                    onOpenDocs = { viewModel.openArchitectureDocs() }
+                    onOpenAlertsHub = { viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 0)) },
+                    onOpenChart = {
+                        val defaultChartStock = (currentScreen as? Screen.StockDetail)?.stock
+                            ?: stocks.find { it.symbol == "MSFT" }
+                            ?: stocks.firstOrNull()
+                        if (defaultChartStock != null) {
+                            viewModel.navigateTo(Screen.StockDetail(defaultChartStock))
+                        }
+                    },
+                    onRefreshChartAndMarket = {
+                        val activeSym = (currentScreen as? Screen.StockDetail)?.stock?.symbol
+                        viewModel.refreshMarketData(activeSymbol = activeSym)
+                    }
                 )
 
-                // Floating Claymorphic Alert Pill Banner
                 QuickAlertBanner(
                     alert = latestAlert,
                     onDismiss = { viewModel.dismissBanner() },
@@ -370,7 +397,6 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                     }
                 )
 
-                // Architecture & Specifications Dialog
                 if (showDocs) {
                     ArchitectureDocsDialog(onDismiss = { viewModel.closeArchitectureDocs() })
                 }

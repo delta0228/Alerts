@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,15 +36,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.HorizontalDivider
@@ -64,7 +60,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -83,14 +78,15 @@ import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
 import com.example.ui.theme.ClayCanvas
 import com.example.ui.theme.ClayCanvasDeep
+import com.example.ui.theme.ClayMint
 import com.example.ui.theme.ClaySurface
 import com.example.ui.theme.ClaySurfaceBright
-import com.example.ui.theme.ClaySurfaceRecessed
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.NeonPurple
 import com.example.ui.theme.NeonRed
+import com.example.ui.theme.PriceBadgeInk
 import com.example.ui.theme.TabularRateBadge
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -103,7 +99,7 @@ import com.example.ui.theme.TextSecondary
 fun Modifier.drawingStrokeBorder(
     progress: Float,
     color: Color,
-    cornerRadius: Dp = 12.dp,
+    cornerRadius: Dp = 8.dp,
     strokeWidth: Dp = 1.2.dp
 ): Modifier = this.drawWithContent {
     drawContent()
@@ -132,25 +128,96 @@ fun Modifier.drawingStrokeBorder(
 }
 
 /**
- * Ultra-minimal consolidated 3-slot bottom command dock:
- *   [ 시세 ]   [ ✦ 통합 허브 ]   [ 알림 ]
+ * Monochrome 4-point Gemini Sparkle vector rendered via Canvas.
+ */
+@Composable
+fun GeminiSparkleIcon(
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        val path = Path().apply {
+            moveTo(cx, h * 0.06f)
+            cubicTo(cx + w * 0.02f, cy - h * 0.14f, cx + w * 0.14f, cy - h * 0.02f, w * 0.94f, cy)
+            cubicTo(cx + w * 0.14f, cy + h * 0.02f, cx + w * 0.02f, cy + h * 0.14f, cx, h * 0.94f)
+            cubicTo(cx - w * 0.02f, cy + h * 0.14f, cx - w * 0.14f, cy + h * 0.02f, w * 0.06f, cy)
+            cubicTo(cx - w * 0.14f, cy - h * 0.02f, cx - w * 0.02f, cy - h * 0.14f, cx, h * 0.06f)
+            close()
+        }
+        drawPath(path = path, color = tint)
+    }
+}
+
+/**
+ * Reusable PathMeasure branching line Drawing Animation used above expanded drawers
+ * (Group Selector, Condition Checklist, Asset Return History).
+ */
+@Composable
+fun DrawingBranchConnector(
+    triggerKey: Any,
+    originXFraction: Float = 0.5f,
+    accentColor: Color = BrandPrimary,
+    modifier: Modifier = Modifier
+        .fillMaxWidth()
+        .height(16.dp)
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(triggerKey) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+    }
+    Canvas(modifier = modifier) {
+        val p = progress.value
+        val ox = size.width * originXFraction
+        val midY = size.height * 0.5f
+        val leftPath = Path().apply {
+            moveTo(ox, 0f)
+            lineTo(ox, midY)
+            lineTo(14.dp.toPx(), midY)
+            lineTo(14.dp.toPx(), size.height)
+        }
+        val rightPath = Path().apply {
+            moveTo(ox, 0f)
+            lineTo(ox, midY)
+            lineTo(size.width - 14.dp.toPx(), midY)
+            lineTo(size.width - 14.dp.toPx(), size.height)
+        }
+        listOf(leftPath, rightPath).forEach { branch ->
+            val pm = PathMeasure()
+            pm.setPath(branch, false)
+            val seg = Path()
+            pm.getSegment(0f, pm.length * p, seg, true)
+            drawPath(
+                path = seg,
+                color = accentColor,
+                style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+        drawCircle(color = accentColor, radius = 2.6.dp.toPx(), center = Offset(ox, midY))
+    }
+}
+
+/**
+ * Minimal Single-Center Monochrome Gemini Sparkle Bottom Bar.
+ * All navigation (시세 홈, 조건식 리스트, 알림·규칙·백테스트, 종목 차트) + 30s Cooldown Refresh
+ * live unified inside the DrawingHubOverlay triggered by this single icon.
  */
 @Composable
 fun MinimalBottomCommandDock(
-    isMarketSelected: Boolean,
-    isAlertsSelected: Boolean,
     isHubExpanded: Boolean,
     unreadCount: Int,
-    activeRuleCount: Int,
-    onSelectMarket: () -> Unit,
+    refreshCooldownSeconds: Int,
     onToggleHub: () -> Unit,
-    onSelectAlerts: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val hubRotation by animateFloatAsState(
         targetValue = if (isHubExpanded) 45f else 0f,
-        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-        label = "HubRotate"
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "GeminiHubRotate"
     )
 
     Column(
@@ -161,150 +228,85 @@ fun MinimalBottomCommandDock(
             .testTag("main_bottom_nav_bar")
     ) {
         HorizontalDivider(thickness = 1.dp, color = ClayBorder)
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp)
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .height(58.dp),
+            contentAlignment = Alignment.Center
         ) {
-            // Left: Market Watch
-            MinimalDockTabButton(
-                label = "시세",
-                icon = Icons.AutoMirrored.Filled.ShowChart,
-                selected = isMarketSelected && !isHubExpanded,
-                onClick = onSelectMarket,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .weight(1f)
-                    .testTag("nav_item_market")
-            )
-
-            // Center: Sharp Architectural Desk Command Trigger (no generic AI sparkle/glow pill)
-            Surface(
-                onClick = onToggleHub,
-                shape = RoundedCornerShape(4.dp),
-                color = if (isHubExpanded) ClaySurfaceBright else BrandPrimary,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = BrandPrimary
-                ),
-                modifier = Modifier
-                    .height(36.dp)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleHub)
                     .testTag("nav_item_hub")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = "통합 데스크 허브",
-                        tint = if (isHubExpanded) BrandPrimary else Color(0xFF041210),
+                GeminiSparkleIcon(
+                    tint = if (isHubExpanded) BrandPrimary else TextPrimary,
+                    modifier = Modifier
+                        .size(27.dp)
+                        .rotate(hubRotation)
+                )
+                if (unreadCount > 0 && !isHubExpanded) {
+                    Box(
                         modifier = Modifier
-                            .size(15.dp)
-                            .rotate(hubRotation)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = if (isHubExpanded) "CLOSE" else "DESK",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.0.sp,
-                        color = if (isHubExpanded) TextPrimary else Color(0xFF041210)
+                            .align(Alignment.TopEnd)
+                            .padding(top = 8.dp, end = 8.dp)
+                            .size(7.dp)
+                            .background(NeonRed, CircleShape)
                     )
                 }
             }
 
-            // Right: Unified Alerts (History + Rules)
-            MinimalDockTabButton(
-                label = if (activeRuleCount > 0) "알림·$activeRuleCount" else "알림",
-                icon = Icons.Filled.Notifications,
-                selected = isAlertsSelected && !isHubExpanded,
-                badgeCount = unreadCount,
-                onClick = onSelectAlerts,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("nav_item_alerts")
-            )
-        }
-    }
-}
-
-@Composable
-private fun MinimalDockTabButton(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    badgeCount: Int = 0,
-    modifier: Modifier = Modifier
-) {
-    val tint = if (selected) BrandPrimary else TextMuted
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp)
-    ) {
-        Box {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(19.dp)
-            )
-            if (badgeCount > 0) {
-                Box(
+            if (refreshCooldownSeconds > 0 && !isHubExpanded) {
+                Text(
+                    text = "${refreshCooldownSeconds}s",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextMuted,
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(7.dp)
-                        .background(NeonRed, CircleShape)
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 18.dp)
                 )
             }
         }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = tint,
-            maxLines = 1
-        )
     }
 }
 
-private data class HubActionSpec(
+private data class HubNavSpec(
     val id: String,
     val title: String,
     val subtitle: String,
+    val badge: String,
+    val isActive: Boolean,
     val icon: ImageVector,
     val accent: Color,
     val onClick: () -> Unit
 )
 
 /**
- * Full Drawing-Animation Consolidated Hub Overlay that blooms from the bottom dock.
- * Draws animated Bezier branch lines from the bottom center hub node to the 2x3 action cards,
- * draws each card's border via PathMeasure, and draws live index sparklines left-to-right.
+ * Unified Gemini Drawing-Animation Navigation Hub.
+ * - Scrim is rendered as a sibling BEHIND the hub content so every card is 100% clickable immediately.
+ * - Includes all 4 equal destinations (시세 홈, 조건식 리스트, 알림·규칙·백테스트, 종목 차트·검색)
+ *   PLUS the Chart & Quote Refresh button with a 30-second cooldown indicator.
  */
 @Composable
 fun DrawingHubOverlay(
     visible: Boolean,
-    isMonitoring: Boolean,
+    activeRouteKey: String, // "market" | "scanner" | "alerts" | "chart"
+    unreadCount: Int,
     activeRuleCount: Int,
+    stockCount: Int,
+    refreshCooldownSeconds: Int,
+    isRefreshing: Boolean,
     marketIndices: List<MarketIndex>,
     onDismiss: () -> Unit,
-    onOpenBacktest: () -> Unit,
+    onOpenMarket: () -> Unit,
     onOpenScanner: () -> Unit,
-    onOpenRuleBuilder: () -> Unit,
-    onOpenRulesList: () -> Unit,
-    onToggleMonitoring: () -> Unit,
-    onRefreshMarket: () -> Unit,
-    onOpenDocs: () -> Unit
+    onOpenAlertsHub: () -> Unit,
+    onOpenChart: () -> Unit,
+    onRefreshChartAndMarket: () -> Unit
 ) {
     val drawProgress = remember { Animatable(0f) }
 
@@ -313,7 +315,7 @@ fun DrawingHubOverlay(
             drawProgress.snapTo(0f)
             drawProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
             )
         } else {
             drawProgress.snapTo(0f)
@@ -322,97 +324,91 @@ fun DrawingHubOverlay(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(180)),
-        exit = fadeOut(tween(150))
+        enter = fadeIn(tween(150)),
+        exit = fadeOut(tween(130))
     ) {
         val progress = drawProgress.value
         val actions = listOf(
-            HubActionSpec(
-                id = "hub_backtest",
-                title = "롱/숏 백테스트",
-                subtitle = "1~20년 전략 검증",
-                icon = Icons.Filled.AutoGraph,
-                accent = NeonCyan,
-                onClick = { onDismiss(); onOpenBacktest() }
+            HubNavSpec(
+                id = "hub_market",
+                title = "시세 홈",
+                subtitle = "트리맵 · 도넛 · 그룹",
+                badge = "${stockCount}종목",
+                isActive = activeRouteKey == "market",
+                icon = Icons.Filled.GridView,
+                accent = NeonGreen,
+                onClick = { onDismiss(); onOpenMarket() }
             ),
-            HubActionSpec(
+            HubNavSpec(
                 id = "hub_scanner",
-                title = "조건 스캐너",
-                subtitle = "RSI·이평·파동 포착",
+                title = "조건식 리스트",
+                subtitle = "AND 체크리스트 필터",
+                badge = "AND 필터",
+                isActive = activeRouteKey == "scanner",
                 icon = Icons.Filled.Bolt,
                 accent = NeonAmber,
                 onClick = { onDismiss(); onOpenScanner() }
             ),
-            HubActionSpec(
-                id = "hub_new_rule",
-                title = "새 알림 규칙",
-                subtitle = "주식·코인 조건 추가",
+            HubNavSpec(
+                id = "hub_alerts",
+                title = "알림 · 백테스트",
+                subtitle = "Agent 규칙 · 조합 검증",
+                badge = if (unreadCount > 0) "${unreadCount}건" else "규칙 $activeRuleCount",
+                isActive = activeRouteKey == "alerts",
                 icon = Icons.Filled.NotificationsActive,
-                accent = NeonGreen,
-                onClick = { onDismiss(); onOpenRuleBuilder() }
+                accent = NeonCyan,
+                onClick = { onDismiss(); onOpenAlertsHub() }
             ),
-            HubActionSpec(
-                id = "hub_rules_list",
-                title = "감시 규칙 (${activeRuleCount})",
-                subtitle = "규칙 On/Off · 삭제",
-                icon = Icons.AutoMirrored.Filled.ListAlt,
+            HubNavSpec(
+                id = "hub_chart",
+                title = "종목 차트 · 검색",
+                subtitle = "검색 · 관심 ★ · 지표",
+                badge = "차트",
+                isActive = activeRouteKey == "chart",
+                icon = Icons.AutoMirrored.Filled.ShowChart,
                 accent = NeonPurple,
-                onClick = { onDismiss(); onOpenRulesList() }
-            ),
-            HubActionSpec(
-                id = "hub_monitor",
-                title = if (isMonitoring) "감시 일시정지" else "감시 재개",
-                subtitle = if (isMonitoring) "실시간 감시 활성" else "현재 일시정지됨",
-                icon = Icons.Filled.Refresh,
-                accent = if (isMonitoring) BrandPrimary else TextSecondary,
-                onClick = { onToggleMonitoring(); onRefreshMarket() }
-            ),
-            HubActionSpec(
-                id = "hub_docs",
-                title = "아키텍처 명세",
-                subtitle = "엔진·데이터 구조",
-                icon = Icons.Filled.Description,
-                accent = TextPrimary,
-                onClick = { onDismiss(); onOpenDocs() }
+                onClick = { onDismiss(); onOpenChart() }
             )
         )
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.72f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
                 .testTag("drawing_hub_overlay")
         ) {
+            // Sibling Scrim Layer (sits behind hub content so cards never lose touch events)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+            )
+
+            // Interactive Hub Content anchored at BottomCenter
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {}
-                    )
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // 1. Live Index Mini Sparklines drawn via PathMeasure
                 if (marketIndices.isNotEmpty()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .background(ClaySurface)
                             .drawingStrokeBorder(
-                                progress = ((progress - 0.15f) / 0.85f).coerceIn(0f, 1f),
+                                progress = ((progress - 0.1f) / 0.9f).coerceIn(0f, 1f),
                                 color = ClayBorder,
-                                cornerRadius = 6.dp
+                                cornerRadius = 8.dp
                             )
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         marketIndices.take(4).forEach { idx ->
@@ -425,7 +421,7 @@ fun DrawingHubOverlay(
                     }
                 }
 
-                // 2. Consolidated 2x3 Tool Nodes with Drawing Border Reveal
+                // 2. Unified 2x2 Navigation Cards (100% clickable immediately!)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     actions.chunked(2).forEachIndexed { rowIdx, rowItems ->
                         Row(
@@ -434,8 +430,8 @@ fun DrawingHubOverlay(
                         ) {
                             rowItems.forEachIndexed { colIdx, item ->
                                 val order = rowIdx * 2 + colIdx
-                                val nodeStart = order * 0.08f
-                                val localProgress = ((progress - nodeStart) / 0.55f).coerceIn(0f, 1f)
+                                val nodeStart = order * 0.06f
+                                val localProgress = ((progress - nodeStart) / 0.55f).coerceIn(0.25f, 1f)
                                 DrawingHubToolNode(
                                     spec = item,
                                     drawProgress = localProgress,
@@ -446,21 +442,89 @@ fun DrawingHubOverlay(
                     }
                 }
 
-                // 3. Animated Vector Bezier Branch Tree radiating from Bottom Dock Center
+                // 3. Chart & Market Refresh Action Button with 30-Second Cooldown
+                val isOnCooldown = refreshCooldownSeconds > 0
+                val canRefresh = !isOnCooldown && !isRefreshing
+                val cooldownProgress = if (isOnCooldown) (30 - refreshCooldownSeconds) / 30f else 1f
+
+                Surface(
+                    onClick = {
+                        if (canRefresh) {
+                            onRefreshChartAndMarket()
+                        }
+                    },
+                    enabled = canRefresh,
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (canRefresh) ClayMint else ClaySurface,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (canRefresh) BrandPrimary else ClayBorder
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .testTag("hub_refresh_btn")
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (isOnCooldown) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(cooldownProgress.coerceIn(0f, 1f))
+                                    .background(BrandPrimary.copy(alpha = 0.14f))
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = "차트·시세 갱신",
+                                    tint = if (canRefresh) BrandPrimary else TextMuted,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = when {
+                                        isRefreshing -> "차트 · 시세 갱신 중..."
+                                        isOnCooldown -> "차트 · 시세 갱신 대기 (${refreshCooldownSeconds}초)"
+                                        else -> "차트 · 시세 즉시 갱신"
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (canRefresh) BrandPrimary else TextSecondary
+                                )
+                            }
+                            Text(
+                                text = if (isOnCooldown) "쿨타임 30초" else "30s 쿨타임",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (canRefresh) BrandPrimary.copy(alpha = 0.8f) else TextMuted
+                            )
+                        }
+                    }
+                }
+
+                // 4. Radiating Vector Bezier Branch Tree from Center Gemini Icon
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(34.dp)
+                        .height(28.dp)
                 ) {
                     val origin = Offset(size.width * 0.5f, size.height)
                     val targets = listOf(
-                        Offset(size.width * 0.16f, 0f) to NeonCyan,
-                        Offset(size.width * 0.38f, 0f) to NeonGreen,
-                        Offset(size.width * 0.62f, 0f) to NeonAmber,
-                        Offset(size.width * 0.84f, 0f) to NeonPurple
+                        Offset(size.width * 0.14f, 0f) to NeonGreen,
+                        Offset(size.width * 0.37f, 0f) to NeonAmber,
+                        Offset(size.width * 0.63f, 0f) to NeonCyan,
+                        Offset(size.width * 0.86f, 0f) to NeonPurple
                     )
                     targets.forEachIndexed { i, (dst, col) ->
-                        val p = ((progress - i * 0.05f) / 0.65f).coerceIn(0f, 1f)
+                        val p = ((progress - i * 0.04f) / 0.65f).coerceIn(0f, 1f)
                         if (p > 0f) {
                             val branch = Path().apply {
                                 moveTo(origin.x, origin.y)
@@ -476,24 +540,14 @@ fun DrawingHubOverlay(
                             pm.getSegment(0f, pm.length * p, partial, true)
                             drawPath(
                                 path = partial,
-                                color = col.copy(alpha = 0.72f),
+                                color = col.copy(alpha = 0.78f),
                                 style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
                             )
                             val tip = pm.getPosition(pm.length * p)
-                            drawCircle(color = col, radius = 2.6.dp.toPx(), center = tip)
+                            drawCircle(color = col, radius = 2.4.dp.toPx(), center = tip)
                         }
                     }
-                    // Origin glow pulse dot
-                    drawCircle(
-                        color = BrandPrimary.copy(alpha = 0.28f * progress),
-                        radius = 7.dp.toPx(),
-                        center = origin
-                    )
-                    drawCircle(
-                        color = BrandPrimary,
-                        radius = 3.dp.toPx(),
-                        center = origin
-                    )
+                    drawCircle(color = BrandPrimary, radius = 3.dp.toPx(), center = origin)
                 }
             }
         }
@@ -502,57 +556,85 @@ fun DrawingHubOverlay(
 
 @Composable
 private fun DrawingHubToolNode(
-    spec: HubActionSpec,
+    spec: HubNavSpec,
     drawProgress: Float,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        onClick = spec.onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = if (spec.isActive) ClayMint else ClaySurface,
+        border = BorderStroke(
+            width = if (spec.isActive) 1.2.dp else 1.dp,
+            color = if (spec.isActive) BrandPrimary else ClayBorder
+        ),
         modifier = modifier
-            .alpha(drawProgress.coerceIn(0.05f, 1f))
-            .clip(RoundedCornerShape(6.dp))
-            .background(ClaySurface)
+            .alpha(drawProgress.coerceIn(0.4f, 1f))
             .drawingStrokeBorder(
                 progress = drawProgress,
-                color = spec.accent.copy(alpha = 0.65f),
-                cornerRadius = 6.dp,
+                color = spec.accent.copy(alpha = 0.7f),
+                cornerRadius = 8.dp,
                 strokeWidth = 1.dp
             )
-            .clickable(onClick = spec.onClick)
-            .padding(horizontal = 11.dp, vertical = 10.dp)
             .testTag(spec.id)
     ) {
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(spec.accent.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp)
         ) {
-            Icon(
-                imageVector = spec.icon,
-                contentDescription = spec.title,
-                tint = spec.accent,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(9.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = spec.title,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = spec.subtitle,
-                fontSize = 10.5.sp,
-                color = TextMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(spec.accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = spec.icon,
+                    contentDescription = spec.title,
+                    tint = spec.accent,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = spec.title,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (spec.isActive) BrandPrimary else TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(3.dp),
+                        color = if (spec.isActive) BrandPrimary else ClaySurfaceBright
+                    ) {
+                        Text(
+                            text = spec.badge,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (spec.isActive) PriceBadgeInk else TextSecondary,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = spec.subtitle,
+                    fontSize = 10.sp,
+                    color = TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -579,7 +661,7 @@ private fun DrawingIndexMiniItem(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(18.dp)
+                .height(16.dp)
         ) {
             val pts = index.sparkline.takeIf { it.size >= 2 } ?: listOf(1.0, 1.0)
             val minV = pts.minOrNull() ?: 0.0
@@ -613,8 +695,7 @@ private fun DrawingIndexMiniItem(
 }
 
 /**
- * Reusable Drawing-Animated Modal Sheet Overlay used by StockDetailScreen
- * to reveal consolidated Technicals, AI Long/Short, and Alert Rules on demand.
+ * Reusable Drawing-Animated Modal Sheet Overlay used by StockDetailScreen & MarketWatchScreen.
  */
 @Composable
 fun DrawingRevealBottomSheet(
@@ -633,7 +714,7 @@ fun DrawingRevealBottomSheet(
             strokeProgress.snapTo(0f)
             strokeProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing)
             )
         } else {
             strokeProgress.snapTo(0f)
@@ -642,30 +723,34 @@ fun DrawingRevealBottomSheet(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(160)),
-        exit = fadeOut(tween(150))
+        enter = fadeIn(tween(150)),
+        exit = fadeOut(tween(140))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.68f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
                 .testTag(testTag)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.68f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+            )
             AnimatedVisibility(
                 visible = visible,
                 enter = slideInVertically(
                     initialOffsetY = { it / 2 },
-                    animationSpec = tween(260, easing = FastOutSlowInEasing)
-                ) + fadeIn(tween(180)),
+                    animationSpec = tween(240, easing = FastOutSlowInEasing)
+                ) + fadeIn(tween(160)),
                 exit = slideOutVertically(
                     targetOffsetY = { it / 2 },
-                    animationSpec = tween(180)
-                ) + fadeOut(tween(140)),
+                    animationSpec = tween(160)
+                ) + fadeOut(tween(120)),
                 modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 Column(
@@ -674,14 +759,8 @@ fun DrawingRevealBottomSheet(
                         .heightIn(max = 620.dp)
                         .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                         .background(ClayCanvas)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        )
                         .windowInsetsPadding(WindowInsets.navigationBars)
                 ) {
-                    // Animated Drawing Accent Line sweeping from center outward along top edge
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -698,7 +777,6 @@ fun DrawingRevealBottomSheet(
                         )
                     }
 
-                    // Sheet Drag Handle + Header
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()

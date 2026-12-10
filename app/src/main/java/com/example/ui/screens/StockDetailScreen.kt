@@ -2,35 +2,47 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AutoGraph
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,9 +65,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,6 +80,7 @@ import com.example.ai.LongShortAgentState
 import com.example.ai.LongShortRecommendation
 import com.example.ai.RecommendedPosition
 import com.example.ai.StrategyContextOption
+import com.example.data.FavoriteGroup
 import com.example.data.StockDataManager
 import com.example.engine.TradeSide
 import com.example.model.AlertRule
@@ -72,8 +89,10 @@ import com.example.model.ChartTimeframe
 import com.example.model.Stock
 import com.example.model.formatAssetDelta
 import com.example.model.formatAssetPrice
+import com.example.ui.components.AssetReturnHistoryCard
 import com.example.ui.components.CandlestickChart
 import com.example.ui.components.DrawingRevealBottomSheet
+import com.example.ui.components.GroupManagerSheetContent
 import com.example.ui.components.GrowwAiLongShortSheetContent
 import com.example.ui.components.GrowwTechnicalsOverviewTab
 import com.example.ui.components.QuickOrderBottomSheet
@@ -102,7 +121,10 @@ private enum class DetailDrawerSheet {
     NONE,
     TECHNICALS,
     AI_LONG_SHORT,
-    ALERTS
+    ALERTS,
+    FAVORITE_GROUPS,
+    GROUP_MANAGER,
+    RETURN_HISTORY
 }
 
 /**
@@ -116,8 +138,19 @@ private enum class DetailDrawerSheet {
 @Composable
 fun StockDetailScreen(
     stock: Stock,
+    allStocks: List<Stock> = emptyList(),
     dataManager: StockDataManager,
     activeRulesForStock: List<AlertRule>,
+    favoriteGroups: List<FavoriteGroup> = emptyList(),
+    activeConditionLabels: List<String> = emptyList(),
+    onSwitchStock: (Stock) -> Unit = {},
+    onSearchRemoteStock: suspend (String) -> List<Stock> = { emptyList() },
+    onToggleStockInGroup: (groupId: String, symbol: String) -> Unit = { _, _ -> },
+    onCreateGroupWithStock: (name: String, symbol: String) -> Unit = { _, _ -> },
+    onRenameGroup: (String, String) -> Unit = { _, _ -> },
+    onCycleGroupColor: (String) -> Unit = {},
+    onMoveGroup: (String, Int) -> Unit = { _, _ -> },
+    onDeleteGroup: (String) -> Unit = {},
     onToggleRule: (Long, Boolean) -> Unit,
     onDeleteRule: (Long) -> Unit,
     onAddAlert: () -> Unit,
@@ -133,7 +166,32 @@ fun StockDetailScreen(
     var customDays by remember { mutableIntStateOf(3) }
     var activeSheet by remember { mutableStateOf(DetailDrawerSheet.NONE) }
     var showQuickOrderSheet by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var remoteResults by remember { mutableStateOf<List<Stock>>(emptyList()) }
+    var isSearchingRemote by remember { mutableStateOf(false) }
+    var newFolderInput by remember { mutableStateOf("") }
     val coroutineScope = rememberCoroutineScope()
+
+    val memberGroups = remember(favoriteGroups, stock.symbol) {
+        favoriteGroups.filter { stock.symbol in it.symbols }
+    }
+    val localMatches = remember(searchQuery, allStocks) {
+        if (searchQuery.isBlank()) emptyList() else dataManager.filterLocalStocks(searchQuery)
+    }
+    val combinedSearchMatches = remember(localMatches, remoteResults) {
+        (localMatches + remoteResults).distinctBy { it.symbol }
+    }
+
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.trim().length >= 2 && localMatches.isEmpty()) {
+            isSearchingRemote = true
+            remoteResults = runCatching { onSearchRemoteStock(searchQuery.trim()) }.getOrDefault(emptyList())
+            isSearchingRemote = false
+        } else if (searchQuery.isBlank()) {
+            remoteResults = emptyList()
+            isSearchingRemote = false
+        }
+    }
 
     val candleVersion by dataManager.candleVersion.collectAsStateWithLifecycle()
     val isCandleLoading by dataManager.isCandleLoading.collectAsStateWithLifecycle()
@@ -228,16 +286,36 @@ fun StockDetailScreen(
                             }
                         },
                         actions = {
-                            IconButton(
-                                onClick = onToggleFavorite,
-                                modifier = Modifier.testTag("detail_fav_btn")
+                            Surface(
+                                onClick = { activeSheet = DetailDrawerSheet.FAVORITE_GROUPS },
+                                shape = RoundedCornerShape(4.dp),
+                                color = if (memberGroups.isNotEmpty() || stock.isFavorite) AccentGold.copy(alpha = 0.14f) else ClaySurface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (memberGroups.isNotEmpty() || stock.isFavorite) AccentGold.copy(alpha = 0.65f) else ClayBorder
+                                ),
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .testTag("detail_fav_btn")
                             ) {
-                                Icon(
-                                    imageVector = if (stock.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                    contentDescription = "관심종목",
-                                    tint = if (stock.isFavorite) AccentGold else TextMuted,
-                                    modifier = Modifier.size(19.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (memberGroups.isNotEmpty() || stock.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                        contentDescription = "관심 그룹",
+                                        tint = if (memberGroups.isNotEmpty() || stock.isFavorite) AccentGold else TextMuted,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = if (memberGroups.isNotEmpty()) "관심(${memberGroups.size})" else "관심",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (memberGroups.isNotEmpty() || stock.isFavorite) AccentGold else TextSecondary
+                                    )
+                                }
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -245,31 +323,193 @@ fun StockDetailScreen(
                             titleContentColor = TextPrimary
                         )
                     )
+
+                    // Top Stock Search Bar (Unclipped BasicTextField; works for Microsoft, MSFT, 한글/영문)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ClayCanvas)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 36.dp)
+                                .background(ClaySurface, RoundedCornerShape(5.dp))
+                                .border(
+                                    1.dp,
+                                    if (searchQuery.isNotBlank()) BrandPrimary.copy(alpha = 0.6f) else ClayBorder,
+                                    RoundedCornerShape(5.dp)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = "종목 검색",
+                                tint = TextMuted,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = "종목 검색 (예: microsoft, NVDA, 삼성전자, BTC)...",
+                                        fontSize = 12.sp,
+                                        color = TextMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        color = TextPrimary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    cursorBrush = SolidColor(BrandPrimary),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(
+                                        onSearch = {
+                                            combinedSearchMatches.firstOrNull()?.let { picked ->
+                                                searchQuery = ""
+                                                onSwitchStock(picked)
+                                            }
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("chart_top_search_input")
+                                )
+                            }
+                            if (isSearchingRemote) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 1.6.dp,
+                                    color = BrandPrimary
+                                )
+                            } else if (searchQuery.isNotEmpty()) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "지우기",
+                                    tint = TextMuted,
+                                    modifier = Modifier
+                                        .size(15.dp)
+                                        .clickable { searchQuery = "" }
+                                )
+                            }
+                        }
+
+                        // Instant Search Dropdown Results
+                        if (searchQuery.isNotBlank()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                                    .background(ClayCanvasDeep, RoundedCornerShape(5.dp))
+                                    .border(1.dp, ClayBorder, RoundedCornerShape(5.dp))
+                                    .testTag("chart_search_results")
+                            ) {
+                                if (combinedSearchMatches.isEmpty() && !isSearchingRemote) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                coroutineScope.launch {
+                                                    isSearchingRemote = true
+                                                    remoteResults = runCatching { onSearchRemoteStock(searchQuery.trim()) }.getOrDefault(emptyList())
+                                                    isSearchingRemote = false
+                                                }
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "'$searchQuery' 원격 시세 검색 시도 ›",
+                                            fontSize = 11.5.sp,
+                                            color = BrandPrimary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                } else {
+                                    combinedSearchMatches.take(6).forEachIndexed { idx, candidate ->
+                                        if (idx > 0) HorizontalDivider(thickness = 0.5.dp, color = ClayBorder)
+                                        val cDelta = if (candidate.changeRate >= 0) NeonGreen else NeonRed
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    searchQuery = ""
+                                                    remoteResults = emptyList()
+                                                    onSwitchStock(candidate)
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                                .testTag("chart_search_item_${candidate.symbol}"),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = candidate.name,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = TextPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "${candidate.symbol} · ${candidate.market.name}",
+                                                    fontSize = 10.sp,
+                                                    color = TextMuted
+                                                )
+                                            }
+                                            Column(horizontalAlignment = Alignment.End) {
+                                                Text(
+                                                    text = formatAssetPrice(candidate.currentPrice, candidate.market),
+                                                    style = TabularRateBadge.copy(fontSize = 11.5.sp),
+                                                    color = TextPrimary
+                                                )
+                                                Text(
+                                                    text = "${if (candidate.changeRate >= 0) "+" else ""}${"%.2f".format(candidate.changeRate)}%",
+                                                    style = TabularRateBadge.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+                                                    color = cDelta
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     HorizontalDivider(thickness = 1.dp, color = ClayBorder)
                 }
             },
             bottomBar = {
-                // Sharp Architectural 4-Action Execution Footer Dock
+                // Sharp Architectural 4-Action Chart Footer Bar (sits cleanly above single Gemini Dock)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(ClayCanvasDeep)
-                        .windowInsetsPadding(WindowInsets.navigationBars)
                 ) {
                     HorizontalDivider(thickness = 1.dp, color = ClayBorder)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ExecutionDockButton(
-                            label = if (activeRulesForStock.isNotEmpty()) "알림·${activeRulesForStock.size}" else "알림",
-                            icon = Icons.Filled.Notifications,
-                            selected = activeSheet == DetailDrawerSheet.ALERTS,
-                            onClick = { activeSheet = DetailDrawerSheet.ALERTS },
-                            modifier = Modifier.testTag("cta_add_alert_btn")
+                            label = "추가정보%",
+                            icon = Icons.Filled.ShowChart,
+                            selected = activeSheet == DetailDrawerSheet.RETURN_HISTORY,
+                            onClick = { activeSheet = DetailDrawerSheet.RETURN_HISTORY },
+                            modifier = Modifier.testTag("cta_return_history_btn")
                         )
 
                         ExecutionDockButton(
@@ -287,24 +527,24 @@ fun StockDetailScreen(
                             color = BrandPrimary,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(39.dp)
+                                .height(38.dp)
                                 .testTag("cta_open_ai_sheet_btn")
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(horizontal = 10.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Tune,
                                     contentDescription = null,
                                     tint = Color(0xFF041210),
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
-                                Spacer(modifier = Modifier.width(5.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "롱/숏 전략",
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color(0xFF041210),
                                     maxLines = 1
@@ -351,7 +591,7 @@ fun StockDetailScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
                         Text(
-                            text = "${stock.market.name} DESK",
+                            text = stock.market.name,
                             style = DeskMicroLabel,
                             color = TextMuted
                         )
@@ -450,6 +690,43 @@ fun StockDetailScreen(
 
                 HorizontalDivider(thickness = 1.dp, color = ClayBorder)
 
+                // 2.5 Active Condition Indicator Badges (when launched from Condition List)
+                if (activeConditionLabels.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(BrandPrimary.copy(alpha = 0.08f))
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .testTag("active_condition_indicator_strip"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "충족 지표",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = BrandPrimary
+                        )
+                        activeConditionLabels.forEach { badge ->
+                            Surface(
+                                shape = RoundedCornerShape(3.dp),
+                                color = ClayCanvasDeep,
+                                border = BorderStroke(1.dp, BrandPrimary.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = "✓ $badge",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimary,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(thickness = 1.dp, color = ClayBorder)
+                }
+
                 // 3. Dominant Candlestick + Elliott Wave Chart (Centerpiece of Design)
                 Box(
                     modifier = Modifier
@@ -477,10 +754,10 @@ fun StockDetailScreen(
             }
         }
 
-        // Drawing-Animated Sheet 1: Full Technicals Desk (25-bar Drawing Gauge + Indicators + Pivot S&R + Last 5 Bars)
+        // Drawing-Animated Sheet 1: Technicals Overview (25-bar Drawing Gauge + Indicators + Pivot S&R + Last 5 Bars)
         DrawingRevealBottomSheet(
             visible = activeSheet == DetailDrawerSheet.TECHNICALS,
-            title = "${stock.name} · TECHNICAL DESK",
+            title = "${stock.name} · 기술적 지표",
             subtitle = "${selectedTimeframe.label} · 지표 · 피벗 지지/저항 · 최근 5봉 거래량",
             accentColor = BrandPrimary,
             onDismiss = { activeSheet = DetailDrawerSheet.NONE },
@@ -615,6 +892,261 @@ fun StockDetailScreen(
                     }
                 }
             }
+        }
+
+        // Drawing-Animated Sheet 4: Favorite Folder Assignment + Quick Create + Delete
+        DrawingRevealBottomSheet(
+            visible = activeSheet == DetailDrawerSheet.FAVORITE_GROUPS,
+            title = "${stock.name} · 관심 그룹(폴더)",
+            subtitle = "체크한 폴더는 시세 홈 상단 그룹에서 바로 모아볼 수 있습니다",
+            accentColor = AccentGold,
+            onDismiss = { activeSheet = DetailDrawerSheet.NONE },
+            testTag = "sheet_favorite_groups"
+        ) {
+            // Basic star toggle
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ClaySurface, RoundedCornerShape(5.dp))
+                    .border(1.dp, ClayBorder, RoundedCornerShape(5.dp))
+                    .clickable { onToggleFavorite() }
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (stock.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                        contentDescription = null,
+                        tint = if (stock.isFavorite) AccentGold else TextMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "기본 즐겨찾기(★)",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                }
+                Text(
+                    text = if (stock.isFavorite) "등록됨" else "미등록",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (stock.isFavorite) AccentGold else TextMuted
+                )
+            }
+
+            // Folder checklist
+            favoriteGroups.forEach { group ->
+                val isMember = stock.symbol in group.symbols
+                val gColor = Color(group.colorHex.toInt())
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (isMember) gColor.copy(alpha = 0.12f) else ClaySurface,
+                            RoundedCornerShape(5.dp)
+                        )
+                        .border(
+                            1.dp,
+                            if (isMember) gColor.copy(alpha = 0.65f) else ClayBorder,
+                            RoundedCornerShape(5.dp)
+                        )
+                        .clickable { onToggleStockInGroup(group.id, stock.symbol) }
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .testTag("fav_folder_row_${group.id}"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .background(
+                                    if (isMember) gColor else Color.Transparent,
+                                    RoundedCornerShape(3.dp)
+                                )
+                                .border(1.dp, if (isMember) gColor else TextMuted, RoundedCornerShape(3.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isMember) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = Color(0xFF041210),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(gColor)
+                        )
+                        Text(
+                            text = group.name,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${group.symbols.size}",
+                            style = TabularRateBadge.copy(fontSize = 10.5.sp),
+                            color = TextMuted
+                        )
+                    }
+
+                    Icon(
+                        imageVector = Icons.Filled.DeleteOutline,
+                        contentDescription = "그룹 삭제",
+                        tint = NeonRed.copy(alpha = 0.85f),
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clickable { onDeleteGroup(group.id) }
+                    )
+                }
+            }
+
+            // Quick new folder + add stock
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 36.dp)
+                        .background(ClaySurface, RoundedCornerShape(4.dp))
+                        .border(1.dp, ClayBorder, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (newFolderInput.isEmpty()) {
+                        Text(
+                            text = "새 관심 폴더 이름...",
+                            fontSize = 11.5.sp,
+                            color = TextMuted
+                        )
+                    }
+                    BasicTextField(
+                        value = newFolderInput,
+                        onValueChange = { newFolderInput = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = TextPrimary, fontSize = 12.sp),
+                        cursorBrush = SolidColor(AccentGold),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Surface(
+                    onClick = {
+                        if (newFolderInput.isNotBlank()) {
+                            onCreateGroupWithStock(newFolderInput.trim(), stock.symbol)
+                            newFolderInput = ""
+                        }
+                    },
+                    shape = RoundedCornerShape(4.dp),
+                    color = AccentGold,
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = Color(0xFF041210),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "폴더 추가",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF041210)
+                        )
+                    }
+                }
+            }
+
+            // Open Full Group Manager
+            Surface(
+                onClick = { activeSheet = DetailDrawerSheet.GROUP_MANAGER },
+                shape = RoundedCornerShape(4.dp),
+                color = ClaySurface,
+                border = BorderStroke(1.dp, ClayBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = null,
+                        tint = TextSecondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "전체 관심 그룹 관리 (이름 변경 · 순서 · 삭제)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                }
+            }
+        }
+
+        // Drawing-Animated Sheet 5: Full Group Manager
+        DrawingRevealBottomSheet(
+            visible = activeSheet == DetailDrawerSheet.GROUP_MANAGER,
+            title = "관심 그룹 관리",
+            subtitle = "그룹 추가 · 이름 변경 · 색상 · 순서 · 구성 종목 편집 · 삭제",
+            accentColor = BrandPrimary,
+            onDismiss = { activeSheet = DetailDrawerSheet.NONE },
+            testTag = "sheet_detail_group_manager"
+        ) {
+            GroupManagerSheetContent(
+                groups = favoriteGroups,
+                allStocks = allStocks,
+                onCreateGroup = { name -> onCreateGroupWithStock(name, stock.symbol) },
+                onRenameGroup = onRenameGroup,
+                onCycleColor = onCycleGroupColor,
+                onMoveGroup = onMoveGroup,
+                onToggleStockInGroup = onToggleStockInGroup,
+                onDeleteGroup = onDeleteGroup
+            )
+        }
+
+        // Drawing-Animated Sheet 6: Stock Asset Return % History (일/주/월/년)
+        DrawingRevealBottomSheet(
+            visible = activeSheet == DetailDrawerSheet.RETURN_HISTORY,
+            title = "${stock.name} · 기간별 수익률 히스토리",
+            subtitle = "일별 · 주별 · 월별 · 년별 변화(%) 드로잉 차트",
+            accentColor = BrandPrimary,
+            onDismiss = { activeSheet = DetailDrawerSheet.NONE },
+            testTag = "sheet_stock_return_history"
+        ) {
+            AssetReturnHistoryCard(
+                stocks = allStocks.ifEmpty { listOf(stock) },
+                groups = favoriteGroups,
+                selectedGroupId = "ALL",
+                onSelectGroup = {},
+                fixedStock = stock
+            )
         }
     }
 
