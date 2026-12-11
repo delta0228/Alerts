@@ -65,8 +65,11 @@ import com.example.data.FavoriteGroupStore
 import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.theme.AccentGold
+import com.example.ui.theme.AppDesignTokens
 import com.example.ui.theme.GlacialFrostLine
+import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.LocalExpressivePalette
+import com.example.ui.theme.themedSurfaceCard
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
 import com.example.ui.theme.ClayCanvas
@@ -123,15 +126,14 @@ private data class TilePalette(
     val text: Color
 )
 
-// Glacial Nordic Treemap Palette (Glacier Ice Blues vs Volcanic Basalt-Rust)
-private fun resolveTreemapPalette(changeRate: Double): TilePalette = when {
-    changeRate >= 4.5 -> TilePalette(Color(0xFF2B5B6E), Color(0xFF9ED2E6), Color(0xFFEAF6FA), Color.White)
-    changeRate >= 2.0 -> TilePalette(Color(0xFF1F4250), Color(0xFF568EA3), Color(0xFFB5E0F0), Color.White)
-    changeRate > 0.2 -> TilePalette(Color(0xFF162C35), Color(0xFF335563), Color(0xFF9ED2E6), Color(0xFFEAF3F7))
-    changeRate >= -0.8 -> TilePalette(Color(0xFF151C21), Color(0xFF2B373E), Color(0xFFB2C1C8), Color(0xFFE5EEF2))
-    changeRate >= -3.5 -> TilePalette(Color(0xFF2D1C20), Color(0xFF523338), Color(0xFFDF9494), Color(0xFFF4EFEF))
-    changeRate >= -5.2 -> TilePalette(Color(0xFF3D2126), Color(0xFF703A41), Color(0xFFE8A4A4), Color.White)
-    else -> TilePalette(Color(0xFF4F242B), Color(0xFF9C4D56), Color(0xFFF2C2C5), Color.White)
+private fun resolveTreemapPalette(changeRate: Double, t: AppDesignTokens): TilePalette = when {
+    changeRate >= 4.5 -> TilePalette(t.treemapUpStrongBg, t.signalUp, t.textPrimary, t.textPrimary)
+    changeRate >= 2.0 -> TilePalette(t.treemapUpMidBg, t.signalUp.copy(alpha = 0.72f), t.signalUp, t.textPrimary)
+    changeRate > 0.2 -> TilePalette(t.treemapUpSoftBg, t.signalUp.copy(alpha = 0.44f), t.signalUp, t.textPrimary)
+    changeRate >= -0.8 -> TilePalette(t.treemapFlatBg, t.border, t.textSecondary, t.textPrimary)
+    changeRate >= -3.5 -> TilePalette(t.treemapDownSoftBg, t.treemapDownBorder, t.treemapDownText, t.textPrimary)
+    changeRate >= -5.2 -> TilePalette(t.treemapDownMidBg, t.treemapDownBorder, t.treemapDownText, t.textPrimary)
+    else -> TilePalette(t.treemapDownStrongBg, t.signalDown.copy(alpha = 0.65f), t.treemapDownText, t.textPrimary)
 }
 
 private fun stockBaseWeight(stock: Stock): Double {
@@ -245,13 +247,14 @@ fun SquarifiedTreemapView(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val tokens = LocalAppTokens.current
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFF050707))
-            .border(1.dp, ClayBorder, RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(tokens.controlRadius + 2.dp))
+            .background(tokens.canvasDeep)
+            .border(tokens.borderWidth, tokens.border, RoundedCornerShape(tokens.controlRadius + 2.dp))
             .testTag("market_treemap_box")
     ) {
         if (stocks.isEmpty()) {
@@ -284,9 +287,10 @@ fun SquarifiedTreemapView(
             val twDp = with(density) { twPx.toDp() }
             val thDp = with(density) { thPx.toDp() }
             val areaDp = twDp.value * thDp.value
-            val pal = resolveTreemapPalette(tile.stock.changeRate)
+            val pal = resolveTreemapPalette(tile.stock.changeRate, tokens)
             val isFav = tile.stock.symbol in favoriteSymbols || tile.stock.isFavorite
             val pctText = "%+.2f%%".format(tile.stock.changeRate)
+            val tileCorner = if (tokens.isGlassStyle) 8.dp else 3.dp
 
             Box(
                 modifier = Modifier
@@ -297,9 +301,9 @@ fun SquarifiedTreemapView(
                         )
                     }
                     .size(width = twDp, height = thDp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(tileCorner))
                     .background(pal.bg)
-                    .border(1.dp, pal.border, RoundedCornerShape(3.dp))
+                    .border(tokens.borderWidth, pal.border, RoundedCornerShape(tileCorner))
                     .clickable { onSelectStock(tile.stock) }
                     .padding(
                         horizontal = if (areaDp > 4500f) 6.dp else 4.dp,
@@ -335,7 +339,11 @@ fun SquarifiedTreemapView(
                                     )
                                 }
                                 if (isFav) {
-                                    Text("★", fontSize = 9.5.sp, color = AccentGold)
+                                    Text(
+                                        text = if (tokens.isGlassStyle) "★" else "△",
+                                        fontSize = 9.5.sp,
+                                        color = tokens.signalFavorite
+                                    )
                                 }
                             }
                             Column {
@@ -377,7 +385,11 @@ fun SquarifiedTreemapView(
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (isFav) {
-                                    Text("★", fontSize = 8.sp, color = AccentGold)
+                                    Text(
+                                        text = if (tokens.isGlassStyle) "★" else "△",
+                                        fontSize = 8.sp,
+                                        color = tokens.signalFavorite
+                                    )
                                 }
                             }
                             Text(
@@ -430,27 +442,19 @@ fun PortfolioDonutCard(
     modifier: Modifier = Modifier
 ) {
     val pal = LocalExpressivePalette.current
+    val tokens = LocalAppTokens.current
     val sweepAnim = remember { Animatable(0f) }
     LaunchedEffect(title, stocks.size) {
         sweepAnim.snapTo(0f)
         sweepAnim.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
     }
 
-    val palette = remember(pal.id) {
-        listOf(
-            Color(0xFFEAF3F7),
-            Color(0xFF9ED2E6),
-            Color(0xFF7FA0AE),
-            Color(0xFFD6C7A1),
-            Color(0xFFD88888),
-            Color(0xFF566E7A)
-        )
-    }
+    val palette = tokens.donutSlices
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .glacialCard(cornerRadius = 10.dp)
+            .themedSurfaceCard()
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -465,29 +469,29 @@ fun PortfolioDonutCard(
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.0.sp,
-                    color = pal.accentPrimary
+                    color = tokens.accentSecondary
                 )
                 Text(
                     text = title,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = pal.textMain,
+                    color = tokens.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Surface(
                 onClick = onToggleExtraInfo,
-                shape = RoundedCornerShape(14.dp),
-                color = if (isExtraInfoOpen) pal.accentPrimary else pal.accentPrimary.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, pal.accentPrimary),
+                shape = RoundedCornerShape(tokens.controlRadius),
+                color = if (isExtraInfoOpen) tokens.accent else tokens.accentTint,
+                border = BorderStroke(tokens.borderWidth, tokens.borderHighlight),
                 modifier = Modifier.testTag("toggle_extra_info_btn")
             ) {
                 Text(
                     text = if (isExtraInfoOpen) "추가정보 닫기" else "추가정보 · % 히스토리",
                     fontSize = 10.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isExtraInfoOpen) pal.accentPrimaryInk else pal.accentPrimary,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isExtraInfoOpen) tokens.accentInk else tokens.textPrimary,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 )
             }
@@ -519,7 +523,7 @@ fun PortfolioDonutCard(
                 )
             }
             if (restWeight > 0.0) {
-                add(Triple(null, (restWeight / totalW * 100.0), Color(0xFF3B4745)))
+                add(Triple(null, (restWeight / totalW * 100.0), tokens.surfaceElevated))
             }
         }
 
@@ -744,14 +748,14 @@ fun AssetReturnHistoryCard(
         curveProgress.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
     }
 
-    val pal = LocalExpressivePalette.current
+    val tokens = LocalAppTokens.current
     val lastCum = series.lastOrNull()?.cumulativePct ?: 0.0
-    val lineCol = if (lastCum >= 0.0) pal.positive else pal.negative
+    val lineCol = if (lastCum >= 0.0) tokens.signalUp else tokens.signalDown
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .glacialCard(cornerRadius = 10.dp, highlighted = true)
+            .themedSurfaceCard(highlighted = true)
             .padding(14.dp)
             .testTag("asset_return_history_card"),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1004,13 +1008,14 @@ fun GroupManagerSheetContent(
     onToggleStockInGroup: (String, String) -> Unit,
     onDeleteGroup: (String) -> Unit
 ) {
+    val tokens = LocalAppTokens.current
     var newGroupName by remember { mutableStateOf("") }
     var editingGroupId by remember { mutableStateOf<String?>(null) }
     var editingNameText by remember { mutableStateOf("") }
     var expandedMembersGroupId by remember { mutableStateOf<String?>(null) }
     var confirmDeleteGroupId by remember { mutableStateOf<String?>(null) }
 
-    // Create new group input bar (unclipped BasicTextField)
+    // Create new group input bar (inherits Global AppDesignTokens surface style)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1020,21 +1025,21 @@ fun GroupManagerSheetContent(
             modifier = Modifier
                 .weight(1f)
                 .defaultMinSize(minHeight = 42.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(ClaySurfaceRecessed)
-                .border(1.dp, ClayBorder, RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(tokens.controlRadius))
+                .background(tokens.surfaceRecessed)
+                .border(tokens.borderWidth, tokens.border, RoundedCornerShape(tokens.controlRadius))
                 .padding(horizontal = 10.dp, vertical = 10.dp)
         ) {
             BasicTextField(
                 value = newGroupName,
                 onValueChange = { newGroupName = it },
                 singleLine = true,
-                textStyle = TextStyle(color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                cursorBrush = SolidColor(BrandPrimary),
+                textStyle = TextStyle(color = tokens.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                cursorBrush = SolidColor(tokens.accentSecondary),
                 modifier = Modifier.fillMaxWidth().testTag("group_mgr_new_input"),
                 decorationBox = { inner ->
                     if (newGroupName.isEmpty()) {
-                        Text("새 관심 그룹(폴더) 이름...", fontSize = 11.5.sp, color = TextMuted)
+                        Text("새 관심 그룹(폴더) 이름...", fontSize = 11.5.sp, color = tokens.textMuted)
                     }
                     inner()
                 }
@@ -1047,15 +1052,15 @@ fun GroupManagerSheetContent(
                     newGroupName = ""
                 }
             },
-            shape = RoundedCornerShape(6.dp),
-            color = BrandPrimary,
+            shape = RoundedCornerShape(tokens.controlRadius),
+            color = tokens.accent,
             modifier = Modifier.testTag("group_mgr_create_btn")
         ) {
             Text(
                 text = "+ 생성",
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = PriceBadgeInk,
+                color = tokens.accentInk,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp)
             )
         }
@@ -1079,9 +1084,7 @@ fun GroupManagerSheetContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(ClaySurface)
-                    .border(1.dp, ClayBorder, RoundedCornerShape(8.dp))
+                    .themedSurfaceCard(cornerRadius = tokens.cardRadius)
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {

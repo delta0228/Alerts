@@ -72,8 +72,8 @@ object ExpressivePalettes {
         textMain = Color(0xFFF1F6F8),
         textSub = Color(0xFFB2C1C8),
         textMuted = Color(0xFF72848D),
-        positive = Color(0xFF9ED2E6),
-        negative = Color(0xFFD87A7A)
+        positive = Color(0xFFA5F3FC),
+        negative = Color(0xFF7B8E9A)
     )
 
     val CoralViolet = ExpressivePaletteTokens(
@@ -92,8 +92,8 @@ object ExpressivePalettes {
         textMain = Color(0xFFF0F5F8),
         textSub = Color(0xFFA8BAC4),
         textMuted = Color(0xFF6B7E88),
-        positive = Color(0xFFA6D8E8),
-        negative = Color(0xFFD98080)
+        positive = Color(0xFFA5F3FC),
+        negative = Color(0xFF788B97)
     )
 
     val CyanMagenta = ExpressivePaletteTokens(
@@ -112,8 +112,8 @@ object ExpressivePalettes {
         textMain = Color(0xFFF3F9FB),
         textSub = Color(0xFFB0C6CE),
         textMuted = Color(0xFF6E8690),
-        positive = Color(0xFF9EDBF0),
-        negative = Color(0xFFD97E84)
+        positive = Color(0xFFBDF7FF),
+        negative = Color(0xFF7D929E)
     )
 
     fun of(id: ExpressivePaletteId): ExpressivePaletteTokens = when (id) {

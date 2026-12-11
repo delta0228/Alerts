@@ -74,6 +74,8 @@ import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.components.DrawingBranchConnector
 import com.example.ui.components.glacialCard
+import com.example.ui.theme.LocalAppTokens
+import com.example.ui.theme.themedSurfaceCard
 import com.example.ui.theme.GlacialFrostLine
 import com.example.ui.theme.GlacialMicroMono
 import com.example.ui.theme.GlacialWideSubtitle
@@ -374,9 +376,7 @@ fun ConditionScannerScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF0B1010))
-                            .border(1.dp, BrandPrimary.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                            .themedSurfaceCard(highlighted = true)
                     ) {
                         // Checklist Toolbar + '+' Add Condition Button
                         Row(

@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.MarketIndex
+import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.GlacialFrostLine
 import com.example.ui.theme.GlacialMicroMono
 import com.example.ui.theme.ExpressivePaletteId
@@ -479,7 +480,7 @@ fun DrawingHubOverlay(
                 badge = "차트",
                 isActive = activeRouteKey == "chart",
                 icon = Icons.AutoMirrored.Filled.ShowChart,
-                accent = Color(0xFFD6C7A1),
+                accent = GlacialFrostLine.copy(alpha = 0.78f),
                 onClick = { onDismiss(); onOpenChart() }
             )
         )
@@ -684,7 +685,7 @@ fun DrawingHubOverlay(
                         GlacialFrostLine,
                         pal.positive,
                         pal.accentSecondary,
-                        Color(0xFFD6C7A1)
+                        GlacialFrostLine.copy(alpha = 0.62f)
                     )
 
                     targets.forEachIndexed { idx, xRatio ->
@@ -880,6 +881,7 @@ fun DrawingRevealBottomSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val pal = LocalExpressivePalette.current
+    val tokens = LocalAppTokens.current
     val strokeProgress = remember { Animatable(0f) }
 
     LaunchedEffect(visible, title) {
@@ -907,7 +909,7 @@ fun DrawingRevealBottomSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.80f))
+                    .background(tokens.overlayScrim)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -930,9 +932,13 @@ fun DrawingRevealBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 620.dp)
-                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        .background(pal.bgVoid.copy(alpha = 0.96f))
-                        .border(1.dp, pal.borderLuminous, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .clip(RoundedCornerShape(topStart = tokens.sheetRadius, topEnd = tokens.sheetRadius))
+                        .background(tokens.sheetBg)
+                        .border(
+                            tokens.borderWidth,
+                            tokens.border,
+                            RoundedCornerShape(topStart = tokens.sheetRadius, topEnd = tokens.sheetRadius)
+                        )
                         .windowInsetsPadding(WindowInsets.navigationBars)
                 ) {
                     Canvas(
@@ -1010,7 +1016,7 @@ fun DrawingRevealBottomSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 84.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         content = content
                     )

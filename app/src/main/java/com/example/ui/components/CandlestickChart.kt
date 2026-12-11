@@ -102,6 +102,9 @@ import com.example.ui.theme.IndicatorMACD
 import com.example.ui.theme.IndicatorRSI
 import com.example.ui.theme.IndicatorSignal
 import com.example.ui.theme.NeonAmber
+import com.example.ui.theme.AppDesignTokens
+import com.example.ui.theme.LocalAppTokens
+import com.example.ui.theme.themedSurfaceCard
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.NeonPurple
@@ -141,6 +144,7 @@ fun CandlestickChart(
 ) {
     val context = LocalContext.current
     val customTypeface = remember(context) { getNotoSansKrTypeface(context) }
+    val tokens = LocalAppTokens.current
 
     var showMA by remember { mutableStateOf(false) }
     var showBollinger by remember { mutableStateOf(false) }
@@ -167,14 +171,12 @@ fun CandlestickChart(
         )
     }
 
-    ClayCard(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("candlestick_chart_container"),
-        cornerRadius = 24.dp,
-        baseColor = ClaySurface,
-        elevation = 8.dp,
-        contentPadding = PaddingValues(14.dp)
+            .themedSurfaceCard()
+            .padding(14.dp)
+            .testTag("candlestick_chart_container")
     ) {
         // 1. Timeframe Pills & Sub-Indicator Pills
         Row(
@@ -441,7 +443,8 @@ fun CandlestickChart(
                     showElliottWave = showElliottWave,
                     elliottResult = elliottWaveResult,
                     scrubIndex = scrubIndex,
-                    customTypeface = customTypeface
+                    customTypeface = customTypeface,
+                    tokens = tokens
                 )
 
                 when (selectedSubIndicator) {
@@ -831,7 +834,8 @@ private fun DrawScope.drawMainCandlestickChart(
     showElliottWave: Boolean,
     elliottResult: ElliottWaveResult,
     scrubIndex: Int?,
-    customTypeface: Typeface?
+    customTypeface: Typeface?,
+    tokens: AppDesignTokens
 ) {
     var minPrice = candles.minOf { it.candle.low }
     var maxPrice = candles.maxOf { it.candle.high }
@@ -924,11 +928,11 @@ private fun DrawScope.drawMainCandlestickChart(
         }
     }
 
-    // Candlesticks
+    // Candlesticks (100% AppDesignTokens semantic candle colors)
     candles.forEachIndexed { i, c ->
         val candle = c.candle
         val x = i * candleWidth + candleWidth / 2f
-        val candleColor = if (candle.isBullish) NeonGreen else NeonRed
+        val candleColor = if (candle.isBullish) tokens.candleUp else tokens.candleDown
 
         val openY = priceToY(candle.open)
         val closeY = priceToY(candle.close)
@@ -952,11 +956,11 @@ private fun DrawScope.drawMainCandlestickChart(
         )
     }
 
-    // Moving Averages
+    // Moving Averages (Token-driven)
     if (showMA) {
-        drawIndicatorLine(candles, candleWidth, { it.indicators.ma5 }, IndicatorMA5, 2.0f) { priceToY(it) }
-        drawIndicatorLine(candles, candleWidth, { it.indicators.ma20 }, IndicatorMA20, 2.2f) { priceToY(it) }
-        drawIndicatorLine(candles, candleWidth, { it.indicators.ma60 }, IndicatorMA60, 2.2f) { priceToY(it) }
+        drawIndicatorLine(candles, candleWidth, { it.indicators.ma5 }, tokens.indicatorMa5, 2.0f) { priceToY(it) }
+        drawIndicatorLine(candles, candleWidth, { it.indicators.ma20 }, tokens.indicatorMa20, 2.2f) { priceToY(it) }
+        drawIndicatorLine(candles, candleWidth, { it.indicators.ma60 }, tokens.indicatorMa60, 2.2f) { priceToY(it) }
     }
 
     // Automatic Elliott Wave Overlay

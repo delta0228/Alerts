@@ -84,6 +84,8 @@ import com.example.model.RuleScope
 import com.example.model.RuleType
 import com.example.model.Stock
 import com.example.ui.components.glacialCard
+import com.example.ui.theme.LocalAppTokens
+import com.example.ui.theme.themedSurfaceCard
 import com.example.ui.theme.GlacialFrostLine
 import com.example.ui.theme.GlacialMicroMono
 import com.example.ui.theme.GlacialWideTitle
@@ -352,10 +354,8 @@ fun RulesBacktestHubScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(ClaySurface)
-                            .border(1.dp, BrandPrimary.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
-                            .padding(12.dp),
+                            .themedSurfaceCard(highlighted = true)
+                            .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
