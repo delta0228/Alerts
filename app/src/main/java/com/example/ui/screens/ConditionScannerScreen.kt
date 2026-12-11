@@ -73,9 +73,11 @@ import com.example.model.RuleType
 import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.components.DrawingBranchConnector
-import com.example.ui.components.KineticHeroHeader
-import com.example.ui.components.luminousGlassCard
-import com.example.ui.components.specularSheenOverlay
+import com.example.ui.components.glacialCard
+import com.example.ui.theme.GlacialFrostLine
+import com.example.ui.theme.GlacialMicroMono
+import com.example.ui.theme.GlacialWideSubtitle
+import com.example.ui.theme.GlacialWideTitle
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
@@ -246,34 +248,60 @@ fun ConditionScannerScreen(
 
     val pal = LocalExpressivePalette.current
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val scrollOffsetApprox = listState.firstVisibleItemIndex * 90 + listState.firstVisibleItemScrollOffset
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Transparent)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("condition_scanner_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // V3 Kinetic Typography Hero Header (reacts to scroll)
-        KineticHeroHeader(
-            badgeText = "ISSUE 09 // KINETIC SCANNER",
-            topLine = "조건의",
-            italicAccentLine = "움직이는 리듬",
-            rightTopLabel = "MATCHED",
-            rightBottomValue = "${matchedEntries.size} 종목 · AND",
-            scrollOffsetPx = scrollOffsetApprox
-        )
+        // Glacial Nordic Wide-Tracked Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "△  GLACIAL SCANNER // 04",
+                    style = GlacialMicroMono.copy(fontSize = 9.sp),
+                    color = GlacialFrostLine.copy(alpha = 0.72f)
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = "CONDITIONS",
+                    style = GlacialWideTitle.copy(fontSize = 21.sp, letterSpacing = 5.sp),
+                    color = GlacialFrostLine
+                )
+                Text(
+                    text = "선택한 AND 조건을 모두 충족하는 종목 리스트",
+                    fontSize = 11.sp,
+                    color = pal.textSub
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = Color.White.copy(alpha = 0.08f),
+                border = BorderStroke(0.8.dp, GlacialFrostLine.copy(alpha = 0.30f))
+            ) {
+                Text(
+                    text = "${matchedEntries.size} MATCHED",
+                    style = GlacialMicroMono.copy(fontSize = 9.sp),
+                    color = GlacialFrostLine,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
 
-        // Drawing-Animated Condition Checklist Trigger Button (Luminous Glass + Sheen)
+        // Drawing-Animated Condition Checklist Trigger Button (Glacial Basalt Hairline)
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .luminousGlassCard(cornerRadius = 22.dp, highlightBorder = checklistOpen)
-                    .specularSheenOverlay(durationMillis = 5200)
+                    .glacialCard(cornerRadius = 8.dp, highlighted = checklistOpen)
                     .clickable {
                         checklistOpen = !checklistOpen
                         if (checklistOpen) checklistAnimKey++ else addFormOpen = false
@@ -703,9 +731,9 @@ fun ConditionScannerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .luminousGlassCard(cornerRadius = 24.dp)
+                    .glacialCard(cornerRadius = 10.dp)
                     .testTag("condition_matched_stock_list"),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)
+                contentPadding = PaddingValues(top = 4.dp, bottom = 90.dp)
             ) {
                 items(matchedEntries, key = { it.first.symbol }) { (stock, metSummary) ->
                     val isUp = stock.changeRate >= 0.0

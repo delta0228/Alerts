@@ -74,6 +74,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.MarketIndex
+import com.example.ui.theme.GlacialFrostLine
+import com.example.ui.theme.GlacialMicroMono
 import com.example.ui.theme.ExpressivePaletteId
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.NeonAmber
@@ -250,27 +252,27 @@ fun MinimalBottomCommandDock(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("main_bottom_nav_bar")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(pal.surfaceGlassSolid.copy(alpha = 0.94f))
+                .height(56.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xF50B0F12))
                 .border(
-                    width = 1.dp,
-                    color = if (isHubExpanded) pal.accentPrimary else pal.borderLuminous,
-                    shape = RoundedCornerShape(24.dp)
+                    width = 0.85.dp,
+                    color = if (isHubExpanded) GlacialFrostLine.copy(alpha = 0.65f) else GlacialFrostLine.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(8.dp)
                 )
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 5.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             FloatingDockPillTab(
-                symbol = "◈",
-                label = "공간 홈",
+                symbol = "△",
+                label = "빙하 홈",
                 selected = activeRouteKey == "market" && !isHubExpanded,
                 onClick = onSelectMarket,
                 modifier = Modifier
@@ -278,7 +280,7 @@ fun MinimalBottomCommandDock(
                     .testTag("dock_tab_market")
             )
             FloatingDockPillTab(
-                symbol = "✦",
+                symbol = "◇",
                 label = "조건",
                 selected = activeRouteKey == "scanner" && !isHubExpanded,
                 onClick = onSelectScanner,
@@ -287,7 +289,7 @@ fun MinimalBottomCommandDock(
                     .testTag("dock_tab_scanner")
             )
             FloatingDockPillTab(
-                symbol = "❖",
+                symbol = "○",
                 label = "전략",
                 selected = activeRouteKey == "alerts" && !isHubExpanded,
                 badgeDot = unreadCount > 0,
@@ -297,28 +299,28 @@ fun MinimalBottomCommandDock(
                     .testTag("dock_tab_alerts")
             )
 
-            // Integrated Gemini Hub & 30s Refresh Trigger
+            // Integrated Monochrome Glacial Gemini Hub & 30s Refresh Trigger
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(6.dp))
                     .background(
                         if (isHubExpanded) pal.accentPrimary
-                        else Color.White.copy(alpha = 0.08f)
+                        else Color.White.copy(alpha = 0.06f)
                     )
                     .border(
-                        1.dp,
-                        if (isHubExpanded) pal.accentPrimary else pal.borderLuminous,
-                        RoundedCornerShape(18.dp)
+                        0.8.dp,
+                        if (isHubExpanded) pal.accentPrimary else GlacialFrostLine.copy(alpha = 0.26f),
+                        RoundedCornerShape(6.dp)
                     )
                     .clickable(onClick = onToggleHub)
                     .testTag("nav_item_hub")
             ) {
                 GeminiSparkleIcon(
-                    tint = if (isHubExpanded) pal.accentPrimaryInk else pal.accentPrimary,
+                    tint = if (isHubExpanded) pal.accentPrimaryInk else GlacialFrostLine,
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(21.dp)
                         .rotate(hubRotation)
                 )
                 if (refreshCooldownSeconds > 0 && !isHubExpanded) {
@@ -349,7 +351,7 @@ private fun FloatingDockPillTab(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(if (selected) pal.accentPrimary else Color.Transparent)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -442,12 +444,12 @@ fun DrawingHubOverlay(
         val actions = listOf(
             HubNavSpec(
                 id = "hub_market",
-                title = "공간 홈",
-                subtitle = "3D · 트리맵 · 도넛",
+                title = "빙하 홈",
+                subtitle = "포스터 · 트리맵 · 도넛",
                 badge = "${stockCount}종목",
                 isActive = activeRouteKey == "market",
                 icon = Icons.Filled.GridView,
-                accent = pal.accentPrimary,
+                accent = GlacialFrostLine,
                 onClick = { onDismiss(); onOpenMarket() }
             ),
             HubNavSpec(
@@ -457,7 +459,7 @@ fun DrawingHubOverlay(
                 badge = "AND 필터",
                 isActive = activeRouteKey == "scanner",
                 icon = Icons.Filled.Bolt,
-                accent = NeonAmber,
+                accent = pal.positive,
                 onClick = { onDismiss(); onOpenScanner() }
             ),
             HubNavSpec(
@@ -477,7 +479,7 @@ fun DrawingHubOverlay(
                 badge = "차트",
                 isActive = activeRouteKey == "chart",
                 icon = Icons.AutoMirrored.Filled.ShowChart,
-                accent = NeonPurple,
+                accent = Color(0xFFD6C7A1),
                 onClick = { onDismiss(); onOpenChart() }
             )
         )
@@ -509,34 +511,51 @@ fun DrawingHubOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                // 0. Live OLED Luminous Palette Bar
+                // 0. Glacial Nordic Atmosphere Strip
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(pal.surfaceGlassSolid.copy(alpha = 0.96f))
-                        .border(1.dp, pal.borderLuminous, RoundedCornerShape(18.dp))
+                        .border(0.8.dp, GlacialFrostLine.copy(alpha = 0.24f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
                         Text(
-                            text = "LUMINOUS PALETTE",
-                            style = TelemetryMonoMicro.copy(fontSize = 8.5.sp),
-                            color = pal.accentPrimary
+                            text = "△  GLACIAL NORDIC // 04",
+                            style = GlacialMicroMono.copy(fontSize = 8.5.sp),
+                            color = GlacialFrostLine
                         )
                         Text(
                             text = selectedPalette.displayName,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = pal.textMain
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = pal.textSub
                         )
                     }
-                    ExpressivePaletteSwitcher(
-                        selectedPalette = selectedPalette,
-                        onSelectPalette = onSelectPalette
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        ExpressivePaletteId.entries.forEach { entry ->
+                            val active = entry == selectedPalette
+                            Surface(
+                                onClick = { onSelectPalette(entry) },
+                                shape = RoundedCornerShape(4.dp),
+                                color = if (active) pal.accentPrimary else Color.White.copy(alpha = 0.05f),
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (active) pal.accentPrimary else GlacialFrostLine.copy(alpha = 0.24f)
+                                )
+                            ) {
+                                Text(
+                                    text = entry.shortLabel,
+                                    style = GlacialMicroMono.copy(fontSize = 8.5.sp),
+                                    color = if (active) pal.accentPrimaryInk else pal.textSub,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // 1. Live Index Sparklines Strip
@@ -595,15 +614,15 @@ fun DrawingHubOverlay(
                         }
                     },
                     enabled = canRefresh,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = if (canRefresh) pal.accentPrimary else pal.surfaceGlassSolid,
                     border = BorderStroke(
-                        width = 1.dp,
-                        color = if (canRefresh) pal.accentPrimary else pal.borderLuminous
+                        width = 0.9.dp,
+                        color = if (canRefresh) pal.accentPrimary else GlacialFrostLine.copy(alpha = 0.26f)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
+                        .height(44.dp)
                         .testTag("hub_refresh_btn")
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -652,7 +671,7 @@ fun DrawingHubOverlay(
                     }
                 }
 
-                // 4. Drawing Branch Curves originating from the bottom Gemini Hub button
+                // 4. Glacial Frost Drawing Branch Curves originating from Gemini Hub button
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -661,7 +680,12 @@ fun DrawingHubOverlay(
                     val ox = size.width * 0.88f
                     val oy = size.height
                     val targets = listOf(0.14f, 0.38f, 0.62f, 0.86f)
-                    val colors = listOf(pal.accentPrimary, NeonAmber, pal.accentSecondary, NeonPurple)
+                    val colors = listOf(
+                        GlacialFrostLine,
+                        pal.positive,
+                        pal.accentSecondary,
+                        Color(0xFFD6C7A1)
+                    )
 
                     targets.forEachIndexed { idx, xRatio ->
                         val tx = size.width * xRatio
@@ -714,14 +738,14 @@ private fun DrawingHubToolNode(
     val pal = LocalExpressivePalette.current
     Surface(
         onClick = spec.onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(8.dp),
         color = if (spec.isActive) pal.surfaceGlassSolid else pal.surfaceGlassSolid.copy(alpha = 0.96f),
         border = BorderStroke(
-            width = if (spec.isActive) 1.5.dp else 1.dp,
-            color = if (spec.isActive) pal.accentPrimary else spec.accent.copy(alpha = 0.38f + 0.35f * drawProgress)
+            width = if (spec.isActive) 1.2.dp else 0.8.dp,
+            color = if (spec.isActive) GlacialFrostLine.copy(alpha = 0.72f) else spec.accent.copy(alpha = 0.28f + 0.25f * drawProgress)
         ),
         modifier = modifier
-            .height(62.dp)
+            .height(60.dp)
             .testTag(spec.id)
     ) {
         Row(

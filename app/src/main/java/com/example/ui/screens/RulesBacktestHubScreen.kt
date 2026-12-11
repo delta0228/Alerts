@@ -83,8 +83,11 @@ import com.example.model.ChartTimeframe
 import com.example.model.RuleScope
 import com.example.model.RuleType
 import com.example.model.Stock
-import com.example.ui.components.HolographicTiltPassCard
-import com.example.ui.components.luminousGlassCard
+import com.example.ui.components.GlacialTriangulationPassCard
+import com.example.ui.components.glacialCard
+import com.example.ui.theme.GlacialFrostLine
+import com.example.ui.theme.GlacialMicroMono
+import com.example.ui.theme.GlacialWideTitle
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.TelemetryMonoMicro
 import com.example.ui.theme.BrandPrimary
@@ -263,7 +266,7 @@ fun RulesBacktestHubScreen(
             .testTag("rules_backtest_hub_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // V3 Header + Luminous Badge
+        // Glacial Nordic Wide-Tracked Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -271,37 +274,36 @@ fun RulesBacktestHubScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "STRATEGY · QUANT PASS",
-                    style = TelemetryMonoMicro.copy(fontSize = 9.5.sp),
-                    color = pal.accentPrimary
+                    text = "△  STRATEGY // 04",
+                    style = GlacialMicroMono.copy(fontSize = 9.sp),
+                    color = GlacialFrostLine.copy(alpha = 0.72f)
                 )
                 Text(
-                    text = "알림 · 규칙 & 조합 백테스트",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Black,
-                    color = pal.textMain
+                    text = "RULES & BACKTEST",
+                    style = GlacialWideTitle.copy(fontSize = 18.sp, letterSpacing = 4.sp),
+                    color = GlacialFrostLine
                 )
             }
             Surface(
-                shape = CircleShape,
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, pal.accentPrimary)
+                shape = RoundedCornerShape(4.dp),
+                color = Color.White.copy(alpha = 0.06f),
+                border = BorderStroke(0.8.dp, GlacialFrostLine.copy(alpha = 0.30f))
             ) {
                 Text(
                     text = "활성 $enabledRuleCount · ${unreadCount}건",
-                    style = TelemetryMonoMicro.copy(fontSize = 9.5.sp, letterSpacing = 0.2.sp),
-                    color = pal.accentPrimary,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    style = GlacialMicroMono.copy(fontSize = 9.sp),
+                    color = GlacialFrostLine,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
         }
 
-        // 3-Way Luminous Pill Segmented Tabs
+        // 3-Way Glacial Hairline Segmented Tabs
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .luminousGlassCard(cornerRadius = 18.dp)
-                .padding(4.dp),
+                .glacialCard(cornerRadius = 8.dp)
+                .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             listOf(
@@ -313,7 +315,7 @@ fun RulesBacktestHubScreen(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(5.dp))
                         .background(if (active) pal.accentPrimary else Color.Transparent)
                         .clickable { selectedTab = idx }
                         .padding(vertical = 8.dp)
@@ -323,7 +325,7 @@ fun RulesBacktestHubScreen(
                     Text(
                         text = title,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         color = if (active) pal.accentPrimaryInk else pal.textSub
                     )
                 }
@@ -335,16 +337,16 @@ fun RulesBacktestHubScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            // Interactive 3D-Tilt Holographic Quant Pass Card (benchmarked from Screen 3)
-            HolographicTiltPassCard(
-                badgeTag = "HOLOGRAPHIC QUANT KEY",
+            // Cloned Glacial Nordic Triangulation Strategy Card
+            GlacialTriangulationPassCard(
+                topTag = "GLACIAL QUANT KEY",
                 serialText = "NO. %05d".format(428 + rules.size),
-                titleSerif = "Luminous Strategy",
-                subtitleMono = "카드를 드래그해 3D 홀로그램 반사 확인",
-                leftFoot = "ACTIVE $enabledRuleCount RULES · ON-DEVICE",
-                rightFoot = "3D · AGENT · COMBO"
+                mainTitle = "NORDIC // 04",
+                subTitle = "ON-DEVICE AGENT · MULTI-RULE COMBO ENGINE",
+                leftFoot = "ACTIVE $enabledRuleCount RULES",
+                rightFoot = "AND / OR · BACKTEST"
             )
             when (selectedTab) {
                 // TAB 0: Agent Rule Creation + Saved Rules List

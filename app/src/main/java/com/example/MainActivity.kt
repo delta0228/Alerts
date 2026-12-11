@@ -38,7 +38,7 @@ import com.example.model.RuleType
 import com.example.ui.Screen
 import com.example.ui.StockAlertViewModel
 import com.example.ui.components.DrawingHubOverlay
-import com.example.ui.components.LuminousMeshBackground
+import com.example.ui.components.GlacialNordicBackground
 import com.example.ui.components.MinimalBottomCommandDock
 import com.example.ui.components.QuickAlertBanner
 import com.example.ui.screens.ArchitectureDocsDialog
@@ -140,7 +140,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
         is Screen.RuleBuilder -> "alerts"
     }
 
-    LuminousMeshBackground(modifier = Modifier.fillMaxSize()) {
+    GlacialNordicBackground(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = currentScreen,

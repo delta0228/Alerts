@@ -19,18 +19,18 @@ enum class ExpressivePaletteId(
     val primarySwatch: Color,
     val secondarySwatch: Color
 ) {
-    ACID_COBALT("Acid Lime & Cobalt", "LIME", Color(0xFFC8FF4D), Color(0xFF3B66FF)),
-    CORAL_VIOLET("Neon Coral & Violet", "CORAL", Color(0xFFFF4D6D), Color(0xFF9D4EDD)),
-    CYAN_MAGENTA("Cyber Cyan & Magenta", "CYAN", Color(0xFF00F5D4), Color(0xFFF15BB5))
+    ACID_COBALT("Glacial Nordic // Mist", "MIST", Color(0xFF9AAAB1), Color(0xFF111518)),
+    CORAL_VIOLET("Arctic Dusk // Basalt", "DUSK", Color(0xFF8399A6), Color(0xFF1E282E)),
+    CYAN_MAGENTA("Polar Frost // Ice", "FROST", Color(0xFFC2DDE6), Color(0xFF0D1418))
 }
 
 enum class SpatialMaterialMode(
     val shortLabel: String,
     val hudLabel: String
 ) {
-    GLASS("유리(Glass)", "IRIDESCENT GLASS"),
-    CLAY("클레이(Clay)", "MATTE CLAY"),
-    CHROME("크롬(Chrome)", "BRUSHED CHROME")
+    GLASS("빙하(Glacial)", "GLACIAL MIST"),
+    CLAY("현무암(Basalt)", "VOLCANIC BASALT"),
+    CHROME("서리(Frost)", "ARCTIC FROST")
 }
 
 @Immutable
@@ -55,64 +55,65 @@ data class ExpressivePaletteTokens(
 )
 
 object ExpressivePalettes {
+    // Primary Cloned Glacial Nordic // 01 Palette
     val AcidCobalt = ExpressivePaletteTokens(
         id = ExpressivePaletteId.ACID_COBALT,
-        bgVoid = Color(0xFF07080C),
-        surfaceGlass = Color(0xBD141722),
-        surfaceGlassSolid = Color(0xFF141722),
-        borderLuminous = Color(0x47C8FF4D),
-        borderSubtle = Color(0x1FFFFFFF),
-        accentPrimary = Color(0xFFC8FF4D),
-        accentPrimaryInk = Color(0xFF07080C),
-        accentSecondary = Color(0xFF3B66FF),
-        aura1 = Color(0x6BC8FF4D),
-        aura2 = Color(0x7A3B66FF),
-        aura3 = Color(0x528C52FF),
-        textMain = Color(0xFFF5F6FA),
-        textSub = Color(0xFF9499AD),
-        textMuted = Color(0xFF666C82),
-        positive = Color(0xFFC8FF4D),
-        negative = Color(0xFFFF5A76)
+        bgVoid = Color(0xFF0A0D0F),
+        surfaceGlass = Color(0xD913191D),
+        surfaceGlassSolid = Color(0xFF13191D),
+        borderLuminous = Color(0x3DEAF3F7),
+        borderSubtle = Color(0x1FEAF3F7),
+        accentPrimary = Color(0xFFEAF3F7),
+        accentPrimaryInk = Color(0xFF0A0D0F),
+        accentSecondary = Color(0xFF8BA0AB),
+        aura1 = Color(0x4792A3AB),
+        aura2 = Color(0x386D7E87),
+        aura3 = Color(0x2847565F),
+        textMain = Color(0xFFF1F6F8),
+        textSub = Color(0xFFB2C1C8),
+        textMuted = Color(0xFF72848D),
+        positive = Color(0xFF9ED2E6),
+        negative = Color(0xFFD87A7A)
     )
 
     val CoralViolet = ExpressivePaletteTokens(
         id = ExpressivePaletteId.CORAL_VIOLET,
-        bgVoid = Color(0xFF0B070E),
-        surfaceGlass = Color(0xBD1D1326),
-        surfaceGlassSolid = Color(0xFF1D1326),
-        borderLuminous = Color(0x52FF4D6D),
-        borderSubtle = Color(0x22FFFFFF),
-        accentPrimary = Color(0xFFFF4D6D),
-        accentPrimaryInk = Color(0xFFFFFFFF),
-        accentSecondary = Color(0xFF9D4EDD),
-        aura1 = Color(0x73FF4D6D),
-        aura2 = Color(0x809D4EDD),
-        aura3 = Color(0x47FF9E00),
-        textMain = Color(0xFFFAF5F8),
-        textSub = Color(0xFFA695B0),
-        textMuted = Color(0xFF74657F),
-        positive = Color(0xFF4ADE80),
-        negative = Color(0xFFFF4D6D)
+        bgVoid = Color(0xFF090C0F),
+        surfaceGlass = Color(0xD9141C21),
+        surfaceGlassSolid = Color(0xFF141C21),
+        borderLuminous = Color(0x42B5CBD6),
+        borderSubtle = Color(0x20D0E0E8),
+        accentPrimary = Color(0xFFB7D4E0),
+        accentPrimaryInk = Color(0xFF090C0F),
+        accentSecondary = Color(0xFF6B818E),
+        aura1 = Color(0x458096A3),
+        aura2 = Color(0x38526672),
+        aura3 = Color(0x28374750),
+        textMain = Color(0xFFF0F5F8),
+        textSub = Color(0xFFA8BAC4),
+        textMuted = Color(0xFF6B7E88),
+        positive = Color(0xFFA6D8E8),
+        negative = Color(0xFFD98080)
     )
 
     val CyanMagenta = ExpressivePaletteTokens(
         id = ExpressivePaletteId.CYAN_MAGENTA,
-        bgVoid = Color(0xFF050A0E),
-        surfaceGlass = Color(0xBD0E1C26),
-        surfaceGlassSolid = Color(0xFF0E1C26),
-        borderLuminous = Color(0x4D00F5D4),
-        borderSubtle = Color(0x1FFFFFFF),
-        accentPrimary = Color(0xFF00F5D4),
-        accentPrimaryInk = Color(0xFF050A0E),
-        accentSecondary = Color(0xFFF15BB5),
-        aura1 = Color(0x6600F5D4),
-        aura2 = Color(0x75F15BB5),
-        aura3 = Color(0x5700BBF9),
-        textMain = Color(0xFFF2FAFC),
-        textSub = Color(0xFF89A3B2),
-        textMuted = Color(0xFF5D7685),
-        positive = Color(0xFF00F5D4),
-        negative = Color(0xFFF15BB5)
+        bgVoid = Color(0xFF080C0E),
+        surfaceGlass = Color(0xD9121B20),
+        surfaceGlassSolid = Color(0xFF121B20),
+        borderLuminous = Color(0x4AC8E6F0),
+        borderSubtle = Color(0x22D4ECF5),
+        accentPrimary = Color(0xFFC9E6F0),
+        accentPrimaryInk = Color(0xFF080C0E),
+        accentSecondary = Color(0xFF7FA8B8),
+        aura1 = Color(0x4A9AC1D0),
+        aura2 = Color(0x385F8494),
+        aura3 = Color(0x2A3B5866),
+        textMain = Color(0xFFF3F9FB),
+        textSub = Color(0xFFB0C6CE),
+        textMuted = Color(0xFF6E8690),
+        positive = Color(0xFF9EDBF0),
+        negative = Color(0xFFD97E84)
     )
 
     fun of(id: ExpressivePaletteId): ExpressivePaletteTokens = when (id) {
@@ -161,37 +162,56 @@ fun rememberAnimatedExpressivePalette(targetId: ExpressivePaletteId): Expressive
     )
 }
 
-// Extreme Scale Contrast Kinetic Typography Tokens (44pt Display x 10pt Mono Telemetry)
-val KineticDisplaySans = TextStyle(
+// Glacial Nordic Wide-Tracked Minimalist Typography Tokens (cloned from GLACIAL NORDIC // 01)
+val GlacialWideTitle = TextStyle(
     fontFamily = FontFamily.SansSerif,
-    fontWeight = FontWeight.Black,
-    fontSize = 36.sp,
-    lineHeight = 37.sp,
-    letterSpacing = (-1.4).sp
+    fontWeight = FontWeight.Light,
+    fontSize = 24.sp,
+    lineHeight = 29.sp,
+    letterSpacing = 6.5.sp
 )
 
-val KineticDisplaySerifItalic = TextStyle(
-    fontFamily = FontFamily.Serif,
+val GlacialWideSubtitle = TextStyle(
+    fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Normal,
-    fontStyle = FontStyle.Italic,
-    fontSize = 40.sp,
-    lineHeight = 42.sp,
-    letterSpacing = (-0.6).sp
+    fontSize = 12.sp,
+    lineHeight = 16.sp,
+    letterSpacing = 4.2.sp
 )
 
-val TelemetryMonoMicro = TextStyle(
+val GlacialMicroMono = TextStyle(
     fontFamily = FontFamily.Monospace,
-    fontWeight = FontWeight.Bold,
-    fontSize = 10.sp,
+    fontWeight = FontWeight.Medium,
+    fontSize = 9.5.sp,
     lineHeight = 13.sp,
-    letterSpacing = 1.1.sp,
+    letterSpacing = 1.6.sp,
     fontFeatureSettings = "tnum"
 )
 
+// Backwards-compatible aliases kept clean for shared components
+val KineticDisplaySans = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = FontWeight.Light,
+    fontSize = 26.sp,
+    lineHeight = 30.sp,
+    letterSpacing = 4.5.sp
+)
+
+val KineticDisplaySerifItalic = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = FontWeight.Normal,
+    fontStyle = FontStyle.Normal,
+    fontSize = 14.sp,
+    lineHeight = 19.sp,
+    letterSpacing = 3.5.sp
+)
+
+val TelemetryMonoMicro = GlacialMicroMono
+
 val TelemetryMonoValue = TextStyle(
     fontFamily = FontFamily.Monospace,
-    fontWeight = FontWeight.Bold,
-    fontSize = 12.sp,
-    lineHeight = 16.sp,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 11.5.sp,
+    lineHeight = 15.sp,
     fontFeatureSettings = "tnum"
 )

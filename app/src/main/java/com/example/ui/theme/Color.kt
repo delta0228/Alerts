@@ -3,68 +3,79 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // =========================================================================
-// STOCKY x Orderflow — Architectural Execution Desk Palette
-// Matte pitch-black canvas, carbon-teal structural wells, razor 1dp rules,
-// and surgical Order Teal (#00E5B8) accent reserved strictly for signal.
+// STOCKY v4 — GLACIAL NORDIC // 04
+// Cloned from Icelandic Black Sand Beach + Overcast Glacial Mist +
+// Ultra-Fine Geometric Frost White Triangulation Wireframe Aesthetic.
 // =========================================================================
 
-// Canvas & Structural Surfaces
-val ClayCanvas = Color(0xFF080A0A)            // Matte Pitch-Black Canvas
-val ClayCanvasDeep = Color(0xFF050707)        // Bottom Dock & Deep Floor
-val ClaySurface = Color(0xFF0E1313)           // Carbon-Teal Structural Desk Surface
-val ClaySurfaceBright = Color(0xFF141C1B)     // Active Elevated Control / Row Highlight
-val ClaySurfaceVariant = Color(0xFF101616)    // Secondary Desk Cell
-val ClaySurfaceRecessed = Color(0xFF0A0E0E)   // Chart Well / Input / Metric Trench
+// Volcanic Basalt & Glacial Mist Surfaces
+val ClayCanvas = Color(0xFF0A0D0F)            // Volcanic Basalt Deep Canvas
+val ClayCanvasDeep = Color(0xFF07090B)        // Deep Basalt Floor
+val ClaySurface = Color(0xFF13191D)           // Frosted Basalt Slate Surface
+val ClaySurfaceBright = Color(0xFF1C252B)     // Elevated Glacial Slate
+val ClaySurfaceVariant = Color(0xFF151C21)    // Secondary Mist Slate
+val ClaySurfaceRecessed = Color(0xFF0D1114)   // Recessed Chart / Input Well
 
-// Structural Hairlines
-val ClayOuterShadow = Color(0xFF020303)
-val ClayInnerHighlight = Color(0xFF1E2928)
-val ClayBorder = Color(0xFF1B2423)            // Razor 1dp Carbon-Teal Hairline
+// Glacial Hairlines & Atmospheric Mist Tones
+val ClayOuterShadow = Color(0xFF040607)
+val ClayInnerHighlight = Color(0xFF314048)
+val ClayBorder = Color(0xFF28343B)            // Razor 0.8dp Glacial Frost Hairline
 
-// Restraint Tints (low-saturation functional backing only)
-val ClaySky = Color(0xFF0C1C20)
-val ClayMint = Color(0xFF091E1B)
-val ClayCoral = Color(0xFF221114)
-val ClayButter = Color(0xFF1E190C)
-val ClayLavender = Color(0xFF161624)
+// Low-Saturation Nordic Mineral Backing Tints
+val ClaySky = Color(0xFF142128)
+val ClayMint = Color(0xFF16242B)
+val ClayCoral = Color(0xFF27181B)
+val ClayButter = Color(0xFF222019)
+val ClayLavender = Color(0xFF1A2029)
 
-// Surgical Execution Accents (used sparingly for signal & decisions)
-val BrandPrimary = Color(0xFF00E5B8)          // Order Teal — Primary Signal & Execution
-val BrandPrimaryLight = Color(0xFF5CF2D6)
-val BrandSecondary = Color(0xFF7DD3FC)        // Crisp Ice-Cyan Secondary Data Accent
-val AccentGold = Color(0xFFEAB308)            // Restrained Amber Momentum / Favorite
-val AccentGreen = Color(0xFF00E5B8)           // Alias for Order Teal Positive Accent
+// Restrained Glacial Frost & Ice Signal Accents (ZERO garish neon)
+val BrandPrimary = Color(0xFF9ED2E6)          // Glacial Ice Frost — Primary Signal
+val BrandPrimaryLight = Color(0xFFC9E8F4)
+val BrandSecondary = Color(0xFF8FA3AE)        // Icelandic Mist Silver
+val AccentGold = Color(0xFFD6C7A1)            // Muted Driftwood Sand Gold (Favorite)
+val AccentGreen = Color(0xFF9ED2E6)           // Glacial Ice Positive Alias
 
-// Market Signal Colors
-val NeonGreen = Color(0xFF00E5B8)             // Bullish / Long / Order Teal
-val NeonRed = Color(0xFFFF4D5A)               // Bearish / Short / Precision Crimson
-val NeonAmber = Color(0xFFEAB308)             // Momentum / Warning
-val NeonCyan = Color(0xFF38BDF8)              // Secondary Technical Line
-val NeonPurple = Color(0xFFA5B4FC)            // US Equity / Secondary Tag
+// Calm Nordic Market Signals
+val NeonGreen = Color(0xFF9ED2E6)             // Bullish / Glacial Ice Blue
+val NeonRed = Color(0xFFD87A7A)               // Bearish / Volcanic Mineral Crimson
+val NeonAmber = Color(0xFFD6C7A1)             // Driftwood Sand / Momentum
+val NeonCyan = Color(0xFFB7DDE8)              // Mist Ice Secondary Line
+val NeonPurple = Color(0xFFA7B8C8)            // Cool Arctic Slate
 
-// Pivot Badge & Dual Volume Bars
-val PriceBadgeBg = Color(0xFF00E5B8)          // Surgical Order Teal Price Marker
-val PriceBadgeInk = Color(0xFF041210)         // High-contrast dark ink on Teal marker
-val ChartVolumeTotal = Color(0xFF00E5B8)      // Actual Volume Bar (Order Teal)
-val ChartVolumeAvg = Color(0xFF293836)        // 20-Bar Baseline Volume (Muted Slate-Teal)
+// Pivot Badge & Volume Bars
+val PriceBadgeBg = Color(0xFFEAF2F5)          // Pure Glacier Frost Marker
+val PriceBadgeInk = Color(0xFF0A0D0F)         // Deep Volcanic Ink
+val ChartVolumeTotal = Color(0xFF9ED2E6)      // Glacial Ice Volume Bar
+val ChartVolumeAvg = Color(0xFF2C3A42)        // Basalt Baseline Volume
 
-// Optical White & Cool Ash Typography Hierarchy
-val TextPrimary = Color(0xFFFFFFFF)           // Pure Optical White — Prices & Headlines
-val TextSecondary = Color(0xFF93A19F)         // Cool Ash — Secondary Data
-val TextMuted = Color(0xFF5C6B69)             // Muted Slate — Micro Uppercase Labels
-val TextDim = Color(0xFF3B4745)
+// Optical Glacier White & Mist Silver Typography Hierarchy
+val TextPrimary = Color(0xFFF1F6F8)           // Glacier Frost White
+val TextSecondary = Color(0xFFB2C1C8)         // Overcast Mist Silver
+val TextMuted = Color(0xFF72848D)             // Basalt Slate Micro Label
+val TextDim = Color(0xFF47565F)
 
 // Stock Directional Aliases
-val StockRed = Color(0xFFFF4D5A)
-val StockBlue = Color(0xFF00E5B8)
-val StockRiseBg = Color(0xFF091E1B)
-val StockFallBg = Color(0xFF221114)
+val StockRed = Color(0xFFD87A7A)
+val StockBlue = Color(0xFF9ED2E6)
+val StockRiseBg = Color(0xFF15262E)
+val StockFallBg = Color(0xFF28181B)
 
-// Technical Indicator Colors (distinct, non-clashing on pitch black)
-val IndicatorMA5 = Color(0xFF00E5B8)
-val IndicatorMA20 = Color(0xFFEAB308)
-val IndicatorMA60 = Color(0xFF7DD3FC)
-val IndicatorBollinger = Color(0xFF475C59)
-val IndicatorRSI = Color(0xFF38BDF8)
-val IndicatorMACD = Color(0xFF00E5B8)
-val IndicatorSignal = Color(0xFFFF4D5A)
+// Technical Indicator Colors (serene Nordic contrast on basalt)
+val IndicatorMA5 = Color(0xFFEAF2F5)
+val IndicatorMA20 = Color(0xFF9ED2E6)
+val IndicatorMA60 = Color(0xFFD6C7A1)
+val IndicatorBollinger = Color(0xFF566B75)
+val IndicatorRSI = Color(0xFFB7DDE8)
+val IndicatorMACD = Color(0xFF9ED2E6)
+val IndicatorSignal = Color(0xFFD87A7A)
+
+// Dedicated Glacial Poster Horizon Tokens
+val GlacialSkyTop = Color(0xFF92A3AB)
+val GlacialSkyMid = Color(0xFF7A8C95)
+val GlacialSkyMist = Color(0xFF5A6A73)
+val GlacialSeaStack = Color(0xFF3E4B52)
+val GlacialOcean = Color(0xFF2A363D)
+val GlacialFoam = Color(0xFFDCE6EA)
+val GlacialBlackSand = Color(0xFF0E1214)
+val GlacialBlackSandDeep = Color(0xFF07090B)
+val GlacialFrostLine = Color(0xFFEAF3F7)

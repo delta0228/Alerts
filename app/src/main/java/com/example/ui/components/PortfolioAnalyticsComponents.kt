@@ -122,14 +122,15 @@ private data class TilePalette(
     val text: Color
 )
 
+// Glacial Nordic Treemap Palette (Glacier Ice Blues vs Volcanic Basalt-Rust)
 private fun resolveTreemapPalette(changeRate: Double): TilePalette = when {
-    changeRate >= 4.5 -> TilePalette(Color(0xFF008F72), Color(0xFF00E5B8), Color(0xFFE6FFF9), Color.White)
-    changeRate >= 2.0 -> TilePalette(Color(0xFF0A4D41), Color(0xFF147A67), Color(0xFF00E5B8), Color.White)
-    changeRate > 0.2 -> TilePalette(Color(0xFF0B2D28), Color(0xFF174A42), Color(0xFF00E5B8), Color(0xFFE8F3F1))
-    changeRate >= -0.8 -> TilePalette(Color(0xFF131A1A), Color(0xFF24302F), Color(0xFF93A19F), Color(0xFFD7E2E0))
-    changeRate >= -3.5 -> TilePalette(Color(0xFF3B151B), Color(0xFF66232D), Color(0xFFFF6B76), Color.White)
-    changeRate >= -5.2 -> TilePalette(Color(0xFF5C1620), Color(0xFF8F2432), Color(0xFFFF858F), Color.White)
-    else -> TilePalette(Color(0xFF7D1926), Color(0xFFFF4D5A), Color(0xFFFFD6DA), Color.White)
+    changeRate >= 4.5 -> TilePalette(Color(0xFF2B5B6E), Color(0xFF9ED2E6), Color(0xFFEAF6FA), Color.White)
+    changeRate >= 2.0 -> TilePalette(Color(0xFF1F4250), Color(0xFF568EA3), Color(0xFFB5E0F0), Color.White)
+    changeRate > 0.2 -> TilePalette(Color(0xFF162C35), Color(0xFF335563), Color(0xFF9ED2E6), Color(0xFFEAF3F7))
+    changeRate >= -0.8 -> TilePalette(Color(0xFF151C21), Color(0xFF2B373E), Color(0xFFB2C1C8), Color(0xFFE5EEF2))
+    changeRate >= -3.5 -> TilePalette(Color(0xFF2D1C20), Color(0xFF523338), Color(0xFFDF9494), Color(0xFFF4EFEF))
+    changeRate >= -5.2 -> TilePalette(Color(0xFF3D2126), Color(0xFF703A41), Color(0xFFE8A4A4), Color.White)
+    else -> TilePalette(Color(0xFF4F242B), Color(0xFF9C4D56), Color(0xFFF2C2C5), Color.White)
 }
 
 private fun stockBaseWeight(stock: Stock): Double {
@@ -436,19 +437,19 @@ fun PortfolioDonutCard(
 
     val palette = remember(pal.id) {
         listOf(
-            pal.accentPrimary,
-            pal.accentSecondary,
-            Color(0xFFEAB308),
-            Color(0xFFA5B4FC),
-            Color(0xFFFF4D6D),
-            Color(0xFF00F5D4)
+            Color(0xFFEAF3F7),
+            Color(0xFF9ED2E6),
+            Color(0xFF7FA0AE),
+            Color(0xFFD6C7A1),
+            Color(0xFFD88888),
+            Color(0xFF566E7A)
         )
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .luminousGlassCard(cornerRadius = 24.dp)
+            .glacialCard(cornerRadius = 10.dp)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -729,7 +730,7 @@ fun AssetReturnHistoryCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .luminousGlassCard(cornerRadius = 24.dp, highlightBorder = true)
+            .glacialCard(cornerRadius = 10.dp, highlighted = true)
             .padding(14.dp)
             .testTag("asset_return_history_card"),
         verticalArrangement = Arrangement.spacedBy(8.dp)

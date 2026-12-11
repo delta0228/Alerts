@@ -97,7 +97,7 @@ import com.example.ui.components.GrowwAiLongShortSheetContent
 import com.example.ui.components.GrowwTechnicalsOverviewTab
 import com.example.ui.components.QuickOrderBottomSheet
 import com.example.ui.components.clayRecessed
-import com.example.ui.components.luminousGlassCard
+import com.example.ui.components.glacialCard
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.AccentGold
 import com.example.ui.theme.BrandPrimary
@@ -674,12 +674,12 @@ fun StockDetailScreen(
                     )
                 }
 
-                // 4. V3 Luminous Glass Chart Action Row (inline above floating dock)
+                // 4. V4 Glacial Nordic Chart Action Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .luminousGlassCard(cornerRadius = 20.dp)
+                        .glacialCard(cornerRadius = 8.dp)
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
