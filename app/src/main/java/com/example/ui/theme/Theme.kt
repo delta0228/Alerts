@@ -49,11 +49,12 @@ val ClayShapes = Shapes(
 fun MyApplicationTheme(
     darkTheme: Boolean = true,
     dynamicColor: Boolean = false,
+    themeMode: AppThemeMode = AppThemeMode.GLACIAL_NORDIC,
     paletteId: ExpressivePaletteId = ExpressivePaletteId.ACID_COBALT,
     content: @Composable () -> Unit
 ) {
-    val palette = rememberAnimatedExpressivePalette(paletteId)
-    val appTokens = rememberAnimatedAppTokens(AppTokenPresets.glacialNordic(palette))
+    val palette = rememberAnimatedExpressivePalette(themeMode = themeMode, targetId = paletteId)
+    val appTokens = rememberAnimatedAppTokens(AppTokenPresets.forMode(themeMode, palette))
     val dynamicColorScheme = darkColorScheme(
         primary = appTokens.accent,
         onPrimary = appTokens.accentInk,
@@ -83,6 +84,7 @@ fun MyApplicationTheme(
     )
     CompositionLocalProvider(
         LocalDensity provides compactDensity,
+        LocalAppThemeMode provides themeMode,
         LocalExpressivePalette provides palette,
         LocalAppTokens provides appTokens
     ) {

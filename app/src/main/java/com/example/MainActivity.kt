@@ -38,11 +38,12 @@ import com.example.model.RuleType
 import com.example.ui.Screen
 import com.example.ui.StockAlertViewModel
 import com.example.ui.components.DrawingHubOverlay
-import com.example.ui.components.GlacialNordicBackground
 import com.example.ui.components.KineticArtTransitionOverlay
 import com.example.ui.components.MinimalBottomCommandDock
 import com.example.ui.components.QuickAlertBanner
+import com.example.ui.components.UnifiedThemeBackground
 import com.example.ui.components.kineticArtPageTransform
+import com.example.update.AppUpdateManager
 import com.example.ui.screens.ArchitectureDocsDialog
 import com.example.ui.screens.BacktestScreen
 import com.example.ui.screens.ConditionScannerScreen
@@ -65,8 +66,9 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val paletteId by viewModel.expressivePalette.collectAsStateWithLifecycle()
-            MyApplicationTheme(darkTheme = true, paletteId = paletteId) {
+            MyApplicationTheme(darkTheme = true, themeMode = themeMode, paletteId = paletteId) {
                 StockAlertApp(viewModel = viewModel)
             }
         }
@@ -112,8 +114,20 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val longShortState by viewModel.longShortState.collectAsStateWithLifecycle()
     val favoriteGroups by viewModel.favoriteGroups.collectAsStateWithLifecycle()
     val selectedGroupId by viewModel.selectedGroupId.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val expressivePalette by viewModel.expressivePalette.collectAsStateWithLifecycle()
     val spatialMaterial by viewModel.spatialMaterial.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+
+    fun launchApkInstall(apkFile: java.io.File) {
+        runCatching {
+            if (!AppUpdateManager.canInstallPackages(context)) {
+                context.startActivity(AppUpdateManager.createUnknownSourcesSettingsIntent(context))
+            } else {
+                context.startActivity(AppUpdateManager.createInstallApkIntent(context, apkFile))
+            }
+        }
+    }
 
     if (currentScreen !is Screen.MarketWatch) {
         BackHandler {
@@ -157,7 +171,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
         dir
     }
 
-    GlacialNordicBackground(modifier = Modifier.fillMaxSize()) {
+    UnifiedThemeBackground(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = currentScreen,
@@ -374,12 +388,20 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                     direction = navDirection
                 )
 
-                // Unified V3 Luminous Gemini Drawing-Animation Navigation Hub + Palette + 30s Cooldown Refresh
+                // Unified Theme + Update + Gemini Drawing-Animation Navigation Hub + 30s Cooldown Refresh
                 DrawingHubOverlay(
                     visible = isHubExpanded && showBottomBar,
                     activeRouteKey = activeRouteKey,
+                    selectedThemeMode = themeMode,
+                    onSelectThemeMode = { viewModel.setThemeMode(it) },
                     selectedPalette = expressivePalette,
                     onSelectPalette = { viewModel.setExpressivePalette(it) },
+                    updateState = updateState,
+                    onCheckAppUpdate = { viewModel.checkForAppUpdate() },
+                    onDownloadAndInstallUpdate = { release ->
+                        viewModel.downloadUpdateApk(release) { apkFile -> launchApkInstall(apkFile) }
+                    },
+                    onInstallReadyApk = { apkFile -> launchApkInstall(apkFile) },
                     unreadCount = unreadCount,
                     activeRuleCount = activeRuleCount,
                     stockCount = stocks.size,

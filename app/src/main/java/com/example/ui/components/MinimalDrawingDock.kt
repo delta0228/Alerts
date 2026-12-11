@@ -40,9 +40,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -73,12 +75,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.model.MarketIndex
+import com.example.ui.theme.AppThemeMode
+import com.example.ui.theme.LocalAppThemeMode
 import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.GlacialFrostLine
 import com.example.ui.theme.GlacialMicroMono
 import com.example.ui.theme.ExpressivePaletteId
 import com.example.ui.theme.LocalExpressivePalette
+import com.example.update.AppUpdateState
+import com.example.update.UpdateReleaseInfo
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
@@ -243,6 +250,9 @@ fun MinimalBottomCommandDock(
     modifier: Modifier = Modifier
 ) {
     val pal = LocalExpressivePalette.current
+    val tokens = LocalAppTokens.current
+    val dockRadius = if (tokens.isGlassStyle) 22.dp else tokens.cardRadius
+    val itemRadius = if (tokens.isGlassStyle) 16.dp else tokens.controlRadius + 2.dp
     val hubRotation by animateFloatAsState(
         targetValue = if (isHubExpanded) 45f else 0f,
         animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
@@ -260,12 +270,12 @@ fun MinimalBottomCommandDock(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xF50B0F12))
+                .clip(RoundedCornerShape(dockRadius))
+                .background(tokens.sheetBg)
                 .border(
-                    width = 0.85.dp,
-                    color = if (isHubExpanded) GlacialFrostLine.copy(alpha = 0.65f) else GlacialFrostLine.copy(alpha = 0.22f),
-                    shape = RoundedCornerShape(8.dp)
+                    width = tokens.borderWidth,
+                    color = if (isHubExpanded) tokens.borderHighlight else tokens.border,
+                    shape = RoundedCornerShape(dockRadius)
                 )
                 .padding(horizontal = 5.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -275,6 +285,7 @@ fun MinimalBottomCommandDock(
                 symbol = "△",
                 label = "시세 홈",
                 selected = activeRouteKey == "market" && !isHubExpanded,
+                cornerRadius = itemRadius,
                 onClick = onSelectMarket,
                 modifier = Modifier
                     .weight(1f)
@@ -284,6 +295,7 @@ fun MinimalBottomCommandDock(
                 symbol = "◇",
                 label = "조건",
                 selected = activeRouteKey == "scanner" && !isHubExpanded,
+                cornerRadius = itemRadius,
                 onClick = onSelectScanner,
                 modifier = Modifier
                     .weight(0.85f)
@@ -294,32 +306,33 @@ fun MinimalBottomCommandDock(
                 label = "전략",
                 selected = activeRouteKey == "alerts" && !isHubExpanded,
                 badgeDot = unreadCount > 0,
+                cornerRadius = itemRadius,
                 onClick = onSelectAlertsHub,
                 modifier = Modifier
                     .weight(0.85f)
                     .testTag("dock_tab_alerts")
             )
 
-            // Integrated Monochrome Glacial Gemini Hub & 30s Refresh Trigger
+            // Integrated Themed Gemini Hub & 30s Refresh Trigger
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(itemRadius))
                     .background(
-                        if (isHubExpanded) pal.accentPrimary
-                        else Color.White.copy(alpha = 0.06f)
+                        if (isHubExpanded) tokens.accent
+                        else tokens.surfaceElevated.copy(alpha = 0.72f)
                     )
                     .border(
-                        0.8.dp,
-                        if (isHubExpanded) pal.accentPrimary else GlacialFrostLine.copy(alpha = 0.26f),
-                        RoundedCornerShape(6.dp)
+                        tokens.borderWidth,
+                        if (isHubExpanded) tokens.accent else tokens.border,
+                        RoundedCornerShape(itemRadius)
                     )
                     .clickable(onClick = onToggleHub)
                     .testTag("nav_item_hub")
             ) {
                 GeminiSparkleIcon(
-                    tint = if (isHubExpanded) pal.accentPrimaryInk else GlacialFrostLine,
+                    tint = if (isHubExpanded) tokens.accentInk else tokens.accent,
                     modifier = Modifier
                         .size(21.dp)
                         .rotate(hubRotation)
@@ -328,7 +341,7 @@ fun MinimalBottomCommandDock(
                     Text(
                         text = "${refreshCooldownSeconds}",
                         style = TelemetryMonoMicro.copy(fontSize = 8.sp),
-                        color = pal.textMain,
+                        color = tokens.textPrimary,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 3.dp, bottom = 2.dp)
@@ -344,16 +357,17 @@ private fun FloatingDockPillTab(
     symbol: String,
     label: String,
     selected: Boolean,
+    cornerRadius: Dp = 6.dp,
     badgeDot: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val pal = LocalExpressivePalette.current
+    val tokens = LocalAppTokens.current
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (selected) pal.accentPrimary else Color.Transparent)
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(if (selected) tokens.accent else Color.Transparent)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -365,13 +379,13 @@ private fun FloatingDockPillTab(
             Text(
                 text = symbol,
                 fontSize = 13.sp,
-                color = if (selected) pal.accentPrimaryInk else pal.textSub
+                color = if (selected) tokens.accentInk else tokens.textSecondary
             )
             Text(
                 text = label,
                 fontSize = 11.5.sp,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                color = if (selected) pal.accentPrimaryInk else pal.textSub,
+                color = if (selected) tokens.accentInk else tokens.textSecondary,
                 maxLines = 1
             )
         }
@@ -381,7 +395,7 @@ private fun FloatingDockPillTab(
                     .align(Alignment.TopEnd)
                     .padding(top = 7.dp, end = 10.dp)
                     .size(6.dp)
-                    .background(pal.accentPrimary, CircleShape)
+                    .background(tokens.accent, CircleShape)
             )
         }
     }
@@ -406,8 +420,14 @@ private data class HubNavSpec(
 fun DrawingHubOverlay(
     visible: Boolean,
     activeRouteKey: String,
+    selectedThemeMode: AppThemeMode = AppThemeMode.GLACIAL_NORDIC,
+    onSelectThemeMode: (AppThemeMode) -> Unit = {},
     selectedPalette: ExpressivePaletteId,
     onSelectPalette: (ExpressivePaletteId) -> Unit,
+    updateState: AppUpdateState = AppUpdateState.Idle,
+    onCheckAppUpdate: () -> Unit = {},
+    onDownloadAndInstallUpdate: (UpdateReleaseInfo) -> Unit = {},
+    onInstallReadyApk: (java.io.File) -> Unit = {},
     marketIndices: List<MarketIndex>,
     stockCount: Int,
     activeRuleCount: Int,
@@ -422,6 +442,7 @@ fun DrawingHubOverlay(
     onRefreshChartAndMarket: () -> Unit
 ) {
     val pal = LocalExpressivePalette.current
+    val tokens = LocalAppTokens.current
     val drawProgress = remember { Animatable(0f) }
 
     LaunchedEffect(visible) {
@@ -512,47 +533,191 @@ fun DrawingHubOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                // 0. Glacial Nordic Atmosphere Strip
-                Row(
+                // 0. Unified Theme Mode Switcher (NORDIC · LUMINOUS · DESK) + Palette Strip
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(pal.surfaceGlassSolid.copy(alpha = 0.96f))
-                        .border(0.8.dp, GlacialFrostLine.copy(alpha = 0.24f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .clip(RoundedCornerShape(tokens.cardRadius))
+                        .background(tokens.sheetBg)
+                        .border(tokens.borderWidth, tokens.border, RoundedCornerShape(tokens.cardRadius))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = "△  ATMOSPHERE",
-                            style = GlacialMicroMono.copy(fontSize = 8.5.sp),
-                            color = GlacialFrostLine
-                        )
-                        Text(
-                            text = selectedPalette.displayName,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = pal.textSub
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "THEME ENGINE",
+                                style = GlacialMicroMono.copy(fontSize = 8.5.sp),
+                                color = tokens.accent
+                            )
+                            Text(
+                                text = selectedThemeMode.subtitle,
+                                fontSize = 10.sp,
+                                color = tokens.textSecondary
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            AppThemeMode.entries.forEach { mode ->
+                                val active = mode == selectedThemeMode
+                                Surface(
+                                    onClick = { onSelectThemeMode(mode) },
+                                    shape = RoundedCornerShape(tokens.controlRadius),
+                                    color = if (active) tokens.accent else tokens.surfaceElevated.copy(alpha = 0.65f),
+                                    border = BorderStroke(
+                                        tokens.borderWidth,
+                                        if (active) tokens.accent else tokens.border
+                                    ),
+                                    modifier = Modifier.testTag("theme_mode_${mode.shortLabel.lowercase()}")
+                                ) {
+                                    Text(
+                                        text = mode.shortLabel,
+                                        style = GlacialMicroMono.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                                        color = if (active) tokens.accentInk else tokens.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        ExpressivePaletteId.entries.forEach { entry ->
-                            val active = entry == selectedPalette
-                            Surface(
-                                onClick = { onSelectPalette(entry) },
-                                shape = RoundedCornerShape(4.dp),
-                                color = if (active) pal.accentPrimary else Color.White.copy(alpha = 0.05f),
-                                border = BorderStroke(
-                                    0.8.dp,
-                                    if (active) pal.accentPrimary else GlacialFrostLine.copy(alpha = 0.24f)
-                                )
-                            ) {
+
+                    HorizontalDivider(color = tokens.border.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "△  PALETTE",
+                                style = GlacialMicroMono.copy(fontSize = 8.sp),
+                                color = tokens.textMuted
+                            )
+                            Text(
+                                text = selectedPalette.titleFor(selectedThemeMode),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = tokens.textSecondary
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            ExpressivePaletteId.entries.forEach { entry ->
+                                val active = entry == selectedPalette
+                                Surface(
+                                    onClick = { onSelectPalette(entry) },
+                                    shape = RoundedCornerShape(tokens.controlRadius),
+                                    color = if (active) tokens.accent else Color.White.copy(alpha = 0.05f),
+                                    border = BorderStroke(
+                                        tokens.borderWidth,
+                                        if (active) tokens.accent else tokens.border
+                                    )
+                                ) {
+                                    Text(
+                                        text = entry.labelFor(selectedThemeMode),
+                                        style = GlacialMicroMono.copy(fontSize = 8.5.sp),
+                                        color = if (active) tokens.accentInk else tokens.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = tokens.border.copy(alpha = 0.5f))
+
+                    // In-App GitHub Releases One-Click Update Strip
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.SystemUpdate,
+                                contentDescription = "앱 업데이트",
+                                tint = tokens.accentSecondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Column {
                                 Text(
-                                    text = entry.shortLabel,
+                                    text = "STOCKY v${BuildConfig.VERSION_NAME}",
                                     style = GlacialMicroMono.copy(fontSize = 8.5.sp),
-                                    color = if (active) pal.accentPrimaryInk else pal.textSub,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                    color = tokens.textPrimary
+                                )
+                                Text(
+                                    text = when (updateState) {
+                                        is AppUpdateState.Idle -> "GitHub Releases 최신 APK 확인"
+                                        is AppUpdateState.Checking -> "최신 릴리스 확인 중..."
+                                        is AppUpdateState.UpToDate -> "최신 버전 사용 중 (${updateState.latestTag})"
+                                        is AppUpdateState.UpdateAvailable -> "새 버전 ${updateState.release.tagName} 다운로드 가능"
+                                        is AppUpdateState.Downloading -> "APK 다운로드 중 ${(updateState.progress * 100).toInt()}%"
+                                        is AppUpdateState.ReadyToInstall -> "${updateState.release.tagName} 설치 준비 완료"
+                                        is AppUpdateState.Error -> updateState.message
+                                    },
+                                    fontSize = 9.5.sp,
+                                    color = when (updateState) {
+                                        is AppUpdateState.UpdateAvailable, is AppUpdateState.ReadyToInstall -> tokens.signalUp
+                                        is AppUpdateState.Error -> tokens.signalDown
+                                        else -> tokens.textSecondary
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            onClick = {
+                                when (updateState) {
+                                    is AppUpdateState.UpdateAvailable -> onDownloadAndInstallUpdate(updateState.release)
+                                    is AppUpdateState.ReadyToInstall -> onInstallReadyApk(updateState.apkFile)
+                                    is AppUpdateState.Checking, is AppUpdateState.Downloading -> Unit
+                                    else -> onCheckAppUpdate()
+                                }
+                            },
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            color = when (updateState) {
+                                is AppUpdateState.UpdateAvailable, is AppUpdateState.ReadyToInstall -> tokens.accent
+                                else -> tokens.surfaceElevated
+                            },
+                            border = BorderStroke(tokens.borderWidth, tokens.borderHighlight),
+                            modifier = Modifier.testTag("hub_app_update_btn")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CloudDownload,
+                                    contentDescription = null,
+                                    tint = when (updateState) {
+                                        is AppUpdateState.UpdateAvailable, is AppUpdateState.ReadyToInstall -> tokens.accentInk
+                                        else -> tokens.accent
+                                    },
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = when (updateState) {
+                                        is AppUpdateState.Checking -> "확인 중"
+                                        is AppUpdateState.UpdateAvailable -> "APK 설치"
+                                        is AppUpdateState.Downloading -> "${(updateState.progress * 100).toInt()}%"
+                                        is AppUpdateState.ReadyToInstall -> "지금 설치"
+                                        else -> "업데이트"
+                                    },
+                                    style = GlacialMicroMono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                    color = when (updateState) {
+                                        is AppUpdateState.UpdateAvailable, is AppUpdateState.ReadyToInstall -> tokens.accentInk
+                                        else -> tokens.textPrimary
+                                    }
                                 )
                             }
                         }

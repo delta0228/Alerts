@@ -2,7 +2,7 @@ name: Build & Publish Android APK
 
 on:
   push:
-    branches: [ main, v2.0, v3, v4 ]
+    branches: [ main, v2.0, v3, v4, 'alpha_*' ]
   workflow_dispatch:
 
 permissions:
@@ -43,6 +43,11 @@ jobs:
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Run Unit Tests
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon
+
       - name: Build Debug APK
         run: |
           chmod +x gradlew
@@ -51,19 +56,26 @@ jobs:
       - name: Prepare Release Metadata & APK
         id: release_meta
         run: |
-          if [ "${{ github.ref_name }}" = "v4" ]; then
+          BRANCH="${{ github.ref_name }}"
+          if [[ "$BRANCH" == alpha_* ]]; then
+            echo "tag=$BRANCH" >> "$GITHUB_OUTPUT"
+            echo "apk_name=STOCKY-$BRANCH.apk" >> "$GITHUB_OUTPUT"
+            echo "title=STOCKY $BRANCH Android APK" >> "$GITHUB_OUTPUT"
+            cp app/build/outputs/apk/debug/app-debug.apk "STOCKY-$BRANCH.apk"
+            ls -lh "STOCKY-$BRANCH.apk"
+          elif [ "$BRANCH" = "v4" ]; then
             echo "tag=v4" >> "$GITHUB_OUTPUT"
             echo "apk_name=STOCKY-v4.apk" >> "$GITHUB_OUTPUT"
             echo "title=STOCKY v4 Glacial Nordic Android APK" >> "$GITHUB_OUTPUT"
             cp app/build/outputs/apk/debug/app-debug.apk STOCKY-v4.apk
             ls -lh STOCKY-v4.apk
-          elif [ "${{ github.ref_name }}" = "v3" ]; then
+          elif [ "$BRANCH" = "v3" ]; then
             echo "tag=v3" >> "$GITHUB_OUTPUT"
             echo "apk_name=STOCKY-v3.apk" >> "$GITHUB_OUTPUT"
             echo "title=STOCKY v3 Expressive 3D Android APK" >> "$GITHUB_OUTPUT"
             cp app/build/outputs/apk/debug/app-debug.apk STOCKY-v3.apk
             ls -lh STOCKY-v3.apk
-          elif [ "${{ github.ref_name }}" = "v2.0" ]; then
+          elif [ "$BRANCH" = "v2.0" ]; then
             echo "tag=v2.0" >> "$GITHUB_OUTPUT"
             echo "apk_name=STOCKY-v2.0.apk" >> "$GITHUB_OUTPUT"
             echo "title=STOCKY v2.0 Android APK" >> "$GITHUB_OUTPUT"

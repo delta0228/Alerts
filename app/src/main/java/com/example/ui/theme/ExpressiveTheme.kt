@@ -13,6 +13,20 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/**
+ * Top-level unified theme mode switcher unifying v4 (Glacial Nordic),
+ * v3 (Expressive Luminous), and v2 (Orderflow Desk) in a single codebase.
+ */
+enum class AppThemeMode(
+    val displayName: String,
+    val shortLabel: String,
+    val subtitle: String
+) {
+    GLACIAL_NORDIC("Glacial Nordic", "NORDIC", "빙하 아이스 · 현무암 · 무적색"),
+    EXPRESSIVE_LUMINOUS("Expressive Luminous", "LUMINOUS", "OLED 메시 오로라 · 글래스"),
+    ORDERFLOW_DESK("Orderflow Desk", "DESK", "매트 옵시디언 · 오더 틸")
+}
+
 enum class ExpressivePaletteId(
     val displayName: String,
     val shortLabel: String,
@@ -21,7 +35,39 @@ enum class ExpressivePaletteId(
 ) {
     ACID_COBALT("Glacial Nordic // Mist", "MIST", Color(0xFF9AAAB1), Color(0xFF111518)),
     CORAL_VIOLET("Arctic Dusk // Basalt", "DUSK", Color(0xFF8399A6), Color(0xFF1E282E)),
-    CYAN_MAGENTA("Polar Frost // Ice", "FROST", Color(0xFFC2DDE6), Color(0xFF0D1418))
+    CYAN_MAGENTA("Polar Frost // Ice", "FROST", Color(0xFFC2DDE6), Color(0xFF0D1418));
+
+    fun labelFor(mode: AppThemeMode): String = when (mode) {
+        AppThemeMode.GLACIAL_NORDIC -> when (this) {
+            ACID_COBALT -> "MIST"
+            CORAL_VIOLET -> "DUSK"
+            CYAN_MAGENTA -> "FROST"
+        }
+        AppThemeMode.EXPRESSIVE_LUMINOUS -> when (this) {
+            ACID_COBALT -> "LIME"
+            CORAL_VIOLET -> "CORAL"
+            CYAN_MAGENTA -> "CYAN"
+        }
+        AppThemeMode.ORDERFLOW_DESK -> when (this) {
+            ACID_COBALT -> "TEAL"
+            CORAL_VIOLET -> "AMBER"
+            CYAN_MAGENTA -> "ICE"
+        }
+    }
+
+    fun titleFor(mode: AppThemeMode): String = when (mode) {
+        AppThemeMode.GLACIAL_NORDIC -> displayName
+        AppThemeMode.EXPRESSIVE_LUMINOUS -> when (this) {
+            ACID_COBALT -> "Acid Lime & Cobalt"
+            CORAL_VIOLET -> "Neon Coral & Violet"
+            CYAN_MAGENTA -> "Cyber Cyan & Magenta"
+        }
+        AppThemeMode.ORDERFLOW_DESK -> when (this) {
+            ACID_COBALT -> "Orderflow // Teal"
+            CORAL_VIOLET -> "Orderflow // Amber"
+            CYAN_MAGENTA -> "Orderflow // Cobalt"
+        }
+    }
 }
 
 enum class SpatialMaterialMode(
@@ -55,7 +101,7 @@ data class ExpressivePaletteTokens(
 )
 
 object ExpressivePalettes {
-    // Primary Cloned Glacial Nordic // 01 Palette
+    // ── V4 GLACIAL NORDIC (Red-Free White/Black Basalt + Glacier Ice Blue) ────────
     val AcidCobalt = ExpressivePaletteTokens(
         id = ExpressivePaletteId.ACID_COBALT,
         bgVoid = Color(0xFF0A0D0F),
@@ -116,18 +162,137 @@ object ExpressivePalettes {
         negative = Color(0xFF7D929E)
     )
 
-    fun of(id: ExpressivePaletteId): ExpressivePaletteTokens = when (id) {
-        ExpressivePaletteId.ACID_COBALT -> AcidCobalt
-        ExpressivePaletteId.CORAL_VIOLET -> CoralViolet
-        ExpressivePaletteId.CYAN_MAGENTA -> CyanMagenta
+    // ── V3 EXPRESSIVE LUMINOUS 2026 (OLED Vibrant Glassmorphism) ──────────────────
+    val LuminousAcidCobalt = ExpressivePaletteTokens(
+        id = ExpressivePaletteId.ACID_COBALT,
+        bgVoid = Color(0xFF07080C),
+        surfaceGlass = Color(0xB3141722),
+        surfaceGlassSolid = Color(0xFF141722),
+        borderLuminous = Color(0x47C8FF4D),
+        borderSubtle = Color(0x1EFFFFFF),
+        accentPrimary = Color(0xFFC8FF4D),
+        accentPrimaryInk = Color(0xFF07080C),
+        accentSecondary = Color(0xFF3B66FF),
+        aura1 = Color(0x6BC8FF4D),
+        aura2 = Color(0x7A3B66FF),
+        aura3 = Color(0x528C52FF),
+        textMain = Color(0xFFF5F6FA),
+        textSub = Color(0xFF9EA4B8),
+        textMuted = Color(0xFF687085),
+        positive = Color(0xFFC8FF4D),
+        negative = Color(0xFFFF5C7A)
+    )
+
+    val LuminousCoralViolet = ExpressivePaletteTokens(
+        id = ExpressivePaletteId.CORAL_VIOLET,
+        bgVoid = Color(0xFF0B070E),
+        surfaceGlass = Color(0xB31D1326),
+        surfaceGlassSolid = Color(0xFF1D1326),
+        borderLuminous = Color(0x52FF4D6D),
+        borderSubtle = Color(0x1EFFFFFF),
+        accentPrimary = Color(0xFFFF4D6D),
+        accentPrimaryInk = Color(0xFFFFFFFF),
+        accentSecondary = Color(0xFF9D4EDD),
+        aura1 = Color(0x73FF4D6D),
+        aura2 = Color(0x809D4EDD),
+        aura3 = Color(0x47FF9E00),
+        textMain = Color(0xFFFAF5F8),
+        textSub = Color(0xFFAE9CB8),
+        textMuted = Color(0xFF746480),
+        positive = Color(0xFF4ADE80),
+        negative = Color(0xFFFF4D6D)
+    )
+
+    val LuminousCyanMagenta = ExpressivePaletteTokens(
+        id = ExpressivePaletteId.CYAN_MAGENTA,
+        bgVoid = Color(0xFF050A0E),
+        surfaceGlass = Color(0xB30E1C26),
+        surfaceGlassSolid = Color(0xFF0E1C26),
+        borderLuminous = Color(0x4D00F5D4),
+        borderSubtle = Color(0x1EFFFFFF),
+        accentPrimary = Color(0xFF00F5D4),
+        accentPrimaryInk = Color(0xFF050A0E),
+        accentSecondary = Color(0xFFF15BB5),
+        aura1 = Color(0x6600F5D4),
+        aura2 = Color(0x75F15BB5),
+        aura3 = Color(0x5700BBF9),
+        textMain = Color(0xFFF2FAFC),
+        textSub = Color(0xFF8CA8B8),
+        textMuted = Color(0xFF5A7585),
+        positive = Color(0xFF00F5D4),
+        negative = Color(0xFFF15BB5)
+    )
+
+    // ── V2 ORDERFLOW EXECUTION DESK (Pitch-Black Matte + Sharp 1dp Hairlines) ─────
+    val OrderflowTeal = ExpressivePaletteTokens(
+        id = ExpressivePaletteId.ACID_COBALT,
+        bgVoid = Color(0xFF090B0E),
+        surfaceGlass = Color(0xF011151B),
+        surfaceGlassSolid = Color(0xFF11151B),
+        borderLuminous = Color(0x4D00E5B8),
+        borderSubtle = Color(0xFF1E2630),
+        accentPrimary = Color(0xFF00E5B8),
+        accentPrimaryInk = Color(0xFF06100E),
+        accentSecondary = Color(0xFF38BDF8),
+        aura1 = Color(0x2800E5B8),
+        aura2 = Color(0x2238BDF8),
+        aura3 = Color(0x1A1E293B),
+        textMain = Color(0xFFF1F5F9),
+        textSub = Color(0xFF94A3B8),
+        textMuted = Color(0xFF64748B),
+        positive = Color(0xFF00E5B8),
+        negative = Color(0xFFF43F5E)
+    )
+
+    val OrderflowAmber = OrderflowTeal.copy(
+        id = ExpressivePaletteId.CORAL_VIOLET,
+        borderLuminous = Color(0x4DF59E0B),
+        accentPrimary = Color(0xFFF59E0B),
+        accentPrimaryInk = Color(0xFF140D02),
+        accentSecondary = Color(0xFF00E5B8),
+        aura1 = Color(0x2AF59E0B)
+    )
+
+    val OrderflowCobalt = OrderflowTeal.copy(
+        id = ExpressivePaletteId.CYAN_MAGENTA,
+        borderLuminous = Color(0x4D38BDF8),
+        accentPrimary = Color(0xFF38BDF8),
+        accentPrimaryInk = Color(0xFF031018),
+        accentSecondary = Color(0xFF818CF8),
+        aura1 = Color(0x2A38BDF8)
+    )
+
+    fun of(id: ExpressivePaletteId): ExpressivePaletteTokens =
+        of(AppThemeMode.GLACIAL_NORDIC, id)
+
+    fun of(mode: AppThemeMode, id: ExpressivePaletteId): ExpressivePaletteTokens = when (mode) {
+        AppThemeMode.GLACIAL_NORDIC -> when (id) {
+            ExpressivePaletteId.ACID_COBALT -> AcidCobalt
+            ExpressivePaletteId.CORAL_VIOLET -> CoralViolet
+            ExpressivePaletteId.CYAN_MAGENTA -> CyanMagenta
+        }
+        AppThemeMode.EXPRESSIVE_LUMINOUS -> when (id) {
+            ExpressivePaletteId.ACID_COBALT -> LuminousAcidCobalt
+            ExpressivePaletteId.CORAL_VIOLET -> LuminousCoralViolet
+            ExpressivePaletteId.CYAN_MAGENTA -> LuminousCyanMagenta
+        }
+        AppThemeMode.ORDERFLOW_DESK -> when (id) {
+            ExpressivePaletteId.ACID_COBALT -> OrderflowTeal
+            ExpressivePaletteId.CORAL_VIOLET -> OrderflowAmber
+            ExpressivePaletteId.CYAN_MAGENTA -> OrderflowCobalt
+        }
     }
 }
 
 val LocalExpressivePalette = staticCompositionLocalOf { ExpressivePalettes.AcidCobalt }
+val LocalAppThemeMode = staticCompositionLocalOf { AppThemeMode.GLACIAL_NORDIC }
 
 @Composable
-fun rememberAnimatedExpressivePalette(targetId: ExpressivePaletteId): ExpressivePaletteTokens {
-    val target = ExpressivePalettes.of(targetId)
+fun rememberAnimatedExpressivePalette(
+    themeMode: AppThemeMode = AppThemeMode.GLACIAL_NORDIC,
+    targetId: ExpressivePaletteId = ExpressivePaletteId.ACID_COBALT
+): ExpressivePaletteTokens {
+    val target = ExpressivePalettes.of(themeMode, targetId)
     val spec = tween<Color>(durationMillis = 420)
     val bgVoid by animateColorAsState(target.bgVoid, spec, label = "bgVoid")
     val surfaceGlass by animateColorAsState(target.surfaceGlass, spec, label = "surfaceGlass")
@@ -162,7 +327,7 @@ fun rememberAnimatedExpressivePalette(targetId: ExpressivePaletteId): Expressive
     )
 }
 
-// Glacial Nordic Wide-Tracked Minimalist Typography Tokens (cloned from GLACIAL NORDIC // 01)
+// Glacial Nordic Wide-Tracked Minimalist Typography Tokens
 val GlacialWideTitle = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Light,
@@ -188,7 +353,7 @@ val GlacialMicroMono = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
-// Backwards-compatible aliases kept clean for shared components
+// Shared typography aliases
 val KineticDisplaySans = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Light,

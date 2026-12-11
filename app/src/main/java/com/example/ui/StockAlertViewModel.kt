@@ -28,8 +28,14 @@ import com.example.model.MarketIndex
 import com.example.model.MarketSyncStatus
 import com.example.model.RuleType
 import android.content.Context
+import com.example.BuildConfig
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.ExpressivePaletteId
 import com.example.ui.theme.SpatialMaterialMode
+import com.example.update.AppUpdateManager
+import com.example.update.AppUpdateState
+import com.example.update.ReleaseVersionComparator
+import com.example.update.UpdateReleaseInfo
 import com.example.model.Stock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -76,6 +82,70 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     private val modularStrategyStore = ModularStrategyStore(application)
     private val favoriteGroupStore = FavoriteGroupStore(application)
     private val v3Prefs = application.getSharedPreferences("stocky_v3_prefs", Context.MODE_PRIVATE)
+    private val updateManager = AppUpdateManager()
+
+    private val _themeMode = MutableStateFlow(
+        runCatching {
+            AppThemeMode.valueOf(
+                v3Prefs.getString("theme_mode", AppThemeMode.GLACIAL_NORDIC.name)
+                    ?: AppThemeMode.GLACIAL_NORDIC.name
+            )
+        }.getOrDefault(AppThemeMode.GLACIAL_NORDIC)
+    )
+    val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
+
+    private val _updateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
+    val updateState: StateFlow<AppUpdateState> = _updateState.asStateFlow()
+
+    fun setThemeMode(mode: AppThemeMode) {
+        _themeMode.value = mode
+        v3Prefs.edit().putString("theme_mode", mode.name).apply()
+    }
+
+    fun checkForAppUpdate() {
+        if (_updateState.value is AppUpdateState.Checking || _updateState.value is AppUpdateState.Downloading) return
+        viewModelScope.launch {
+            _updateState.value = AppUpdateState.Checking
+            val result = updateManager.checkLatestRelease()
+            result.fold(
+                onSuccess = { release ->
+                    if (release == null) {
+                        _updateState.value = AppUpdateState.UpToDate(BuildConfig.VERSION_NAME, "none")
+                    } else if (ReleaseVersionComparator.isNewerRelease(BuildConfig.VERSION_NAME, release.tagName)) {
+                        _updateState.value = AppUpdateState.UpdateAvailable(release)
+                    } else {
+                        _updateState.value = AppUpdateState.UpToDate(BuildConfig.VERSION_NAME, release.tagName)
+                    }
+                },
+                onFailure = { err ->
+                    _updateState.value = AppUpdateState.Error(err.localizedMessage ?: "업데이트 확인 실패")
+                }
+            )
+        }
+    }
+
+    fun downloadUpdateApk(release: UpdateReleaseInfo, onReadyToInstall: (java.io.File) -> Unit) {
+        if (_updateState.value is AppUpdateState.Downloading) return
+        viewModelScope.launch {
+            _updateState.value = AppUpdateState.Downloading(release, 0f)
+            val result = updateManager.downloadApk(
+                context = getApplication(),
+                release = release,
+                onProgress = { p ->
+                    _updateState.value = AppUpdateState.Downloading(release, p)
+                }
+            )
+            result.fold(
+                onSuccess = { file ->
+                    _updateState.value = AppUpdateState.ReadyToInstall(release, file)
+                    onReadyToInstall(file)
+                },
+                onFailure = { err ->
+                    _updateState.value = AppUpdateState.Error(err.localizedMessage ?: "APK 다운로드 실패")
+                }
+            )
+        }
+    }
 
     private val _expressivePalette = MutableStateFlow(
         runCatching {

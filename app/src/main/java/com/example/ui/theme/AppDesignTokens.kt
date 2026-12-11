@@ -226,6 +226,80 @@ object AppTokenPresets {
             indicatorBollinger = Color(0xFF566075)
         )
     }
+
+    /**
+     * V2 ORDERFLOW DESK — Matte Pitch-Black Institutional Trading Surface + Sharp 1dp Hairlines.
+     */
+    fun orderflowDesk(palette: ExpressivePaletteTokens): AppDesignTokens {
+        val base = palette.surfaceGlassSolid
+        val up = palette.positive
+        val down = palette.negative
+        return AppDesignTokens(
+            themeName = "ORDERFLOW_DESK",
+            isGlassStyle = false,
+            canvas = palette.bgVoid,
+            canvasDeep = Color(0xFF050709),
+            surface = Color(0xFF11151B),
+            surfaceElevated = Color(0xFF171D26),
+            surfaceRecessed = Color(0xFF0B0E12),
+            sheetBg = Color(0xFA0E1217),
+            overlayScrim = Color(0xCC040608),
+            border = Color(0xFF232C38),
+            borderHighlight = palette.accentPrimary.copy(alpha = 0.80f),
+            borderWidth = 1.dp,
+            cardRadius = 6.dp,
+            controlRadius = 4.dp,
+            sheetRadius = 10.dp,
+            accent = palette.accentPrimary,
+            accentInk = palette.accentPrimaryInk,
+            accentSecondary = palette.accentSecondary,
+            accentTint = palette.accentPrimary.copy(alpha = 0.14f),
+            textPrimary = palette.textMain,
+            textSecondary = palette.textSub,
+            textMuted = palette.textMuted,
+            signalUp = up,
+            signalDown = down,
+            signalUpTint = up.copy(alpha = 0.14f),
+            signalDownTint = down.copy(alpha = 0.15f),
+            signalFavorite = Color(0xFFFBBF24),
+            signalNeutral = Color(0xFF94A3B8),
+            treemapUpStrongBg = lerp(base, up, 0.38f),
+            treemapUpMidBg = lerp(base, up, 0.25f),
+            treemapUpSoftBg = lerp(base, up, 0.14f),
+            treemapFlatBg = Color(0xFF141920),
+            treemapDownSoftBg = lerp(base, down, 0.18f),
+            treemapDownMidBg = lerp(base, down, 0.28f),
+            treemapDownStrongBg = lerp(base, down, 0.40f),
+            treemapDownBorder = down.copy(alpha = 0.55f),
+            treemapDownText = down,
+            donutSlices = listOf(
+                palette.accentPrimary,
+                palette.accentSecondary,
+                Color(0xFFF59E0B),
+                Color(0xFF818CF8),
+                down,
+                Color(0xFF10B981)
+            ),
+            candleUp = up,
+            candleDown = down,
+            volumeUp = up.copy(alpha = 0.62f),
+            volumeDown = down.copy(alpha = 0.54f),
+            volumeAvg = Color(0xFF2A3442),
+            chartGrid = Color(0xFF1A222D),
+            waveImpulse = palette.accentPrimary,
+            waveCorrective = Color(0xFFF59E0B),
+            indicatorMa5 = palette.accentPrimary,
+            indicatorMa20 = Color(0xFFF59E0B),
+            indicatorMa60 = palette.accentSecondary,
+            indicatorBollinger = Color(0xFF475569)
+        )
+    }
+
+    fun forMode(mode: AppThemeMode, palette: ExpressivePaletteTokens): AppDesignTokens = when (mode) {
+        AppThemeMode.GLACIAL_NORDIC -> glacialNordic(palette)
+        AppThemeMode.EXPRESSIVE_LUMINOUS -> expressiveLuminous(palette)
+        AppThemeMode.ORDERFLOW_DESK -> orderflowDesk(palette)
+    }
 }
 
 val LocalAppTokens = staticCompositionLocalOf {
@@ -285,6 +359,15 @@ fun Modifier.themedSurfaceCard(
                         listOf(t.border, Color.White.copy(alpha = 0.08f), t.accentSecondary.copy(alpha = 0.22f))
                     }
                 ),
+                shape = shape
+            )
+    } else if (t.themeName == "ORDERFLOW_DESK") {
+        this
+            .clip(shape)
+            .background(t.surface, shape = shape)
+            .border(
+                width = if (highlighted) 1.1.dp else t.borderWidth,
+                color = if (highlighted) t.borderHighlight else t.border,
                 shape = shape
             )
     } else {
