@@ -47,16 +47,21 @@ private fun OrderflowDeskBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val tokens = LocalAppTokens.current
-    val infinite = rememberInfiniteTransition(label = "OrderflowScan")
-    val scanY by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ScanlineProgress"
-    )
+    val motionPolicy = rememberMotionPerformanceState()
+    val scanY = if (motionPolicy.shouldAnimateBackground) {
+        val infinite = rememberInfiniteTransition(label = "OrderflowScan")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "ScanlineProgress"
+        ).value
+    } else {
+        0.35f
+    }
 
     Box(
         modifier = modifier

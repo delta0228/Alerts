@@ -52,7 +52,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +72,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -251,6 +255,14 @@ fun MinimalBottomCommandDock(
 ) {
     val pal = LocalExpressivePalette.current
     val tokens = LocalAppTokens.current
+    val haptic = LocalHapticFeedback.current
+    var prevCooldown by remember { mutableIntStateOf(refreshCooldownSeconds) }
+    LaunchedEffect(refreshCooldownSeconds) {
+        if (prevCooldown > 0 && refreshCooldownSeconds == 0) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        prevCooldown = refreshCooldownSeconds
+    }
     val dockRadius = if (tokens.isGlassStyle) 22.dp else tokens.cardRadius
     val itemRadius = if (tokens.isGlassStyle) 16.dp else tokens.controlRadius + 2.dp
     val hubRotation by animateFloatAsState(
@@ -328,7 +340,10 @@ fun MinimalBottomCommandDock(
                         if (isHubExpanded) tokens.accent else tokens.border,
                         RoundedCornerShape(itemRadius)
                     )
-                    .clickable(onClick = onToggleHub)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggleHub()
+                    }
                     .testTag("nav_item_hub")
             ) {
                 GeminiSparkleIcon(
@@ -443,6 +458,7 @@ fun DrawingHubOverlay(
 ) {
     val pal = LocalExpressivePalette.current
     val tokens = LocalAppTokens.current
+    val haptic = LocalHapticFeedback.current
     val drawProgress = remember { Animatable(0f) }
 
     LaunchedEffect(visible) {
@@ -564,7 +580,10 @@ fun DrawingHubOverlay(
                             AppThemeMode.entries.forEach { mode ->
                                 val active = mode == selectedThemeMode
                                 Surface(
-                                    onClick = { onSelectThemeMode(mode) },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelectThemeMode(mode)
+                                    },
                                     shape = RoundedCornerShape(tokens.controlRadius),
                                     color = if (active) tokens.accent else tokens.surfaceElevated.copy(alpha = 0.65f),
                                     border = BorderStroke(

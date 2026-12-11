@@ -72,16 +72,21 @@ fun LuminousMeshBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val pal = LocalExpressivePalette.current
-    val infinite = rememberInfiniteTransition(label = "MeshAuraFloat")
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 11000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "AuraPhase"
-    )
+    val motionPolicy = rememberMotionPerformanceState()
+    val phase = if (motionPolicy.shouldAnimateBackground) {
+        val infinite = rememberInfiniteTransition(label = "MeshAuraFloat")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 11000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "AuraPhase"
+        ).value
+    } else {
+        0.8f
+    }
 
     Box(
         modifier = modifier

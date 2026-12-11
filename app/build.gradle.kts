@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.stockalert.kdqx"
     minSdk = 24
     targetSdk = 36
-    versionCode = 102
-    versionName = "1.0.2-alpha"
+    versionCode = 103
+    versionName = "1.0.3-alpha"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

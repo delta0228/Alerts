@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,8 +70,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -143,6 +146,7 @@ fun CandlestickChart(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val customTypeface = remember(context) { getNotoSansKrTypeface(context) }
     val tokens = LocalAppTokens.current
 
@@ -151,10 +155,26 @@ fun CandlestickChart(
     var showElliottWave by remember { mutableStateOf(true) }
     var selectedSubIndicator by remember { mutableStateOf(SubIndicatorType.VOLUME) }
     var scrubIndex by remember { mutableStateOf<Int?>(null) }
+    var isCrosshairMode by remember { mutableStateOf(false) }
+    var visibleBarCount by remember(stock.symbol, selectedTimeframe) {
+        mutableIntStateOf(ChartViewportMath.DEFAULT_VISIBLE_BARS)
+    }
+    var panOffsetFromEnd by remember(stock.symbol, selectedTimeframe) {
+        mutableIntStateOf(0)
+    }
     var isElliottDetailsExpanded by remember { mutableStateOf(false) }
     var showCustomDaysDialog by remember { mutableStateOf(false) }
 
-    val visibleCandles = remember(candles) { candles.takeLast(50) }
+    val visibleRange = remember(candles.size, visibleBarCount, panOffsetFromEnd) {
+        ChartViewportMath.computeVisibleWindow(
+            totalBars = candles.size,
+            visibleBars = visibleBarCount,
+            offsetFromEnd = panOffsetFromEnd
+        )
+    }
+    val visibleCandles = remember(candles, visibleRange) {
+        if (visibleRange.isEmpty()) emptyList() else candles.subList(visibleRange.first, visibleRange.last + 1)
+    }
     val elliottWaveResult = remember(visibleCandles) {
         ElliottWaveEngine.analyzeElliottWaves(visibleCandles)
     }
@@ -320,7 +340,109 @@ fun CandlestickChart(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 3. Scrub Info Tooltip Badge
+        // 2.5 Interactive Zoom / Pan / Crosshair HUD Bar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = {
+                        visibleBarCount = ChartViewportMath.applyZoom(visibleBarCount, 1.35f, candles.size)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    color = tokens.surfaceRecessed,
+                    border = androidx.compose.foundation.BorderStroke(tokens.borderWidth, tokens.border),
+                    modifier = Modifier.testTag("chart_zoom_in_btn")
+                ) {
+                    Text(
+                        text = "+",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.textPrimary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+                Text(
+                    text = "${visibleCandles.size}봉" + if (panOffsetFromEnd > 0) " · -${panOffsetFromEnd}" else "",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tokens.textSecondary
+                )
+                Surface(
+                    onClick = {
+                        visibleBarCount = ChartViewportMath.applyZoom(visibleBarCount, 0.72f, candles.size)
+                        panOffsetFromEnd = ChartViewportMath.applyPan(panOffsetFromEnd, 0, candles.size, visibleBarCount)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    color = tokens.surfaceRecessed,
+                    border = androidx.compose.foundation.BorderStroke(tokens.borderWidth, tokens.border),
+                    modifier = Modifier.testTag("chart_zoom_out_btn")
+                ) {
+                    Text(
+                        text = "−",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.textPrimary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+                if (visibleBarCount != ChartViewportMath.DEFAULT_VISIBLE_BARS || panOffsetFromEnd != 0) {
+                    Surface(
+                        onClick = {
+                            visibleBarCount = ChartViewportMath.DEFAULT_VISIBLE_BARS
+                            panOffsetFromEnd = 0
+                            scrubIndex = null
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        },
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        color = tokens.surfaceElevated,
+                        border = androidx.compose.foundation.BorderStroke(tokens.borderWidth, tokens.borderHighlight)
+                    ) {
+                        Text(
+                            text = "초기화",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.accent,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = {
+                    isCrosshairMode = !isCrosshairMode
+                    if (!isCrosshairMode) scrubIndex = null
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+                shape = RoundedCornerShape(tokens.controlRadius),
+                color = if (isCrosshairMode) tokens.accent else tokens.surfaceRecessed,
+                border = androidx.compose.foundation.BorderStroke(
+                    tokens.borderWidth,
+                    if (isCrosshairMode) tokens.accent else tokens.border
+                ),
+                modifier = Modifier.testTag("chart_crosshair_mode_btn")
+            ) {
+                Text(
+                    text = if (isCrosshairMode) "십자선 ON" else "패닝/줌 · 십자선",
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isCrosshairMode) tokens.accentInk else tokens.textSecondary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // 3. Scrub Info Tooltip Badge (OHLCV + RSI + MA, fully theme-token driven)
         if (scrubIndex != null && scrubIndex!! in visibleCandles.indices) {
             val scrubbed = visibleCandles[scrubIndex!!]
             val datePattern = when (selectedTimeframe) {
@@ -331,14 +453,14 @@ fun CandlestickChart(
                 else -> "MM.dd HH:mm"
             }
             val dateStr = SimpleDateFormat(datePattern, Locale.KOREA).format(Date(scrubbed.candle.timestamp))
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 8.dp)
-                    .clayRecessed(cornerRadius = 12.dp, baseColor = ClaySurfaceRecessed)
+                    .clip(RoundedCornerShape(tokens.controlRadius + 2.dp))
+                    .background(tokens.surfaceRecessed)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 val fmtPrice: (Double) -> String = { p ->
                     if (stock.market.isUsdPriced) {
@@ -351,48 +473,106 @@ fun CandlestickChart(
                         "%,.0f".format(p)
                     }
                 }
-                Text(dateStr, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Text("시: ${fmtPrice(scrubbed.candle.open)}", color = TextPrimary, fontSize = 11.sp)
-                Text("고: ${fmtPrice(scrubbed.candle.high)}", color = StockRed, fontSize = 11.sp)
-                Text("저: ${fmtPrice(scrubbed.candle.low)}", color = StockBlue, fontSize = 11.sp)
-                Text("종: ${fmtPrice(scrubbed.candle.close)}", color = if (scrubbed.candle.isBullish) StockRed else StockBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(dateStr, color = tokens.textSecondary, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("시 ${fmtPrice(scrubbed.candle.open)}", color = tokens.textPrimary, fontSize = 10.5.sp)
+                    Text("고 ${fmtPrice(scrubbed.candle.high)}", color = tokens.signalUp, fontSize = 10.5.sp)
+                    Text("저 ${fmtPrice(scrubbed.candle.low)}", color = tokens.signalDown, fontSize = 10.5.sp)
+                    Text(
+                        "종 ${fmtPrice(scrubbed.candle.close)}",
+                        color = if (scrubbed.candle.isBullish) tokens.signalUp else tokens.signalDown,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val rsiTxt = scrubbed.indicators.rsi14?.let { "RSI %.1f".format(it) } ?: "RSI --"
+                    val ma5Txt = scrubbed.indicators.ma5?.let { "MA5 ${fmtPrice(it)}" } ?: ""
+                    val ma20Txt = scrubbed.indicators.ma20?.let { "MA20 ${fmtPrice(it)}" } ?: ""
+                    Text(rsiTxt, color = tokens.accentSecondary, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+                    if (ma5Txt.isNotEmpty()) Text(ma5Txt, color = tokens.indicatorMa5, fontSize = 9.5.sp)
+                    if (ma20Txt.isNotEmpty()) Text(ma20Txt, color = tokens.indicatorMa20, fontSize = 9.5.sp)
+                    Text("VOL %,d".format(scrubbed.candle.volume), color = tokens.textMuted, fontSize = 9.5.sp)
+                }
             }
         }
 
-        // 4. Precision Orderflow Chart Well (Candlestick + Overlays + Elliott Waves + Sub-chart)
+        // 4. Precision Interactive Chart Well (Pinch-to-Zoom + Pan + Long-Press Crosshair)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(345.dp)
-                .clayRecessed(cornerRadius = 6.dp, baseColor = ClaySurfaceRecessed)
+                .clayRecessed(cornerRadius = 6.dp, baseColor = tokens.surfaceRecessed)
                 .padding(8.dp)
-                .pointerInput(visibleCandles) {
+                .pointerInput(visibleCandles, isCrosshairMode) {
                     detectTapGestures(
                         onTap = { offset ->
                             if (visibleCandles.isEmpty()) return@detectTapGestures
-                            val candleWidth = size.width / visibleCandles.size
+                            val candleWidth = size.width.toFloat() / visibleCandles.size
+                            val idx = (offset.x / candleWidth).toInt().coerceIn(0, visibleCandles.lastIndex)
+                            scrubIndex = if (scrubIndex == idx) null else idx
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        },
+                        onLongPress = { offset ->
+                            if (visibleCandles.isEmpty()) return@detectTapGestures
+                            isCrosshairMode = true
+                            val candleWidth = size.width.toFloat() / visibleCandles.size
                             val idx = (offset.x / candleWidth).toInt().coerceIn(0, visibleCandles.lastIndex)
                             scrubIndex = idx
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
                     )
                 }
-                .pointerInput(visibleCandles) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            if (visibleCandles.isEmpty()) return@detectDragGestures
-                            val candleWidth = size.width / visibleCandles.size
-                            val idx = (offset.x / candleWidth).toInt().coerceIn(0, visibleCandles.lastIndex)
-                            scrubIndex = idx
-                        },
-                        onDragEnd = { scrubIndex = null },
-                        onDragCancel = { scrubIndex = null },
-                        onDrag = { change, _ ->
-                            if (visibleCandles.isEmpty()) return@detectDragGestures
-                            val candleWidth = size.width / visibleCandles.size
-                            val idx = (change.position.x / candleWidth).toInt().coerceIn(0, visibleCandles.lastIndex)
-                            scrubIndex = idx
+                .pointerInput(candles.size, visibleBarCount, isCrosshairMode) {
+                    if (isCrosshairMode) {
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                if (visibleCandles.isEmpty()) return@detectDragGestures
+                                val candleWidth = size.width.toFloat() / visibleCandles.size
+                                scrubIndex = (offset.x / candleWidth).toInt().coerceIn(0, visibleCandles.lastIndex)
+                            },
+                            onDrag = { change, _ ->
+                                if (visibleCandles.isEmpty()) return@detectDragGestures
+                                val candleWidth = size.width.toFloat() / visibleCandles.size
+                                val nextIdx = (change.position.x / candleWidth).toInt().coerceIn(0, visibleCandles.lastIndex)
+                                if (nextIdx != scrubIndex) {
+                                    scrubIndex = nextIdx
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            }
+                        )
+                    } else {
+                        var panResidualPx = 0f
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            if (candles.isEmpty()) return@detectTransformGestures
+                            if (zoom != 1f) {
+                                visibleBarCount = ChartViewportMath.applyZoom(visibleBarCount, zoom, candles.size)
+                            }
+                            if (pan.x != 0f) {
+                                panResidualPx += pan.x
+                                val barPx = (size.width.toFloat() / visibleBarCount.coerceAtLeast(1)).coerceAtLeast(4f)
+                                val deltaBars = (panResidualPx / barPx).toInt()
+                                if (deltaBars != 0) {
+                                    panOffsetFromEnd = ChartViewportMath.applyPan(
+                                        currentOffsetFromEnd = panOffsetFromEnd,
+                                        deltaBars = deltaBars,
+                                        totalBars = candles.size,
+                                        visibleBars = visibleBarCount
+                                    )
+                                    panResidualPx -= deltaBars * barPx
+                                    scrubIndex = null
+                                }
+                            }
                         }
-                    )
+                    }
                 }
         ) {
             if (visibleCandles.isEmpty()) {

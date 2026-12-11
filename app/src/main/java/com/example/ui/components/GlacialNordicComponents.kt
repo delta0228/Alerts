@@ -66,9 +66,10 @@ fun GlacialNordicBackground(
 ) {
     val pal = LocalExpressivePalette.current
     val tokens = LocalAppTokens.current
+    val motionPolicy = rememberMotionPerformanceState()
 
-    val snowParticles = remember {
-        List(32) { i ->
+    val snowParticles = remember(motionPolicy.particleBudget) {
+        List(motionPolicy.particleBudget) { i ->
             val layer = i % 3
             GlacialSnowParticle(
                 seedX = ((i * 37 + 13) % 100) / 100f,
@@ -86,34 +87,43 @@ fun GlacialNordicBackground(
         }
     }
 
-    val infinite = rememberInfiniteTransition(label = "GlacialLivingBg")
-    val orbitPhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ConstellationOrbit"
-    )
-    val snowCycle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "SnowFallCycle"
-    )
-    val auroraSweep by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 22000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "AuroraSweep"
-    )
+    val orbitPhase: Float
+    val snowCycle: Float
+    val auroraSweep: Float
+    if (motionPolicy.shouldAnimateBackground) {
+        val infinite = rememberInfiniteTransition(label = "GlacialLivingBg")
+        orbitPhase = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 14000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "ConstellationOrbit"
+        ).value
+        snowCycle = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 16000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "SnowFallCycle"
+        ).value
+        auroraSweep = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 22000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "AuroraSweep"
+        ).value
+    } else {
+        orbitPhase = 0.6f
+        snowCycle = 0.25f
+        auroraSweep = 1.1f
+    }
 
     Box(
         modifier = modifier

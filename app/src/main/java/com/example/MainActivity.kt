@@ -30,7 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ai.configureAppCheck
@@ -95,6 +97,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun StockAlertApp(viewModel: StockAlertViewModel) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -161,8 +164,14 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val showBottomBar = currentScreen !is Screen.RuleBuilder
     var isHubExpanded by remember { mutableStateOf(false) }
 
+    var hasRenderedOnce by remember { mutableStateOf(false) }
     LaunchedEffect(currentScreen) {
         isHubExpanded = false
+        if (hasRenderedOnce) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        } else {
+            hasRenderedOnce = true
+        }
     }
 
     val activeRuleCount = remember(allRules) { allRules.count { it.isEnabled } }
