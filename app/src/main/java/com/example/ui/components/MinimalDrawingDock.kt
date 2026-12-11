@@ -272,7 +272,7 @@ fun MinimalBottomCommandDock(
         ) {
             FloatingDockPillTab(
                 symbol = "△",
-                label = "빙하 홈",
+                label = "시세 홈",
                 selected = activeRouteKey == "market" && !isHubExpanded,
                 onClick = onSelectMarket,
                 modifier = Modifier
@@ -444,8 +444,8 @@ fun DrawingHubOverlay(
         val actions = listOf(
             HubNavSpec(
                 id = "hub_market",
-                title = "빙하 홈",
-                subtitle = "포스터 · 트리맵 · 도넛",
+                title = "시세 홈",
+                subtitle = "트리맵 · 도넛 · 그룹",
                 badge = "${stockCount}종목",
                 isActive = activeRouteKey == "market",
                 icon = Icons.Filled.GridView,
@@ -524,7 +524,7 @@ fun DrawingHubOverlay(
                 ) {
                     Column {
                         Text(
-                            text = "△  GLACIAL NORDIC // 04",
+                            text = "△  ATMOSPHERE",
                             style = GlacialMicroMono.copy(fontSize = 8.5.sp),
                             color = GlacialFrostLine
                         )

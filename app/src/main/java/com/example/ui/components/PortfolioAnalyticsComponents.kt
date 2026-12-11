@@ -65,6 +65,7 @@ import com.example.data.FavoriteGroupStore
 import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.theme.AccentGold
+import com.example.ui.theme.GlacialFrostLine
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
@@ -528,16 +529,36 @@ fun PortfolioDonutCard(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Box(
-                modifier = Modifier.size(118.dp),
+                modifier = Modifier.size(126.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeW = 14.dp.toPx()
-                    val pad = strokeW / 2f + 2.dp.toPx()
+                    // Subtle Glacial Nordic outer orbital dashed hairline + 4 geometric vertex ticks
+                    val outerPad = 2.dp.toPx()
+                    drawArc(
+                        color = GlacialFrostLine.copy(alpha = 0.22f),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(outerPad, outerPad),
+                        size = Size(size.width - outerPad * 2, size.height - outerPad * 2),
+                        style = Stroke(
+                            width = 0.75.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
+                        )
+                    )
+                    drawGlacialTinyDelta(Offset(size.width / 2f, outerPad + 2.dp.toPx()), 2.4.dp.toPx(), GlacialFrostLine.copy(alpha = 0.65f))
+                    drawCircle(GlacialFrostLine.copy(alpha = 0.45f), 1.3.dp.toPx(), Offset(size.width / 2f, size.height - outerPad))
+                    drawCircle(GlacialFrostLine.copy(alpha = 0.45f), 1.3.dp.toPx(), Offset(outerPad, size.height / 2f))
+                    drawCircle(GlacialFrostLine.copy(alpha = 0.45f), 1.3.dp.toPx(), Offset(size.width - outerPad, size.height / 2f))
+
+                    // Refined thin Nordic donut ring
+                    val strokeW = 10.dp.toPx()
+                    val pad = strokeW / 2f + 10.dp.toPx()
                     val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
                     val topLeft = Offset(pad, pad)
                     drawArc(
-                        color = ClaySurfaceBright,
+                        color = GlacialFrostLine.copy(alpha = 0.10f),
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -563,11 +584,11 @@ fun PortfolioDonutCard(
                     }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("가중 수익", fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                    Text("가중 수익", fontSize = 8.5.sp, color = pal.textMuted, fontWeight = FontWeight.Medium)
                     Text(
                         text = "%+.2f%%".format(weightedAvgChange),
-                        style = TabularRateBadge.copy(fontSize = 13.sp, fontWeight = FontWeight.Black),
-                        color = if (weightedAvgChange >= 0.0) NeonGreen else NeonRed
+                        style = TabularRateBadge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                        color = if (weightedAvgChange >= 0.0) pal.positive else pal.negative
                     )
                 }
             }

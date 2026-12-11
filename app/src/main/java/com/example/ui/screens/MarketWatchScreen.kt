@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -68,7 +69,6 @@ import com.example.model.Stock
 import com.example.ui.components.AssetReturnHistoryCard
 import com.example.ui.components.DrawingBranchConnector
 import com.example.ui.components.DrawingRevealBottomSheet
-import com.example.ui.components.GlacialPosterHeroCard
 import com.example.ui.components.GroupManagerSheetContent
 import com.example.ui.components.PortfolioDonutCard
 import com.example.ui.components.SquarifiedTreemapView
@@ -78,17 +78,16 @@ import com.example.ui.theme.ExpressivePaletteId
 import com.example.ui.theme.GlacialFrostLine
 import com.example.ui.theme.GlacialMicroMono
 import com.example.ui.theme.GlacialWideSubtitle
+import com.example.ui.theme.GlacialWideTitle
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.SpatialMaterialMode
 import com.example.ui.theme.TabularRateBadge
 
 /**
- * STOCKY v4 — GLACIAL NORDIC // 04
- * Direct visual clone of the Icelandic Glacial Nordic poster aesthetic:
- * - Overcast Mist -> Basalt Sea Stacks -> Foaming Surf -> Volcanic Black Sand Hero Poster
- * - Animated Drawing Geometric Triangulation Wireframe + Vertex Arcs + Open △ Glyphs
- * - Ultra-wide-tracked minimalist typography & restrained Glacial Ice / Volcanic Rust signals
- * - Full v2/v3 functionality: Group Selector & Manager/Delete, Treemap, Donut, Return % History
+ * STOCKY v4 — Glacial Nordic Aesthetic organically infused into real trading UI.
+ * ZERO pasted decorative posters: opens directly into live portfolio telemetry,
+ * Drawing Group Selector, Glacial Ice/Basalt Treemap, Orbital-Wireframe Donut, and Return History
+ * over the quiet Icelandic mist-to-basalt atmospheric canvas.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -179,120 +178,100 @@ fun MarketWatchScreen(
                     .padding(innerPadding)
                     .statusBarsPadding()
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
                     .testTag("market_watch_screen"),
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
-                // 1. Minimalist Glacial Nordic Wide-Tracked Masthead
+                // 1. Quiet Wide-Tracked Nordic Masthead resting directly over the misty triangulation sky
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 2.dp, vertical = 2.dp),
+                        .padding(horizontal = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "△  STOCKY",
-                        style = GlacialWideSubtitle.copy(fontSize = 13.sp, letterSpacing = 4.2.sp),
+                        style = GlacialWideSubtitle.copy(fontSize = 13.5.sp, letterSpacing = 4.6.sp),
                         color = GlacialFrostLine
                     )
                     Text(
-                        text = "NORDIC // 04",
-                        style = GlacialMicroMono.copy(fontSize = 9.sp, letterSpacing = 2.4.sp),
+                        text = "${displayedStocks.size} ASSETS · UP $risingCount",
+                        style = GlacialMicroMono.copy(fontSize = 8.5.sp, letterSpacing = 1.8.sp),
                         color = GlacialFrostLine.copy(alpha = 0.72f)
                     )
                 }
 
-                // 2. Cloned GLACIAL NORDIC // 01 Icelandic Mist & Black Sand Hero Poster
-                GlacialPosterHeroCard(
-                    title = "GLACIAL",
-                    subtitle = activeGroup?.let { "${it.name.uppercase()} // 04" } ?: "NORDIC // 04",
-                    bottomLeftTag = activeGroup?.name ?: "빙하",
-                    portfolioSummaryText = "%+.2f%%".format(avgChange),
-                    portfolioPositive = avgChange >= 0.0,
-                    stockCount = displayedStocks.size
-                )
-
-                // 3. Sharp Architectural 2-Column Glacial Telemetry Strip
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // 2. Serene Architectural Live Portfolio Delta & Index Horizon Strip (Zero fake poster)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val primaryIdx = marketIndices.firstOrNull()
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .glacialCard(cornerRadius = 8.dp)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
                     ) {
-                        Text(
-                            text = "△  ${primaryIdx?.title ?: "KOSPI"}",
-                            style = GlacialMicroMono.copy(fontSize = 8.5.sp),
-                            color = pal.textMuted
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
+                        Column {
+                            Text(
+                                text = activeGroup?.let { "GROUP // ${it.name}" } ?: "PORTFOLIO // ALL",
+                                style = GlacialMicroMono.copy(fontSize = 8.5.sp, letterSpacing = 2.sp),
+                                color = GlacialFrostLine.copy(alpha = 0.65f)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "%+.2f%%".format(avgChange),
+                                style = GlacialWideTitle.copy(
+                                    fontSize = 30.sp,
+                                    lineHeight = 34.sp,
+                                    letterSpacing = 1.2.sp,
+                                    fontWeight = FontWeight.Light
+                                ),
+                                color = if (avgChange >= 0.0) pal.positive else pal.negative
+                            )
+                        }
+
+                        // Quiet right-aligned Nordic market indices
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text(
-                                text = primaryIdx?.let { "%+.2f%%".format(it.changeRate) } ?: "--",
-                                style = TabularRateBadge.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                                color = if ((primaryIdx?.changeRate ?: 0.0) >= 0.0) pal.positive else pal.negative
-                            )
-                            Text(
-                                text = "INDEX",
-                                style = GlacialMicroMono.copy(fontSize = 8.sp),
-                                color = pal.textMuted
-                            )
+                            marketIndices.take(3).forEach { idx ->
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = idx.title,
+                                        style = GlacialMicroMono.copy(fontSize = 8.5.sp),
+                                        color = GlacialFrostLine.copy(alpha = 0.65f)
+                                    )
+                                    Text(
+                                        text = "%+.2f%%".format(idx.changeRate),
+                                        style = TabularRateBadge.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                                        color = if (idx.isUp) pal.positive else pal.negative
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    val secondIdx = marketIndices.getOrNull(2) ?: marketIndices.getOrNull(1)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .glacialCard(cornerRadius = 8.dp)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "◇  ${secondIdx?.title ?: "BREADTH"}",
-                            style = GlacialMicroMono.copy(fontSize = 8.5.sp),
-                            color = pal.textMuted
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            Text(
-                                text = secondIdx?.let { "%+.2f%%".format(it.changeRate) }
-                                    ?: "$risingCount / ${displayedStocks.size}",
-                                style = TabularRateBadge.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                                color = if ((secondIdx?.changeRate ?: 0.0) >= 0.0) pal.positive else pal.negative
-                            )
-                            Text(
-                                text = "UP $risingCount",
-                                style = GlacialMicroMono.copy(fontSize = 8.sp),
-                                color = pal.textSub
-                            )
-                        }
-                    }
+                    HorizontalDivider(thickness = 0.75.dp, color = GlacialFrostLine.copy(alpha = 0.22f))
                 }
 
-                // 4. Drawing-Animated Group (Folder) Selector Bar
+                // 3. Drawing-Animated Group (Folder) Selector Bar
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .glacialCard(cornerRadius = 8.dp, highlighted = groupDrawerOpen)
+                            .glacialCard(cornerRadius = 6.dp, highlighted = groupDrawerOpen)
                             .clickable {
                                 groupDrawerOpen = !groupDrawerOpen
                                 if (groupDrawerOpen) groupAnimKey++
                             }
-                            .padding(horizontal = 13.dp, vertical = 11.dp)
+                            .padding(horizontal = 13.dp, vertical = 10.dp)
                             .testTag("home_group_selector_btn"),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -310,7 +289,7 @@ fun MarketWatchScreen(
                             Text(
                                 text = activeGroup?.name ?: "전체 종목",
                                 fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 color = pal.textMain
                             )
                             Surface(
@@ -351,13 +330,13 @@ fun MarketWatchScreen(
                         Column(modifier = Modifier.fillMaxWidth()) {
                             DrawingBranchConnector(
                                 triggerKey = groupAnimKey,
-                                accentColor = GlacialFrostLine.copy(alpha = 0.80f),
+                                accentColor = GlacialFrostLine.copy(alpha = 0.78f),
                                 originXFraction = 0.5f
                             )
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .glacialCard(cornerRadius = 8.dp, highlighted = true)
+                                    .glacialCard(cornerRadius = 6.dp, highlighted = true)
                                     .padding(12.dp)
                                     .testTag("home_group_drawer"),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -376,7 +355,7 @@ fun MarketWatchScreen(
                                         onClick = { showGroupManagerSheet = true },
                                         shape = RoundedCornerShape(4.dp),
                                         color = Color.White.copy(alpha = 0.08f),
-                                        border = BorderStroke(0.8.dp, GlacialFrostLine.copy(alpha = 0.35f)),
+                                        border = BorderStroke(0.75.dp, GlacialFrostLine.copy(alpha = 0.35f)),
                                         modifier = Modifier.testTag("open_group_manager_btn")
                                     ) {
                                         Row(
@@ -393,7 +372,7 @@ fun MarketWatchScreen(
                                             Text(
                                                 text = "그룹 관리 · 삭제",
                                                 fontSize = 10.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontWeight = FontWeight.Medium,
                                                 color = GlacialFrostLine
                                             )
                                         }
@@ -435,7 +414,7 @@ fun MarketWatchScreen(
                                             .defaultMinSize(minHeight = 36.dp)
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(Color(0xFF0A0D0F))
-                                            .border(0.8.dp, GlacialFrostLine.copy(alpha = 0.22f), RoundedCornerShape(4.dp))
+                                            .border(0.75.dp, GlacialFrostLine.copy(alpha = 0.22f), RoundedCornerShape(4.dp))
                                             .padding(horizontal = 10.dp, vertical = 8.dp)
                                     ) {
                                         BasicTextField(
@@ -488,11 +467,11 @@ fun MarketWatchScreen(
                     }
                 }
 
-                // 5. Glacial Nordic Squarified Treemap
+                // 4. Glacial Nordic Squarified Treemap (Immediately visible above the fold)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .glacialCard(cornerRadius = 10.dp)
+                        .glacialCard(cornerRadius = 8.dp)
                         .padding(11.dp),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
@@ -506,10 +485,10 @@ fun MarketWatchScreen(
                                 val selected = sizeMetric == m
                                 Surface(
                                     onClick = { sizeMetric = m },
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(3.dp),
                                     color = if (selected) pal.accentPrimary else Color.White.copy(alpha = 0.05f),
                                     border = BorderStroke(
-                                        0.8.dp,
+                                        0.75.dp,
                                         if (selected) pal.accentPrimary else GlacialFrostLine.copy(alpha = 0.18f)
                                     )
                                 ) {
@@ -535,11 +514,11 @@ fun MarketWatchScreen(
                         favoriteSymbols = allGroupedSymbols,
                         sizeMetric = sizeMetric,
                         onSelectStock = onSelectStock,
-                        modifier = Modifier.height(286.dp)
+                        modifier = Modifier.height(294.dp)
                     )
                 }
 
-                // 6. Glacial Donut Portfolio Card
+                // 5. Glacial Orbital-Wireframe Donut Portfolio Card
                 PortfolioDonutCard(
                     title = if (activeGroup != null) "${activeGroup.name} 포트폴리오 비중" else "전체 포트폴리오 비중",
                     stocks = displayedStocks,
@@ -551,7 +530,7 @@ fun MarketWatchScreen(
                     onSelectStock = onSelectStock
                 )
 
-                // 7. Drawing-Animated Extra Info: Return % History (일/주/월/년 · 그룹별/종목별)
+                // 6. Drawing-Animated Extra Info: Return % History (일/주/월/년 · 그룹별/종목별)
                 AnimatedVisibility(
                     visible = extraInfoOpen,
                     enter = fadeIn() + expandVertically(),
@@ -560,7 +539,7 @@ fun MarketWatchScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         DrawingBranchConnector(
                             triggerKey = extraInfoAnimKey,
-                            accentColor = GlacialFrostLine.copy(alpha = 0.80f),
+                            accentColor = GlacialFrostLine.copy(alpha = 0.78f),
                             originXFraction = 0.80f
                         )
                         AssetReturnHistoryCard(
@@ -576,7 +555,6 @@ fun MarketWatchScreen(
             }
         }
 
-        // Full Group Management & Delete Sheet
         DrawingRevealBottomSheet(
             visible = showGroupManagerSheet,
             title = "관심 그룹 관리 · 삭제",
@@ -611,10 +589,10 @@ private fun GroupChip(
     val pal = LocalExpressivePalette.current
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(3.dp),
         color = if (selected) pal.accentPrimary else Color.White.copy(alpha = 0.05f),
         border = BorderStroke(
-            0.8.dp,
+            0.75.dp,
             if (selected) pal.accentPrimary else GlacialFrostLine.copy(alpha = 0.20f)
         ),
         modifier = modifier

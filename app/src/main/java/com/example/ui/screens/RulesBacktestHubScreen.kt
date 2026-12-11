@@ -83,7 +83,6 @@ import com.example.model.ChartTimeframe
 import com.example.model.RuleScope
 import com.example.model.RuleType
 import com.example.model.Stock
-import com.example.ui.components.GlacialTriangulationPassCard
 import com.example.ui.components.glacialCard
 import com.example.ui.theme.GlacialFrostLine
 import com.example.ui.theme.GlacialMicroMono
@@ -266,7 +265,7 @@ fun RulesBacktestHubScreen(
             .testTag("rules_backtest_hub_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Glacial Nordic Wide-Tracked Header
+        // Glacial Nordic Wide-Tracked Header (Zero decorative pass card)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -274,13 +273,15 @@ fun RulesBacktestHubScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "△  STRATEGY // 04",
+                    text = "△  RULES · BACKTEST",
                     style = GlacialMicroMono.copy(fontSize = 9.sp),
                     color = GlacialFrostLine.copy(alpha = 0.72f)
                 )
                 Text(
-                    text = "RULES & BACKTEST",
-                    style = GlacialWideTitle.copy(fontSize = 18.sp, letterSpacing = 4.sp),
+                    text = "알림 · 규칙 & 조합 검증",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = 1.2.sp,
                     color = GlacialFrostLine
                 )
             }
@@ -339,15 +340,6 @@ fun RulesBacktestHubScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            // Cloned Glacial Nordic Triangulation Strategy Card
-            GlacialTriangulationPassCard(
-                topTag = "GLACIAL QUANT KEY",
-                serialText = "NO. %05d".format(428 + rules.size),
-                mainTitle = "NORDIC // 04",
-                subTitle = "ON-DEVICE AGENT · MULTI-RULE COMBO ENGINE",
-                leftFoot = "ACTIVE $enabledRuleCount RULES",
-                rightFoot = "AND / OR · BACKTEST"
-            )
             when (selectedTab) {
                 // TAB 0: Agent Rule Creation + Saved Rules List
                 0 -> {

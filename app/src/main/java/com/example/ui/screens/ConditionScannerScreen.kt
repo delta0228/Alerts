@@ -266,18 +266,20 @@ fun ConditionScannerScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "△  GLACIAL SCANNER // 04",
+                    text = "△  AND SCANNER",
                     style = GlacialMicroMono.copy(fontSize = 9.sp),
                     color = GlacialFrostLine.copy(alpha = 0.72f)
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "CONDITIONS",
-                    style = GlacialWideTitle.copy(fontSize = 21.sp, letterSpacing = 5.sp),
+                    text = "조건식 종목 리스트",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = 1.4.sp,
                     color = GlacialFrostLine
                 )
                 Text(
-                    text = "선택한 AND 조건을 모두 충족하는 종목 리스트",
+                    text = "선택한 AND 조건을 모두 충족하는 종목만 표시",
                     fontSize = 11.sp,
                     color = pal.textSub
                 )
