@@ -1,9 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/stock_alert_icon_1787625426536"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
 
+    <!-- Translucent Dark Glass Diamond Prism (inside 66dp safe zone) -->
+    <path
+        android:fillAlpha="0.72"
+        android:fillColor="#141722"
+        android:pathData="M54,27 L81,54 L54,81 L27,54 Z" />
+
+    <!-- Luminous Acid Lime to Cobalt Gradient Prism Rim -->
+    <path
+        android:pathData="M54,27 L81,54 L54,81 L27,54 Z"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.0">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="81"
+                android:endY="81"
+                android:startX="27"
+                android:startY="27"
+                android:type="linear">
+                <item android:color="#FFC8FF4D" android:offset="0.0" />
+                <item android:color="#FF3B66FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Cobalt Kinetic Shadow Echo behind Rising Pulse -->
+    <path
+        android:pathData="M34,63 L46.5,50 L54,56.5 L71,38"
+        android:strokeAlpha="0.34"
+        android:strokeColor="#3B66FF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="7.0" />
+
+    <!-- Acid Lime (#C8FF4D) Rising Market Kinetic Pulse -->
+    <path
+        android:pathData="M34,63 L46.5,50 L54,56.5 L71,38"
+        android:strokeColor="#C8FF4D"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.0" />
+
+    <!-- Bright White-Lime Peak Node -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M71,38 m-2.8,0 a2.8,2.8 0 1,0 5.6,0 a2.8,2.8 0 1,0 -5.6,0" />
+    <path
+        android:fillColor="#C8FF4D"
+        android:pathData="M71,38 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" />
+
+    <!-- Signature 4-Point Expressive Gemini Sparkle Accent -->
+    <path
+        android:fillColor="#C8FF4D"
+        android:pathData="M43,35 C43,38.4 45.6,41 49,41 C45.6,41 43,43.6 43,47 C43,43.6 40.4,41 37,41 C40.4,41 43,38.4 43,35 Z" />
+</vector>
