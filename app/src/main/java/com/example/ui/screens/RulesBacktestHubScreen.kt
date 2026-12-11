@@ -83,8 +83,8 @@ import com.example.model.ChartTimeframe
 import com.example.model.RuleScope
 import com.example.model.RuleType
 import com.example.model.Stock
-import com.example.ui.components.HolographicTiltPassCard
 import com.example.ui.components.luminousGlassCard
+import com.example.ui.components.specularSheenOverlay
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.TelemetryMonoMicro
 import com.example.ui.theme.BrandPrimary
@@ -337,15 +337,6 @@ fun RulesBacktestHubScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Interactive 3D-Tilt Holographic Quant Pass Card (benchmarked from Screen 3)
-            HolographicTiltPassCard(
-                badgeTag = "HOLOGRAPHIC QUANT KEY",
-                serialText = "NO. %05d".format(428 + rules.size),
-                titleSerif = "Luminous Strategy",
-                subtitleMono = "카드를 드래그해 3D 홀로그램 반사 확인",
-                leftFoot = "ACTIVE $enabledRuleCount RULES · ON-DEVICE",
-                rightFoot = "3D · AGENT · COMBO"
-            )
             when (selectedTab) {
                 // TAB 0: Agent Rule Creation + Saved Rules List
                 0 -> {
@@ -358,10 +349,9 @@ fun RulesBacktestHubScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(ClaySurface)
-                            .border(1.dp, BrandPrimary.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
-                            .padding(12.dp),
+                            .luminousGlassCard(cornerRadius = 22.dp, highlightBorder = true)
+                            .specularSheenOverlay(durationMillis = 5200)
+                            .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(

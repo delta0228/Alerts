@@ -270,7 +270,7 @@ fun MinimalBottomCommandDock(
         ) {
             FloatingDockPillTab(
                 symbol = "◈",
-                label = "공간 홈",
+                label = "시세 홈",
                 selected = activeRouteKey == "market" && !isHubExpanded,
                 onClick = onSelectMarket,
                 modifier = Modifier
@@ -442,8 +442,8 @@ fun DrawingHubOverlay(
         val actions = listOf(
             HubNavSpec(
                 id = "hub_market",
-                title = "공간 홈",
-                subtitle = "3D · 트리맵 · 도넛",
+                title = "시세 홈",
+                subtitle = "트리맵 · 도넛 · 그룹",
                 badge = "${stockCount}종목",
                 isActive = activeRouteKey == "market",
                 icon = Icons.Filled.GridView,

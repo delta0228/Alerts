@@ -257,13 +257,13 @@ fun ConditionScannerScreen(
             .testTag("condition_scanner_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // V3 Kinetic Typography Hero Header (reacts to scroll)
+        // V3 Kinetic Data Hero (Real matched count in extreme scale contrast, zero filler slogan)
         KineticHeroHeader(
-            badgeText = "ISSUE 09 // KINETIC SCANNER",
-            topLine = "조건의",
-            italicAccentLine = "움직이는 리듬",
-            rightTopLabel = "MATCHED",
-            rightBottomValue = "${matchedEntries.size} 종목 · AND",
+            badgeText = "ON-DEVICE · AND FILTER",
+            topLine = "${matchedEntries.size}종목",
+            italicAccentLine = "조건 충족",
+            rightTopLabel = "ACTIVE RULES",
+            rightBottomValue = "${checkedClauses.size}개 AND",
             scrollOffsetPx = scrollOffsetApprox
         )
 

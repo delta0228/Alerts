@@ -73,12 +73,12 @@ import com.example.ui.components.ExpressivePaletteSwitcher
 import com.example.ui.components.GroupManagerSheetContent
 import com.example.ui.components.KineticHeroHeader
 import com.example.ui.components.PortfolioDonutCard
-import com.example.ui.components.Spatial3DEmblemCard
 import com.example.ui.components.SquarifiedTreemapView
 import com.example.ui.components.TreemapSizeMetric
 import com.example.ui.components.luminousGlassCard
-import com.example.ui.components.specularSheenOverlay
 import com.example.ui.theme.ExpressivePaletteId
+import com.example.ui.theme.KineticDisplaySans
+import com.example.ui.theme.KineticDisplaySerifItalic
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.SpatialMaterialMode
 import com.example.ui.theme.TabularRateBadge
@@ -138,9 +138,6 @@ fun MarketWatchScreen(
     var extraInfoOpen by remember { mutableStateOf(false) }
     var extraInfoAnimKey by remember { mutableIntStateOf(0) }
 
-    var degX by remember { mutableIntStateOf(18) }
-    var degY by remember { mutableIntStateOf(32) }
-
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollState = rememberScrollState()
 
@@ -192,7 +189,7 @@ fun MarketWatchScreen(
                     .testTag("market_watch_screen"),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1. Studio Top Bar: Glowing Pulse Dot + STOCKY V3 + 3-Palette Luminous Swatch Switcher
+                // 1. Expressive Top Bar: Glowing Pulse Dot + STOCKY + 3-Palette Luminous Swatch Switcher
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -208,20 +205,13 @@ fun MarketWatchScreen(
                                 .clip(CircleShape)
                                 .background(pal.accentPrimary)
                         )
-                        Column {
-                            Text(
-                                text = "STOCKY V3",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.2.sp,
-                                color = pal.textMain
-                            )
-                            Text(
-                                text = "SPATIAL · 120Hz",
-                                style = TelemetryMonoMicro.copy(fontSize = 8.5.sp),
-                                color = pal.textSub
-                            )
-                        }
+                        Text(
+                            text = "STOCKY",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.4.sp,
+                            color = pal.textMain
+                        )
                     }
 
                     ExpressivePaletteSwitcher(
@@ -230,101 +220,60 @@ fun MarketWatchScreen(
                     )
                 }
 
-                // 2. Extreme Scale Contrast Kinetic Hero Header + Live 3D Angle Telemetry
-                KineticHeroHeader(
-                    badgeText = activeGroup?.name?.let { "GROUP · $it" } ?: "AURA MARKET · TIER 01",
-                    topLine = "시장의",
-                    italicAccentLine = "새로운 차원",
-                    rightTopLabel = "GYRO / DRAG",
-                    rightBottomValue = "X:%02d° Y:%02d°".format(degX % 100, degY % 100),
-                    scrollOffsetPx = scrollState.value
-                )
-
-                // 3. Interactive 3D Spatial Emblem Viewport (Glass · Clay · Chrome + Drag Rotate + Pulse)
-                Spatial3DEmblemCard(
-                    materialMode = spatialMaterial,
-                    onSelectMaterial = onSelectMaterial,
-                    headlineMetricLabel = "SPATIAL PORTFOLIO PULSE",
-                    headlineMetricValue = "%+.2f%%".format(avgChange),
-                    headlineMetricUnit = "${displayedStocks.size} 종목",
-                    onAnglesUpdate = { x, y ->
-                        degX = x
-                        degY = y
-                    },
-                    onPulseAction = { /* visual pulse + spin */ }
-                )
-
-                // 4. Quick Spatial Bento Metrics (2-Column Luminous Glass Cards)
+                // 2. Extreme Scale Contrast Live Portfolio & Index Hero (100% real market data, zero filler widget)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .luminousGlassCard(cornerRadius = 22.dp)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "시장 모멘텀 지수",
+                            text = activeGroup?.let { "● GROUP · ${it.name}" } ?: "● PORTFOLIO · ${displayedStocks.size} ASSETS",
                             style = TelemetryMonoMicro.copy(fontSize = 9.sp),
-                            color = pal.textSub
+                            color = pal.accentPrimary
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "%.1f".format(momentumScore),
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Black,
-                                color = pal.textMain
+                                text = "%+.2f%%".format(avgChange),
+                                style = KineticDisplaySans.copy(fontSize = 36.sp, lineHeight = 38.sp),
+                                color = if (avgChange >= 0.0) pal.positive else pal.negative
                             )
-                            Surface(
-                                shape = CircleShape,
-                                color = pal.accentPrimary
-                            ) {
-                                Text(
-                                    text = "$risingCount/${displayedStocks.size} ↑",
-                                    style = TelemetryMonoMicro.copy(fontSize = 9.sp, letterSpacing = 0.2.sp),
-                                    color = pal.accentPrimaryInk,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                )
-                            }
+                            Text(
+                                text = "상승 $risingCount/${displayedStocks.size}",
+                                style = KineticDisplaySerifItalic.copy(fontSize = 18.sp, lineHeight = 22.sp),
+                                color = pal.textSub,
+                                modifier = Modifier.padding(bottom = 3.dp)
+                            )
                         }
                     }
 
-                    val primaryIdx = marketIndices.firstOrNull()
+                    // Compact 10pt Mono Live Index Telemetry (Extreme Contrast)
                     Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .luminousGlassCard(cornerRadius = 22.dp)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Text(
-                            text = primaryIdx?.title ?: "KOSPI INDEX",
-                            style = TelemetryMonoMicro.copy(fontSize = 9.sp),
-                            color = pal.textSub
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            Text(
-                                text = primaryIdx?.let { "%+.2f%%".format(it.changeRate) } ?: "+1.71%",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Black,
-                                color = if ((primaryIdx?.changeRate ?: 1.0) >= 0) pal.positive else pal.negative
-                            )
-                            Text(
-                                text = "LIVE",
-                                style = TelemetryMonoMicro.copy(fontSize = 9.sp),
-                                color = pal.accentPrimary
-                            )
+                        marketIndices.take(3).forEach { idx ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = idx.title,
+                                    style = TelemetryMonoMicro.copy(fontSize = 9.sp),
+                                    color = pal.textSub
+                                )
+                                Text(
+                                    text = "%+.2f%%".format(idx.changeRate),
+                                    style = TabularRateBadge.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                    color = if (idx.isUp) pal.positive else pal.negative
+                                )
+                            }
                         }
                     }
                 }

@@ -65,6 +65,12 @@ import com.example.data.FavoriteGroupStore
 import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.theme.AccentGold
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import com.example.ui.theme.ExpressivePaletteTokens
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
@@ -122,14 +128,19 @@ private data class TilePalette(
     val text: Color
 )
 
-private fun resolveTreemapPalette(changeRate: Double): TilePalette = when {
-    changeRate >= 4.5 -> TilePalette(Color(0xFF008F72), Color(0xFF00E5B8), Color(0xFFE6FFF9), Color.White)
-    changeRate >= 2.0 -> TilePalette(Color(0xFF0A4D41), Color(0xFF147A67), Color(0xFF00E5B8), Color.White)
-    changeRate > 0.2 -> TilePalette(Color(0xFF0B2D28), Color(0xFF174A42), Color(0xFF00E5B8), Color(0xFFE8F3F1))
-    changeRate >= -0.8 -> TilePalette(Color(0xFF131A1A), Color(0xFF24302F), Color(0xFF93A19F), Color(0xFFD7E2E0))
-    changeRate >= -3.5 -> TilePalette(Color(0xFF3B151B), Color(0xFF66232D), Color(0xFFFF6B76), Color.White)
-    changeRate >= -5.2 -> TilePalette(Color(0xFF5C1620), Color(0xFF8F2432), Color(0xFFFF858F), Color.White)
-    else -> TilePalette(Color(0xFF7D1926), Color(0xFFFF4D5A), Color(0xFFFFD6DA), Color.White)
+private fun resolveTreemapPalette(changeRate: Double, themePal: ExpressivePaletteTokens): TilePalette {
+    val base = themePal.surfaceGlassSolid
+    val up = themePal.positive
+    val down = themePal.negative
+    return when {
+        changeRate >= 4.5 -> TilePalette(lerp(base, up, 0.44f), up, Color.White, Color.White)
+        changeRate >= 2.0 -> TilePalette(lerp(base, up, 0.30f), up.copy(alpha = 0.72f), up, Color.White)
+        changeRate > 0.2 -> TilePalette(lerp(base, up, 0.16f), up.copy(alpha = 0.46f), up, themePal.textMain)
+        changeRate >= -0.8 -> TilePalette(base.copy(alpha = 0.88f), Color.White.copy(alpha = 0.14f), themePal.textSub, themePal.textMain)
+        changeRate >= -3.5 -> TilePalette(lerp(base, down, 0.22f), down.copy(alpha = 0.50f), down, Color.White)
+        changeRate >= -5.2 -> TilePalette(lerp(base, down, 0.34f), down.copy(alpha = 0.72f), down, Color.White)
+        else -> TilePalette(lerp(base, down, 0.48f), down, Color(0xFFFFDCE2), Color.White)
+    }
 }
 
 private fun stockBaseWeight(stock: Stock): Double {
@@ -243,13 +254,14 @@ fun SquarifiedTreemapView(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val themePal = LocalExpressivePalette.current
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFF050707))
-            .border(1.dp, ClayBorder, RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(themePal.bgVoid.copy(alpha = 0.72f))
+            .border(1.dp, themePal.borderSubtle, RoundedCornerShape(14.dp))
             .testTag("market_treemap_box")
     ) {
         if (stocks.isEmpty()) {
@@ -282,7 +294,7 @@ fun SquarifiedTreemapView(
             val twDp = with(density) { twPx.toDp() }
             val thDp = with(density) { thPx.toDp() }
             val areaDp = twDp.value * thDp.value
-            val pal = resolveTreemapPalette(tile.stock.changeRate)
+            val pal = resolveTreemapPalette(tile.stock.changeRate, themePal)
             val isFav = tile.stock.symbol in favoriteSymbols || tile.stock.isFavorite
             val pctText = "%+.2f%%".format(tile.stock.changeRate)
 
@@ -295,9 +307,9 @@ fun SquarifiedTreemapView(
                         )
                     }
                     .size(width = twDp, height = thDp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(pal.bg)
-                    .border(1.dp, pal.border, RoundedCornerShape(3.dp))
+                    .border(1.dp, pal.border, RoundedCornerShape(8.dp))
                     .clickable { onSelectStock(tile.stock) }
                     .padding(
                         horizontal = if (areaDp > 4500f) 6.dp else 4.dp,
@@ -429,6 +441,22 @@ fun PortfolioDonutCard(
 ) {
     val pal = LocalExpressivePalette.current
     val sweepAnim = remember { Animatable(0f) }
+    var tiltX by remember { mutableStateOf(0f) }
+    var tiltY by remember { mutableStateOf(0f) }
+    val smoothTiltX by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = tiltX,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy
+        ),
+        label = "DonutTiltX"
+    )
+    val smoothTiltY by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = tiltY,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy
+        ),
+        label = "DonutTiltY"
+    )
     LaunchedEffect(title, stocks.size) {
         sweepAnim.snapTo(0f)
         sweepAnim.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
@@ -448,7 +476,24 @@ fun PortfolioDonutCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .luminousGlassCard(cornerRadius = 24.dp)
+            .graphicsLayer {
+                rotationX = smoothTiltX
+                rotationY = smoothTiltY
+                cameraDistance = 12f * density
+            }
+            .luminousGlassCard(cornerRadius = 24.dp, highlightBorder = true)
+            .specularSheenOverlay(durationMillis = 5400)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = { tiltX = 0f; tiltY = 0f },
+                    onDragCancel = { tiltX = 0f; tiltY = 0f },
+                    onDrag = { change, drag ->
+                        change.consume()
+                        tiltY = (tiltY + drag.x * 0.10f).coerceIn(-10f, 10f)
+                        tiltX = (tiltX - drag.y * 0.10f).coerceIn(-8f, 8f)
+                    }
+                )
+            }
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -527,16 +572,29 @@ fun PortfolioDonutCard(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Box(
-                modifier = Modifier.size(118.dp),
+                modifier = Modifier.size(124.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeW = 14.dp.toPx()
-                    val pad = strokeW / 2f + 2.dp.toPx()
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                pal.accentPrimary.copy(alpha = 0.16f),
+                                pal.accentSecondary.copy(alpha = 0.10f),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = size.minDimension * 0.56f
+                        ),
+                        radius = size.minDimension * 0.56f,
+                        center = center
+                    )
+                    val strokeW = 15.dp.toPx()
+                    val pad = strokeW / 2f + 4.dp.toPx()
                     val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
                     val topLeft = Offset(pad, pad)
                     drawArc(
-                        color = ClaySurfaceBright,
+                        color = Color.White.copy(alpha = 0.08f),
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -558,15 +616,24 @@ fun PortfolioDonutCard(
                             size = arcSize,
                             style = Stroke(width = strokeW, cap = StrokeCap.Butt)
                         )
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.28f),
+                            startAngle = startAngle,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = Offset(pad + 2.dp.toPx(), pad + 2.dp.toPx()),
+                            size = Size(arcSize.width - 4.dp.toPx(), arcSize.height - 4.dp.toPx()),
+                            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Butt)
+                        )
                         startAngle += fullSweep
                     }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("가중 수익", fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                    Text("가중 수익", fontSize = 9.sp, color = pal.textSub, fontWeight = FontWeight.SemiBold)
                     Text(
                         text = "%+.2f%%".format(weightedAvgChange),
-                        style = TabularRateBadge.copy(fontSize = 13.sp, fontWeight = FontWeight.Black),
-                        color = if (weightedAvgChange >= 0.0) NeonGreen else NeonRed
+                        style = TabularRateBadge.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Black),
+                        color = if (weightedAvgChange >= 0.0) pal.positive else pal.negative
                     )
                 }
             }
