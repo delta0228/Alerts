@@ -1,9 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/stock_alert_icon_1787625426536"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
 
+    <!-- Outer Delicate Orbital Guide Ring (inside 66dp safe zone) -->
+    <path
+        android:pathData="M54,26 A28,28 0 1,1 53.99,26 Z"
+        android:strokeAlpha="0.34"
+        android:strokeColor="#EAF3F7"
+        android:strokeWidth="0.9" />
+
+    <!-- Cardinal Frost Vertex Ticks on Orbital Ring -->
+    <path
+        android:fillAlpha="0.78"
+        android:fillColor="#A5F3FC"
+        android:pathData="M54,26 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0 M82,54 m-1.2,0 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 M54,82 m-1.2,0 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 M26,54 m-1.2,0 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0" />
+
+    <!-- Subtle Frosted Basalt Fill inside Glacial Delta △ -->
+    <path
+        android:fillAlpha="0.58"
+        android:fillColor="#11171C"
+        android:pathData="M54,32 L75,69 L33,69 Z" />
+
+    <!-- Architectural Glacial Delta △ Wireframe -->
+    <path
+        android:pathData="M54,32 L75,69 L33,69 Z"
+        android:strokeColor="#F2F7FA"
+        android:strokeLineJoin="miter"
+        android:strokeWidth="2.1" />
+
+    <!-- Inner Geometric Angle-Arc Accent at Delta Apex -->
+    <path
+        android:pathData="M49.5,40.5 Q54,43.5 58.5,40.5"
+        android:strokeAlpha="0.62"
+        android:strokeColor="#EAF3F7"
+        android:strokeLineCap="round"
+        android:strokeWidth="0.9" />
+
+    <!-- Glacier Ice Blue (#A5F3FC) Kinetic Ascending Pulse Glow Halo -->
+    <path
+        android:pathData="M35,62 L46.5,52.5 L54,57.5 L70,41"
+        android:strokeAlpha="0.26"
+        android:strokeColor="#A5F3FC"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6.2" />
+
+    <!-- Crisp Glacier Ice Blue (#A5F3FC) Ascending Chart Pulse Vector -->
+    <path
+        android:pathData="M35,62 L46.5,52.5 L54,57.5 L70,41"
+        android:strokeColor="#A5F3FC"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.6" />
+
+    <!-- Peak Highlight Node + 4-Point Frost Sparkle -->
+    <path
+        android:fillColor="#F2F7FA"
+        android:pathData="M70,41 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" />
+    <path
+        android:fillColor="#A5F3FC"
+        android:pathData="M70,41 m-1.4,0 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0" />
+</vector>
