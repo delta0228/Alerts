@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -35,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ai.configureAppCheck
 import com.example.engine.ModuleSourceTag
 import com.example.model.RuleType
+import com.example.notification.NotificationHelper
 import com.example.ui.Screen
 import com.example.ui.StockAlertViewModel
 import com.example.ui.components.DrawingHubOverlay
@@ -71,6 +73,21 @@ class MainActivity : ComponentActivity() {
             MyApplicationTheme(darkTheme = true, themeMode = themeMode, paletteId = paletteId) {
                 StockAlertApp(viewModel = viewModel)
             }
+        }
+
+        handleAlertDeepLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAlertDeepLink(intent)
+    }
+
+    private fun handleAlertDeepLink(intent: Intent?) {
+        val symbol = NotificationHelper.extractDeepLinkSymbol(intent)
+        if (!symbol.isNullOrBlank()) {
+            viewModel.openStockBySymbol(symbol)
         }
     }
 }

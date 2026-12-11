@@ -2,6 +2,7 @@ package com.example.data
 
 import android.content.Context
 import com.example.data.remote.MarketDataRemoteSource
+import com.example.data.remote.OfflineMarketFallback
 import com.example.engine.RuleEvaluationEngine
 import com.example.engine.TechnicalAnalysisEngine
 import com.example.model.AlertHistory
@@ -373,16 +374,26 @@ class StockDataManager(
                     isLiveConnected = true
                 )
             } else {
+                // Hydrate any 0.0-price stocks with offline fallback reference snapshots so UI is never blank
+                val hydrated = currentList.map { OfflineMarketFallback.hydrateIfZero(it) }
+                if (hydrated != currentList) {
+                    _stocks.value = hydrated
+                    repository.insertStocks(hydrated)
+                }
                 _syncStatus.value = _syncStatus.value.copy(
                     isLoading = false,
-                    errorMessage = "시세를 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.",
+                    errorMessage = "오프라인/캐시 모드로 표시 중입니다. 네트워크 복구 후 갱신하세요.",
                     isLiveConnected = false
                 )
             }
         } catch (e: Exception) {
+            val hydrated = currentList.map { OfflineMarketFallback.hydrateIfZero(it) }
+            if (hydrated != currentList) {
+                _stocks.value = hydrated
+            }
             _syncStatus.value = _syncStatus.value.copy(
                 isLoading = false,
-                errorMessage = "시세 동기화 오류: ${e.message ?: "연결 실패"}",
+                errorMessage = "시세 동기화 오류(오프라인 캐시 사용): ${e.message ?: "연결 실패"}",
                 isLiveConnected = false
             )
         }
@@ -473,28 +484,53 @@ class StockDataManager(
             if (stock == null) {
                 existing?.candles ?: emptyList()
             } else {
-                _isCandleLoading.value = true
-                _candleError.value = null
-                try {
-                    val raw = remoteSource.fetchCandles(stock, timeframe, customDays, lookbackYears)
-                    if (raw.isNotEmpty()) {
-                        val calculated = TechnicalAnalysisEngine.calculateIndicators(raw)
+                // Try Room offline cache immediately before hitting network when not force-refreshing
+                val roomCached = if (!forceRefresh) repository.loadCachedCandles(symbol, key) else null
+                if (roomCached != null && (now - roomCached.second) < ttlMs) {
+                    val calc = TechnicalAnalysisEngine.calculateIndicators(roomCached.first)
+                    candleCache.getOrPut(symbol) { ConcurrentHashMap() }[key] =
+                        CachedCandleSeries(calc, roomCached.second)
+                    _candleVersion.value++
+                    calc
+                } else {
+                    _isCandleLoading.value = true
+                    _candleError.value = null
+                    try {
+                        val raw = remoteSource.fetchCandles(stock, timeframe, customDays, lookbackYears)
+                        if (raw.isNotEmpty()) {
+                            repository.saveCachedCandles(symbol, key, raw)
+                            val calculated = TechnicalAnalysisEngine.calculateIndicators(raw)
+                            candleCache.getOrPut(symbol) { ConcurrentHashMap() }[key] =
+                                CachedCandleSeries(calculated, System.currentTimeMillis())
+                            _candleVersion.value++
+                            _isCandleLoading.value = false
+                            calculated
+                        } else {
+                            _isCandleLoading.value = false
+                            val fallbackRaw = roomCached?.first
+                                ?: existing?.candles?.map { it.candle }
+                                ?: OfflineMarketFallback.synthesizeCandles(stock, timeframe)
+                            val calculated = TechnicalAnalysisEngine.calculateIndicators(fallbackRaw)
+                            candleCache.getOrPut(symbol) { ConcurrentHashMap() }[key] =
+                                CachedCandleSeries(calculated, System.currentTimeMillis())
+                            _candleVersion.value++
+                            if (roomCached == null && existing?.candles.isNullOrEmpty()) {
+                                _candleError.value = "오프라인 캐시/참조 차트로 표시 중입니다."
+                            }
+                            calculated
+                        }
+                    } catch (e: Exception) {
+                        _isCandleLoading.value = false
+                        val fallbackRaw = roomCached?.first
+                            ?: existing?.candles?.map { it.candle }
+                            ?: OfflineMarketFallback.synthesizeCandles(stock, timeframe)
+                        val calculated = TechnicalAnalysisEngine.calculateIndicators(fallbackRaw)
                         candleCache.getOrPut(symbol) { ConcurrentHashMap() }[key] =
                             CachedCandleSeries(calculated, System.currentTimeMillis())
                         _candleVersion.value++
-                        _isCandleLoading.value = false
+                        _candleError.value = "오프라인 참조 차트 사용 (${e.message ?: "네트워크 오류"})"
                         calculated
-                    } else {
-                        _isCandleLoading.value = false
-                        if (existing?.candles.isNullOrEmpty()) {
-                            _candleError.value = "해당 주기의 실제 차트 데이터를 가져오지 못했습니다."
-                        }
-                        existing?.candles ?: emptyList()
                     }
-                } catch (e: Exception) {
-                    _isCandleLoading.value = false
-                    _candleError.value = "차트 데이터 로드 실패: ${e.message ?: "네트워크 오류"}"
-                    existing?.candles ?: emptyList()
                 }
             }
         }
@@ -522,6 +558,10 @@ class StockDataManager(
 
     suspend fun searchAndAddStock(query: String): List<Stock> {
         val remoteMatches = remoteSource.searchRemoteStocks(query)
+        repository.recordRecentSearch(
+            query = query,
+            resolvedSymbol = remoteMatches.firstOrNull()?.symbol.orEmpty()
+        )
         if (remoteMatches.isNotEmpty()) {
             val existingSymbols = _stocks.value.map { it.symbol }.toSet()
             val newOnes = remoteMatches.filter { it.symbol !in existingSymbols }

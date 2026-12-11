@@ -2,23 +2,38 @@ package com.example.data
 
 import com.example.data.local.AlertHistoryDao
 import com.example.data.local.AlertRuleDao
+import com.example.data.local.BacktestRunDao
+import com.example.data.local.CachedCandleDao
+import com.example.data.local.CandleJsonCodec
+import com.example.data.local.FavoriteGroupDao
+import com.example.data.local.RecentSearchDao
 import com.example.data.local.StockDao
 import com.example.data.local.entities.AlertHistoryEntity
 import com.example.data.local.entities.AlertRuleEntity
+import com.example.data.local.entities.BacktestRunEntity
+import com.example.data.local.entities.CachedCandleEntity
+import com.example.data.local.entities.FavoriteGroupEntity
+import com.example.data.local.entities.RecentSearchEntity
 import com.example.data.local.entities.StockEntity
 import com.example.model.AlertHistory
 import com.example.model.AlertRule
+import com.example.model.Candle
 import com.example.model.ChartTimeframe
 import com.example.model.RuleScope
 import com.example.model.RuleType
 import com.example.model.Stock
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 
 class StockRepository(
     private val stockDao: StockDao,
     private val alertRuleDao: AlertRuleDao,
-    private val alertHistoryDao: AlertHistoryDao
+    private val alertHistoryDao: AlertHistoryDao,
+    private val cachedCandleDao: CachedCandleDao? = null,
+    private val recentSearchDao: RecentSearchDao? = null,
+    private val backtestRunDao: BacktestRunDao? = null,
+    private val favoriteGroupDao: FavoriteGroupDao? = null
 ) {
     val allStocks: Flow<List<Stock>> = stockDao.getAllStocks().map { list ->
         list.map { it.toDomain() }
@@ -80,6 +95,78 @@ class StockRepository(
 
     suspend fun clearAllHistories() {
         alertHistoryDao.clearAll()
+    }
+
+    val recentSearches: Flow<List<RecentSearchEntity>> =
+        recentSearchDao?.getRecentSearches() ?: emptyFlow()
+
+    val recentBacktestRuns: Flow<List<BacktestRunEntity>> =
+        backtestRunDao?.getRecentRuns() ?: emptyFlow()
+
+    suspend fun saveCachedCandles(symbol: String, timeframeKey: String, candles: List<Candle>) {
+        if (cachedCandleDao == null || candles.isEmpty()) return
+        val key = "${symbol.uppercase()}_$timeframeKey"
+        cachedCandleDao.upsert(
+            CachedCandleEntity(
+                cacheKey = key,
+                symbol = symbol.uppercase(),
+                timeframeKey = timeframeKey,
+                candlesJson = CandleJsonCodec.encode(candles),
+                updatedAtMillis = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun loadCachedCandles(symbol: String, timeframeKey: String): Pair<List<Candle>, Long>? {
+        val dao = cachedCandleDao ?: return null
+        val key = "${symbol.uppercase()}_$timeframeKey"
+        val entity = dao.getByKey(key) ?: return null
+        val decoded = CandleJsonCodec.decode(entity.candlesJson)
+        return if (decoded.isNotEmpty()) decoded to entity.updatedAtMillis else null
+    }
+
+    suspend fun recordRecentSearch(query: String, resolvedSymbol: String = "") {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        recentSearchDao?.upsert(
+            RecentSearchEntity(
+                query = q,
+                resolvedSymbol = resolvedSymbol,
+                searchedAtMillis = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun saveBacktestRun(run: BacktestRunEntity): Long {
+        return backtestRunDao?.insert(run) ?: 0L
+    }
+
+    suspend fun loadFavoriteGroupsFromDb(): List<FavoriteGroup> {
+        val rows = favoriteGroupDao?.getAllOrdered().orEmpty()
+        return rows.map { row ->
+            FavoriteGroup(
+                id = row.id,
+                name = row.name,
+                colorHex = row.colorHex,
+                symbols = row.symbolsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            )
+        }
+    }
+
+    suspend fun syncFavoriteGroupsToDb(groups: List<FavoriteGroup>) {
+        val dao = favoriteGroupDao ?: return
+        dao.clearAll()
+        dao.upsertAll(
+            groups.mapIndexed { idx, g ->
+                FavoriteGroupEntity(
+                    id = g.id,
+                    name = g.name,
+                    colorHex = g.colorHex,
+                    symbolsCsv = g.symbols.distinct().joinToString(","),
+                    sortOrder = idx
+                )
+            }
+        )
     }
 }
 

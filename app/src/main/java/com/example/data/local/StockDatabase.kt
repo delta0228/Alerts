@@ -6,21 +6,33 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.example.data.local.entities.AlertHistoryEntity
 import com.example.data.local.entities.AlertRuleEntity
+import com.example.data.local.entities.BacktestRunEntity
+import com.example.data.local.entities.CachedCandleEntity
+import com.example.data.local.entities.FavoriteGroupEntity
+import com.example.data.local.entities.RecentSearchEntity
 import com.example.data.local.entities.StockEntity
 
 @Database(
     entities = [
         StockEntity::class,
         AlertRuleEntity::class,
-        AlertHistoryEntity::class
+        AlertHistoryEntity::class,
+        CachedCandleEntity::class,
+        RecentSearchEntity::class,
+        BacktestRunEntity::class,
+        FavoriteGroupEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
     abstract fun stockDao(): StockDao
     abstract fun alertRuleDao(): AlertRuleDao
     abstract fun alertHistoryDao(): AlertHistoryDao
+    abstract fun cachedCandleDao(): CachedCandleDao
+    abstract fun recentSearchDao(): RecentSearchDao
+    abstract fun backtestRunDao(): BacktestRunDao
+    abstract fun favoriteGroupDao(): FavoriteGroupDao
 
     companion object {
         @Volatile
@@ -32,7 +44,7 @@ abstract class StockDatabase : RoomDatabase() {
                     context.applicationContext,
                     StockDatabase::class.java,
                     "stock_alert_db"
-                ).fallbackToDestructiveMigration().build()
+                ).fallbackToDestructiveMigration(dropAllTables = true).build()
                 INSTANCE = instance
                 instance
             }

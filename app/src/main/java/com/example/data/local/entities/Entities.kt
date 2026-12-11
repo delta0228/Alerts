@@ -94,3 +94,46 @@ data class AlertHistoryEntity(
     val timestamp: Long,
     val isRead: Boolean
 )
+
+/**
+ * Offline OHLCV candle series persisted in Room so charts & condition scanners
+ * render instantaneously even without active network connectivity.
+ */
+@Entity(tableName = "cached_candles")
+data class CachedCandleEntity(
+    @PrimaryKey val cacheKey: String,
+    val symbol: String,
+    val timeframeKey: String,
+    val candlesJson: String,
+    val updatedAtMillis: Long
+)
+
+@Entity(tableName = "recent_searches")
+data class RecentSearchEntity(
+    @PrimaryKey val query: String,
+    val resolvedSymbol: String = "",
+    val searchedAtMillis: Long
+)
+
+@Entity(tableName = "backtest_runs")
+data class BacktestRunEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val symbol: String,
+    val stockName: String,
+    val strategyLabel: String,
+    val totalReturnPct: Double,
+    val winRatePct: Double,
+    val maxDrawdownPct: Double,
+    val sharpeRatio: Double = 0.0,
+    val totalTrades: Int,
+    val executedAtMillis: Long
+)
+
+@Entity(tableName = "favorite_groups")
+data class FavoriteGroupEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val colorHex: Long,
+    val symbolsCsv: String,
+    val sortOrder: Int = 0
+)

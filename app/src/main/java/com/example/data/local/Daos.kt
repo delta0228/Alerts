@@ -8,6 +8,10 @@ import androidx.room.Query
 import androidx.room.Update
 import com.example.data.local.entities.AlertHistoryEntity
 import com.example.data.local.entities.AlertRuleEntity
+import com.example.data.local.entities.BacktestRunEntity
+import com.example.data.local.entities.CachedCandleEntity
+import com.example.data.local.entities.FavoriteGroupEntity
+import com.example.data.local.entities.RecentSearchEntity
 import com.example.data.local.entities.StockEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -83,5 +87,53 @@ interface AlertHistoryDao {
     suspend fun deleteHistory(id: Long)
 
     @Query("DELETE FROM alert_histories")
+    suspend fun clearAll()
+}
+
+@Dao
+interface CachedCandleDao {
+    @Query("SELECT * FROM cached_candles WHERE cacheKey = :cacheKey LIMIT 1")
+    suspend fun getByKey(cacheKey: String): CachedCandleEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: CachedCandleEntity)
+
+    @Query("DELETE FROM cached_candles WHERE updatedAtMillis < :olderThanMillis")
+    suspend fun pruneOlderThan(olderThanMillis: Long)
+}
+
+@Dao
+interface RecentSearchDao {
+    @Query("SELECT * FROM recent_searches ORDER BY searchedAtMillis DESC LIMIT 12")
+    fun getRecentSearches(): Flow<List<RecentSearchEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: RecentSearchEntity)
+
+    @Query("DELETE FROM recent_searches")
+    suspend fun clearAll()
+}
+
+@Dao
+interface BacktestRunDao {
+    @Query("SELECT * FROM backtest_runs ORDER BY executedAtMillis DESC LIMIT 40")
+    fun getRecentRuns(): Flow<List<BacktestRunEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(run: BacktestRunEntity): Long
+
+    @Query("DELETE FROM backtest_runs")
+    suspend fun clearAll()
+}
+
+@Dao
+interface FavoriteGroupDao {
+    @Query("SELECT * FROM favorite_groups ORDER BY sortOrder ASC")
+    suspend fun getAllOrdered(): List<FavoriteGroupEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(groups: List<FavoriteGroupEntity>)
+
+    @Query("DELETE FROM favorite_groups")
     suspend fun clearAll()
 }

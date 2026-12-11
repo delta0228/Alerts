@@ -36,6 +36,7 @@ import com.example.update.AppUpdateManager
 import com.example.update.AppUpdateState
 import com.example.update.ReleaseVersionComparator
 import com.example.update.UpdateReleaseInfo
+import com.example.worker.BackgroundAlertScheduler
 import com.example.model.Stock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -77,7 +78,15 @@ sealed class Screen {
 class StockAlertViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = StockDatabase.getDatabase(application)
-    val repository = StockRepository(db.stockDao(), db.alertRuleDao(), db.alertHistoryDao())
+    val repository = StockRepository(
+        stockDao = db.stockDao(),
+        alertRuleDao = db.alertRuleDao(),
+        alertHistoryDao = db.alertHistoryDao(),
+        cachedCandleDao = db.cachedCandleDao(),
+        recentSearchDao = db.recentSearchDao(),
+        backtestRunDao = db.backtestRunDao(),
+        favoriteGroupDao = db.favoriteGroupDao()
+    )
     val dataManager = StockDataManager(application, repository)
     private val modularStrategyStore = ModularStrategyStore(application)
     private val favoriteGroupStore = FavoriteGroupStore(application)
@@ -188,6 +197,18 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     private val _favoriteGroups = MutableStateFlow(favoriteGroupStore.loadGroups())
     val favoriteGroups: StateFlow<List<FavoriteGroup>> = _favoriteGroups.asStateFlow()
 
+    init {
+        BackgroundAlertScheduler.schedulePeriodicScan(application)
+        viewModelScope.launch {
+            val dbGroups = repository.loadFavoriteGroupsFromDb()
+            if (dbGroups.isNotEmpty()) {
+                _favoriteGroups.value = dbGroups
+            } else {
+                repository.syncFavoriteGroupsToDb(_favoriteGroups.value)
+            }
+        }
+    }
+
     private val _selectedGroupId = MutableStateFlow("ALL")
     val selectedGroupId: StateFlow<String> = _selectedGroupId.asStateFlow()
 
@@ -244,6 +265,35 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
 
     fun toggleMonitoring() {
         dataManager.toggleMonitoring()
+        if (dataManager.isMonitoring.value) {
+            BackgroundAlertScheduler.schedulePeriodicScan(getApplication())
+        } else {
+            BackgroundAlertScheduler.cancelPeriodicScan(getApplication())
+        }
+    }
+
+    fun openStockBySymbol(symbol: String) {
+        val clean = symbol.trim()
+        if (clean.isEmpty()) return
+        val match = stocks.value.find { it.symbol.equals(clean, ignoreCase = true) }
+        if (match != null) {
+            _currentScreen.value = Screen.StockDetail(match)
+        } else {
+            viewModelScope.launch {
+                val found = dataManager.searchAndAddStock(clean).firstOrNull()
+                if (found != null) {
+                    _currentScreen.value = Screen.StockDetail(found)
+                }
+            }
+        }
+    }
+
+    private fun persistGroups(updated: List<FavoriteGroup>) {
+        favoriteGroupStore.saveGroups(updated)
+        _favoriteGroups.value = updated
+        viewModelScope.launch {
+            repository.syncFavoriteGroupsToDb(updated)
+        }
     }
 
     fun refreshMarketData(activeSymbol: String? = null) {
@@ -267,8 +317,7 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
             symbols = if (!initialSymbol.isNullOrBlank()) listOf(initialSymbol) else emptyList()
         )
         val updated = current + newGroup
-        favoriteGroupStore.saveGroups(updated)
-        _favoriteGroups.value = updated
+        persistGroups(updated)
         if (initialSymbol == null) {
             _selectedGroupId.value = newGroup.id
         }
@@ -280,8 +329,7 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
         val updated = _favoriteGroups.value.map {
             if (it.id == groupId) it.copy(name = trimmed) else it
         }
-        favoriteGroupStore.saveGroups(updated)
-        _favoriteGroups.value = updated
+        persistGroups(updated)
     }
 
     fun cycleGroupColor(groupId: String) {
@@ -292,8 +340,7 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
                 g.copy(colorHex = palette[nextIdx])
             } else g
         }
-        favoriteGroupStore.saveGroups(updated)
-        _favoriteGroups.value = updated
+        persistGroups(updated)
     }
 
     fun moveGroup(groupId: String, delta: Int) {
@@ -303,8 +350,7 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
         if (idx < 0 || target !in list.indices) return
         val item = list.removeAt(idx)
         list.add(target, item)
-        favoriteGroupStore.saveGroups(list)
-        _favoriteGroups.value = list
+        persistGroups(list)
     }
 
     fun toggleStockInGroup(groupId: String, symbol: String) {
@@ -314,14 +360,12 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
                 g.copy(symbols = next)
             } else g
         }
-        favoriteGroupStore.saveGroups(updated)
-        _favoriteGroups.value = updated
+        persistGroups(updated)
     }
 
     fun deleteGroup(groupId: String) {
         val updated = _favoriteGroups.value.filterNot { it.id == groupId }
-        favoriteGroupStore.saveGroups(updated)
-        _favoriteGroups.value = updated
+        persistGroups(updated)
         if (_selectedGroupId.value == groupId) {
             _selectedGroupId.value = "ALL"
         }
