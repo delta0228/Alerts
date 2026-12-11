@@ -137,6 +137,10 @@ fun RulesBacktestHubScreen(
     histories: List<AlertHistory>,
     availableModules: List<ModularConditionSpec>,
     agentState: AgentGenerationState,
+    geminiApiKey: String = "",
+    onSaveGeminiApiKey: (String) -> Unit = {},
+    onClearGeminiApiKey: () -> Unit = {},
+    onBacktestCompleted: (BacktestResult) -> Unit = {},
     initialTab: Int = 0,
     initialStockSymbol: String? = null,
     onGenerateModuleWithAgent: (String) -> Unit,
@@ -157,6 +161,8 @@ fun RulesBacktestHubScreen(
     var waitingForAgent by remember { mutableStateOf(false) }
     var previewModule by remember { mutableStateOf<ModularConditionSpec?>(null) }
     var agentError by remember { mutableStateOf<String?>(null) }
+    var showApiKeyPanel by remember { mutableStateOf(false) }
+    var apiKeyDraft by remember(geminiApiKey) { mutableStateOf(geminiApiKey) }
 
     // Tab 1: Multi-Rule Combination Backtest State
     var selectedBtSymbol by remember(stocks, initialStockSymbol) {
@@ -170,6 +176,7 @@ fun RulesBacktestHubScreen(
     var btSide by remember { mutableStateOf(TradeSide.LONG) }
     var btYears by remember { mutableIntStateOf(3) }
     var btCombinator by remember { mutableStateOf(LogicalCombinator.AND) }
+    var btCostTier by remember { mutableIntStateOf(1) } // 0: 0%, 1: Std (0.015+0.05), 2: High (0.05+0.10)
     val selectedModuleIds = remember {
         mutableStateListOf<String>().apply {
             availableModules.take(2).forEach { add(it.id) }
@@ -212,6 +219,11 @@ fun RulesBacktestHubScreen(
             val (mainRes, comps) = withContext(Dispatchers.Default) {
                 val avgTp = chosenModules.map { it.recommendedTakeProfitPct }.average().coerceIn(2.0, 20.0)
                 val avgSl = chosenModules.map { it.recommendedStopLossPct }.average().coerceIn(1.0, 12.0)
+                val (feePct, slipPct) = when (btCostTier) {
+                    0 -> 0.0 to 0.0
+                    2 -> 0.05 to 0.10
+                    else -> 0.015 to 0.05
+                }
                 val baseConfig = BacktestConfig(
                     symbol = stock.symbol,
                     timeframe = ChartTimeframe.DAILY,
@@ -220,7 +232,9 @@ fun RulesBacktestHubScreen(
                     ruleType = RuleType.CUSTOM_EXPRESSION,
                     takeProfitPct = avgTp,
                     stopLossPct = avgSl,
-                    maxHoldBars = 20
+                    maxHoldBars = 20,
+                    feeRatePct = feePct,
+                    slippagePct = slipPct
                 )
                 val mainPipeline = AttachedModulePipeline(chosenModules, btCombinator)
                 val primary = BacktestEngine.runBacktest(stock, candles, baseConfig, mainPipeline)
@@ -246,10 +260,11 @@ fun RulesBacktestHubScreen(
             comboComparisons = comps
             btAnimKey++
             isBtRunning = false
+            onBacktestCompleted(mainRes)
         }
     }
 
-    LaunchedEffect(selectedTab, selectedBtSymbol, btSide, btYears, btCombinator, selectedModuleIds.toList()) {
+    LaunchedEffect(selectedTab, selectedBtSymbol, btSide, btYears, btCombinator, btCostTier, selectedModuleIds.toList()) {
         if (selectedTab == 1) {
             triggerComboBacktest()
         }
@@ -363,6 +378,8 @@ fun RulesBacktestHubScreen(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val tokens = LocalAppTokens.current
+                        val hasLiveKey = geminiApiKey.isNotBlank()
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -372,23 +389,109 @@ fun RulesBacktestHubScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = BrandPrimary, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(14.dp))
                                 Text(
                                     text = "AGENT RULE PROMPT",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.8.sp,
-                                    color = BrandPrimary
+                                    color = tokens.accent
                                 )
                             }
-                            Surface(shape = RoundedCornerShape(4.dp), color = ClayMint) {
+                            Surface(
+                                onClick = { showApiKeyPanel = !showApiKeyPanel },
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                color = if (hasLiveKey) tokens.signalUpTint else tokens.surfaceElevated,
+                                border = BorderStroke(tokens.borderWidth, if (hasLiveKey) tokens.signalUp else tokens.border)
+                            ) {
                                 Text(
-                                    text = "ON-DEVICE",
-                                    fontSize = 9.5.sp,
+                                    text = if (hasLiveKey) "GEMINI API ●" else "ON-DEVICE · KEY 설정",
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = BrandPrimary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = if (hasLiveKey) tokens.signalUp else tokens.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                 )
+                            }
+                        }
+
+                        if (showApiKeyPanel) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(tokens.controlRadius))
+                                    .background(tokens.surfaceRecessed)
+                                    .border(tokens.borderWidth, tokens.border, RoundedCornerShape(tokens.controlRadius))
+                                    .padding(9.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Gemini API Key (미설정 시 온디바이스 파서로 자동 폴백)",
+                                    fontSize = 9.5.sp,
+                                    color = tokens.textSecondary
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(tokens.controlRadius))
+                                            .background(tokens.surface)
+                                            .border(tokens.borderWidth, tokens.border, RoundedCornerShape(tokens.controlRadius))
+                                            .padding(horizontal = 8.dp, vertical = 7.dp)
+                                    ) {
+                                        BasicTextField(
+                                            value = apiKeyDraft,
+                                            onValueChange = { apiKeyDraft = it },
+                                            singleLine = true,
+                                            textStyle = TextStyle(color = tokens.textPrimary, fontSize = 11.sp),
+                                            cursorBrush = SolidColor(tokens.accent),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            decorationBox = { inner ->
+                                                if (apiKeyDraft.isEmpty()) {
+                                                    Text("AIzaSy... 키 입력", fontSize = 10.5.sp, color = tokens.textMuted)
+                                                }
+                                                inner()
+                                            }
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            onSaveGeminiApiKey(apiKeyDraft)
+                                            showApiKeyPanel = false
+                                        },
+                                        shape = RoundedCornerShape(tokens.controlRadius),
+                                        color = tokens.accent
+                                    ) {
+                                        Text(
+                                            "저장",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.accentInk,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                    if (hasLiveKey) {
+                                        Surface(
+                                            onClick = {
+                                                apiKeyDraft = ""
+                                                onClearGeminiApiKey()
+                                            },
+                                            shape = RoundedCornerShape(tokens.controlRadius),
+                                            color = tokens.surfaceElevated,
+                                            border = BorderStroke(tokens.borderWidth, tokens.border)
+                                        ) {
+                                            Text(
+                                                "해제",
+                                                fontSize = 10.sp,
+                                                color = tokens.textSecondary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -603,7 +706,7 @@ fun RulesBacktestHubScreen(
                                 Text("조합 백테스트 ›", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = BrandPrimary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                             }
                         }
-                        HorizontalDivider(color = ClayBorder)
+                        HorizontalDivider(color = LocalAppTokens.current.border)
                         if (rules.isEmpty()) {
                             Text(
                                 text = "등록된 규칙이 없습니다. 위 에이전트 프롬프트로 규칙을 생성해 보세요.",
@@ -756,7 +859,44 @@ fun RulesBacktestHubScreen(
                             }
                         }
 
-                        HorizontalDivider(color = ClayBorder)
+                        // Fee + Slippage Cost Model Selector
+                        val btTokens = LocalAppTokens.current
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "수수료·슬리피지",
+                                fontSize = 10.sp,
+                                color = btTokens.textSecondary
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(
+                                    0 to "0%",
+                                    1 to "표준 0.065%",
+                                    2 to "보수적 0.15%"
+                                ).forEach { (tier, lbl) ->
+                                    val active = btCostTier == tier
+                                    Surface(
+                                        onClick = { btCostTier = tier },
+                                        shape = RoundedCornerShape(btTokens.controlRadius),
+                                        color = if (active) btTokens.accent else btTokens.surfaceRecessed,
+                                        border = BorderStroke(btTokens.borderWidth, if (active) btTokens.accent else btTokens.border)
+                                    ) {
+                                        Text(
+                                            text = lbl,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) btTokens.accentInk else btTokens.textSecondary,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = btTokens.border)
 
                         Text(
                             text = "조합할 규칙 선택 (${selectedModuleIds.size}개 선택됨)",
@@ -824,7 +964,8 @@ fun RulesBacktestHubScreen(
                                 Text("조합 백테스트 시뮬레이션 중...", fontSize = 11.5.sp, color = TextSecondary)
                             }
                         } else if (res != null) {
-                            val retCol = if (res.totalReturnPct >= 0.0) NeonGreen else NeonRed
+                            val btTokens = LocalAppTokens.current
+                            val retCol = if (res.totalReturnPct >= 0.0) btTokens.signalUp else btTokens.signalDown
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -834,7 +975,7 @@ fun RulesBacktestHubScreen(
                                     text = "${activeStock?.name?.substringBefore(" (") ?: ""} · ${selectedModuleIds.size}개 ${btCombinator.name} 결과",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = TextPrimary
+                                    color = btTokens.textPrimary
                                 )
                                 Text(
                                     text = "%+.2f%%".format(res.totalReturnPct),
@@ -847,10 +988,10 @@ fun RulesBacktestHubScreen(
                             Canvas(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(92.dp)
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(ClayCanvas)
-                                    .border(1.dp, ClayBorder, RoundedCornerShape(5.dp))
+                                    .height(86.dp)
+                                    .clip(RoundedCornerShape(btTokens.controlRadius))
+                                    .background(btTokens.surfaceRecessed)
+                                    .border(btTokens.borderWidth, btTokens.border, RoundedCornerShape(btTokens.controlRadius))
                                     .padding(8.dp)
                             ) {
                                 val pts = res.equityCurve
@@ -863,7 +1004,7 @@ fun RulesBacktestHubScreen(
 
                                 val baseY = yOf(res.initialCapital)
                                 drawLine(
-                                    color = ClayBorder,
+                                    color = btTokens.border,
                                     start = Offset(0f, baseY),
                                     end = Offset(size.width, baseY),
                                     strokeWidth = 1.dp.toPx(),
@@ -888,28 +1029,105 @@ fun RulesBacktestHubScreen(
                                 )
                             }
 
-                            // KPI 4-Column Strip
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                listOf(
-                                    Triple("승률", "%.0f%%".format(res.winRatePct), NeonGreen),
-                                    Triple("MDD", "-%.1f%%".format(res.maxDrawdownPct), NeonRed),
-                                    Triple("손익비", "%.2f".format(res.profitFactor), NeonCyan),
-                                    Triple("거래수", "${res.totalTrades}회", TextPrimary)
-                                ).forEach { (k, v, col) ->
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(5.dp))
-                                            .background(ClayCanvas)
-                                            .border(1.dp, ClayBorder, RoundedCornerShape(5.dp))
-                                            .padding(vertical = 6.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(k, fontSize = 9.5.sp, color = TextMuted)
-                                        Text(v, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = col)
+                            // Price Trajectory + Buy (▲) / Sell (▼) Trade Markers Canvas
+                            if (res.candles.size >= 2) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "매매 타점 차트 (▲ 진입 · ▼ 청산)",
+                                        fontSize = 9.5.sp,
+                                        color = btTokens.textSecondary
+                                    )
+                                    Text(
+                                        text = "총 ${res.trades.size}건 체결",
+                                        style = GlacialMicroMono.copy(fontSize = 8.5.sp),
+                                        color = btTokens.accentSecondary
+                                    )
+                                }
+                                Canvas(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(82.dp)
+                                        .clip(RoundedCornerShape(btTokens.controlRadius))
+                                        .background(btTokens.surfaceRecessed)
+                                        .border(btTokens.borderWidth, btTokens.border, RoundedCornerShape(btTokens.controlRadius))
+                                        .padding(8.dp)
+                                ) {
+                                    val cList = res.candles
+                                    val minP = cList.minOf { it.candle.low }
+                                    val maxP = cList.maxOf { it.candle.high }
+                                    val spanP = (maxP - minP).coerceAtLeast(0.01)
+                                    val stepX = size.width / (cList.size - 1).coerceAtLeast(1)
+                                    fun py(price: Double): Float = size.height * (1f - ((price - minP) / spanP).toFloat())
+
+                                    val pricePath = Path().apply {
+                                        cList.forEachIndexed { i, c ->
+                                            val x = i * stepX
+                                            val y = py(c.candle.close)
+                                            if (i == 0) moveTo(x, y) else lineTo(x, y)
+                                        }
+                                    }
+                                    drawPath(
+                                        path = pricePath,
+                                        color = btTokens.textSecondary.copy(alpha = 0.65f),
+                                        style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round)
+                                    )
+
+                                    val r = 4.2.dp.toPx()
+                                    res.trades.forEach { tr ->
+                                        val ex = tr.entryIndex.coerceIn(0, cList.lastIndex) * stepX
+                                        val ey = py(tr.entryPrice)
+                                        val entryTri = Path().apply {
+                                            moveTo(ex, ey - r)
+                                            lineTo(ex - r * 0.85f, ey + r * 0.85f)
+                                            lineTo(ex + r * 0.85f, ey + r * 0.85f)
+                                            close()
+                                        }
+                                        drawPath(entryTri, color = btTokens.signalUp)
+
+                                        val ox = tr.exitIndex.coerceIn(0, cList.lastIndex) * stepX
+                                        val oy = py(tr.exitPrice)
+                                        val exitTri = Path().apply {
+                                            moveTo(ox, oy + r)
+                                            lineTo(ox - r * 0.85f, oy - r * 0.85f)
+                                            lineTo(ox + r * 0.85f, oy - r * 0.85f)
+                                            close()
+                                        }
+                                        drawPath(exitTri, color = if (tr.isWin) btTokens.accent else btTokens.signalDown)
+                                    }
+                                }
+                            }
+
+                            // Institutional 6-KPI Quantitative Grid (2 rows x 3 cols)
+                            val kpiItems = listOf(
+                                Triple("승률", "%.1f%%".format(res.winRatePct), btTokens.signalUp),
+                                Triple("MDD", "-%.1f%%".format(res.maxDrawdownPct), btTokens.signalDown),
+                                Triple("샤프 지수", "%.2f".format(res.sharpeRatio), btTokens.accentSecondary),
+                                Triple("손익비", "%.2f".format(res.payoffRatio), btTokens.accent),
+                                Triple("PF", "%.2f".format(res.profitFactor), btTokens.textPrimary),
+                                Triple("거래수", "${res.totalTrades}회", btTokens.textPrimary)
+                            )
+                            kpiItems.chunked(3).forEach { rowKpis ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    rowKpis.forEach { (k, v, col) ->
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(btTokens.controlRadius))
+                                                .background(btTokens.surfaceRecessed)
+                                                .border(btTokens.borderWidth, btTokens.border, RoundedCornerShape(btTokens.controlRadius))
+                                                .padding(vertical = 6.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(k, fontSize = 9.sp, color = btTokens.textMuted)
+                                            Text(v, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = col)
+                                        }
                                     }
                                 }
                             }
@@ -931,10 +1149,10 @@ fun RulesBacktestHubScreen(
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("조합별 성과 비교", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NeonCyan)
-                                Text("수익률 · 승률 · MDD", fontSize = 10.sp, color = TextMuted)
+                                Text("조합별 성과 비교", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LocalAppTokens.current.accentSecondary)
+                                Text("수익률 · 승률 · MDD", fontSize = 10.sp, color = LocalAppTokens.current.textMuted)
                             }
-                            HorizontalDivider(color = ClayBorder)
+                            HorizontalDivider(color = LocalAppTokens.current.border)
                             comboComparisons.forEachIndexed { idx, row ->
                                 val col = if (row.result.totalReturnPct >= 0.0) NeonGreen else NeonRed
                                 Row(

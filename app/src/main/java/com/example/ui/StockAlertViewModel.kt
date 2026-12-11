@@ -5,10 +5,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.AgentGenerationState
 import com.example.ai.ConditionModuleAgent
+import com.example.ai.GeminiApiKeyStore
 import com.example.ai.LongShortAgentState
 import com.example.ai.LongShortRecommendation
 import com.example.ai.LongShortStrategyAgent
 import com.example.ai.StrategyContextOption
+import com.example.data.local.entities.BacktestRunEntity
+import com.example.engine.BacktestResult
 import com.example.data.FavoriteGroup
 import com.example.data.FavoriteGroupStore
 import com.example.data.ModularStrategyStore
@@ -90,8 +93,41 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     val dataManager = StockDataManager(application, repository)
     private val modularStrategyStore = ModularStrategyStore(application)
     private val favoriteGroupStore = FavoriteGroupStore(application)
+    private val geminiApiKeyStore = GeminiApiKeyStore(application)
     private val v3Prefs = application.getSharedPreferences("stocky_v3_prefs", Context.MODE_PRIVATE)
     private val updateManager = AppUpdateManager()
+
+    private val _geminiApiKey = MutableStateFlow(geminiApiKeyStore.loadApiKey())
+    val geminiApiKey: StateFlow<String> = _geminiApiKey.asStateFlow()
+
+    fun saveGeminiApiKey(key: String) {
+        val clean = key.trim()
+        geminiApiKeyStore.saveApiKey(clean)
+        _geminiApiKey.value = clean
+    }
+
+    fun clearGeminiApiKey() {
+        geminiApiKeyStore.clearApiKey()
+        _geminiApiKey.value = ""
+    }
+
+    fun recordBacktestRun(result: BacktestResult) {
+        viewModelScope.launch {
+            repository.saveBacktestRun(
+                BacktestRunEntity(
+                    symbol = result.stock.symbol,
+                    stockName = result.stock.name,
+                    strategyLabel = result.strategyLabel,
+                    totalReturnPct = result.totalReturnPct,
+                    winRatePct = result.winRatePct,
+                    maxDrawdownPct = result.maxDrawdownPct,
+                    sharpeRatio = result.sharpeRatio,
+                    totalTrades = result.totalTrades,
+                    executedAtMillis = System.currentTimeMillis()
+                )
+            )
+        }
+    }
 
     private val _themeMode = MutableStateFlow(
         runCatching {
@@ -479,6 +515,7 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
             try {
                 val generated = ConditionModuleAgent.generateConditionModule(
                     userPrompt = userPrompt,
+                    apiKey = _geminiApiKey.value,
                     onProgress = { stage, chars ->
                         _agentState.value = AgentGenerationState.Generating(stage, chars)
                     }

@@ -132,6 +132,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val favoriteGroups by viewModel.favoriteGroups.collectAsStateWithLifecycle()
     val selectedGroupId by viewModel.selectedGroupId.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val geminiApiKey by viewModel.geminiApiKey.collectAsStateWithLifecycle()
     val expressivePalette by viewModel.expressivePalette.collectAsStateWithLifecycle()
     val spatialMaterial by viewModel.spatialMaterial.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -315,6 +316,10 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 histories = allHistories,
                                 availableModules = availableModules,
                                 agentState = agentState,
+                                geminiApiKey = geminiApiKey,
+                                onSaveGeminiApiKey = { viewModel.saveGeminiApiKey(it) },
+                                onClearGeminiApiKey = { viewModel.clearGeminiApiKey() },
+                                onBacktestCompleted = { viewModel.recordBacktestRun(it) },
                                 initialTab = hubInitialTab,
                                 initialStockSymbol = hubInitialStock,
                                 onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },

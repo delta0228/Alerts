@@ -4,8 +4,11 @@ import com.example.model.CalculatedCandle
 import com.example.model.ChartTimeframe
 import com.example.model.RuleType
 import com.example.model.Stock
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 enum class TradeSide(val displayName: String, val shortLabel: String) {
     LONG("롱 (매수)", "LONG"),
@@ -34,8 +37,11 @@ data class BacktestConfig(
     val stopLossPct: Double = 2.0,   // 손절 % (0.0이면 비활성)
     val maxHoldBars: Int = 20,       // 최대 보유 봉 수
     val exitOnOppositeSignal: Boolean = true,
-    val feeRatePct: Double = 0.015   // 매매 수수료 + 슬리피지 % (편도)
-)
+    val feeRatePct: Double = 0.015,   // 매매 수수료 % (편도)
+    val slippagePct: Double = 0.05    // 체결 슬리피지 % (편도)
+) {
+    val totalOneWayCostPct: Double get() = (feeRatePct + slippagePct).coerceAtLeast(0.0)
+}
 
 data class BacktestTrade(
     val tradeId: Int,
@@ -83,6 +89,11 @@ data class BacktestResult(
     val avgWinPct: Double,
     val avgLossPct: Double,
     val avgHoldingBars: Double,
+    val sharpeRatio: Double = 0.0,
+    val sortinoRatio: Double = 0.0,
+    val payoffRatio: Double = 0.0,
+    val cagrPct: Double = 0.0,
+    val totalFeesPaid: Double = 0.0,
     val equityCurve: List<EquityPoint>,
     val trades: List<BacktestTrade>,
     val candles: List<CalculatedCandle>,
@@ -208,7 +219,8 @@ object BacktestEngine {
         var shares = 0
         var tradeCounter = 1
 
-        val feeFactor = config.feeRatePct / 100.0
+        val feeFactor = config.totalOneWayCostPct / 100.0
+        var totalFeesPaid = 0.0
 
         for (i in 1 until candles.size) {
             val prevCalculated = candles[i - 1]
@@ -249,13 +261,14 @@ object BacktestEngine {
                     entryPrice = currentCandle.close
                     shares = if (entryPrice > 0.0) (capital / entryPrice).toInt() else 0
                     if (shares > 0) {
+                        val entryFeeCost = shares * entryPrice * feeFactor
+                        totalFeesPaid += entryFeeCost
                         if (config.side == TradeSide.LONG) {
-                            val buyCost = shares * entryPrice * (1.0 + feeFactor)
+                            val buyCost = shares * entryPrice + entryFeeCost
                             capital -= buyCost
                         } else {
                             // Short: deduct entry fee, keep principal as margin collateral
-                            val entryFee = shares * entryPrice * feeFactor
-                            capital -= entryFee
+                            capital -= entryFeeCost
                         }
                         inPosition = true
                         entryIndex = i
@@ -337,17 +350,18 @@ object BacktestEngine {
                     val gross: Double
                     val net: Double
                     val returnPct: Double
+                    val exitFeeCost = shares * exitPrice * feeFactor
+                    totalFeesPaid += exitFeeCost
                     if (config.side == TradeSide.LONG) {
-                        val sellProceeds = shares * exitPrice * (1.0 - feeFactor)
+                        val sellProceeds = shares * exitPrice - exitFeeCost
                         capital += sellProceeds
                         gross = shares * (exitPrice - entryPrice)
-                        net = gross - (shares * entryPrice * feeFactor) - (shares * exitPrice * feeFactor)
+                        net = gross - (shares * entryPrice * feeFactor) - exitFeeCost
                         returnPct = ((exitPrice - entryPrice) / entryPrice) * 100.0 - (feeFactor * 200.0)
                     } else {
-                        val exitFee = shares * exitPrice * feeFactor
                         gross = shares * (entryPrice - exitPrice)
-                        capital += (gross - exitFee)
-                        net = gross - (shares * entryPrice * feeFactor) - exitFee
+                        capital += (gross - exitFeeCost)
+                        net = gross - (shares * entryPrice * feeFactor) - exitFeeCost
                         returnPct = ((entryPrice - exitPrice) / entryPrice) * 100.0 - (feeFactor * 200.0)
                     }
 
@@ -430,6 +444,46 @@ object BacktestEngine {
         val avgWinPct = if (winTrades.isNotEmpty()) winTrades.map { it.profitRatePct }.average() else 0.0
         val avgLossPct = if (lossTrades.isNotEmpty()) lossTrades.map { it.profitRatePct }.average() else 0.0
         val avgHoldingBars = if (totalTrades > 0) executedTrades.map { it.holdingBars.toDouble() }.average() else 0.0
+        val payoffRatio = when {
+            avgLossPct < 0.0 -> (avgWinPct / abs(avgLossPct)).coerceIn(0.0, 99.9)
+            avgWinPct > 0.0 -> 9.99
+            else -> 0.0
+        }
+
+        // Annualized Sharpe & Sortino Ratio from bar-to-bar equity returns
+        val barReturns = if (equityPoints.size >= 2) {
+            (1 until equityPoints.size).mapNotNull { idx ->
+                val prevEq = equityPoints[idx - 1].equity
+                val curEq = equityPoints[idx].equity
+                if (prevEq > 0.0) (curEq - prevEq) / prevEq else null
+            }
+        } else emptyList()
+
+        val barsPerYear = when (config.timeframe) {
+            ChartTimeframe.WEEKLY -> 52.0
+            ChartTimeframe.MONTHLY -> 12.0
+            ChartTimeframe.YEARLY -> 1.0
+            else -> 252.0
+        }
+
+        val sharpeRatio = if (barReturns.size >= 2) {
+            val mean = barReturns.average()
+            val variance = barReturns.sumOf { (it - mean).pow(2) } / (barReturns.size - 1)
+            val stdDev = sqrt(variance)
+            if (stdDev > 1e-9) ((mean / stdDev) * sqrt(barsPerYear)).coerceIn(-10.0, 15.0) else 0.0
+        } else 0.0
+
+        val sortinoRatio = if (barReturns.size >= 2) {
+            val mean = barReturns.average()
+            val downsideSq = barReturns.filter { it < 0.0 }.sumOf { it.pow(2) }
+            val downsideDev = sqrt(downsideSq / barReturns.size)
+            if (downsideDev > 1e-9) ((mean / downsideDev) * sqrt(barsPerYear)).coerceIn(-10.0, 20.0) else sharpeRatio
+        } else 0.0
+
+        val yearsElapsed = (equityPoints.size.toDouble() / barsPerYear).coerceAtLeast(0.08)
+        val cagrPct = if (config.initialCapital > 0.0 && finalCapital > 0.0) {
+            (((finalCapital / config.initialCapital).pow(1.0 / yearsElapsed)) - 1.0) * 100.0
+        } else 0.0
 
         val attachedNames = when (module) {
             is AttachedModulePipeline -> module.modules.map { it.name }
@@ -454,6 +508,11 @@ object BacktestEngine {
             avgWinPct = avgWinPct,
             avgLossPct = avgLossPct,
             avgHoldingBars = avgHoldingBars,
+            sharpeRatio = sharpeRatio,
+            sortinoRatio = sortinoRatio,
+            payoffRatio = payoffRatio,
+            cagrPct = cagrPct,
+            totalFeesPaid = totalFeesPaid,
             equityCurve = equityPoints,
             trades = executedTrades,
             candles = candles,

@@ -17,11 +17,18 @@ import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 sealed interface AgentGenerationState {
@@ -113,13 +120,39 @@ object ConditionModuleAgent {
         )
     }
 
+    private val restClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .build()
+    }
+
     suspend fun generateConditionModule(
         userPrompt: String,
+        apiKey: String? = null,
         onProgress: (stageLabel: String, chars: Int) -> Unit = { _, _ -> }
     ): ModularConditionSpec {
         val trimmed = userPrompt.trim()
         require(trimmed.isNotEmpty()) { "조건식 설명을 입력해 주세요." }
 
+        // 1. Direct Gemini REST API (when user configures their Gemini API Key)
+        val cleanKey = apiKey?.trim().orEmpty()
+        if (cleanKey.isNotEmpty()) {
+            try {
+                onProgress("Gemini 2.5 Flash API 호출 중...", 0)
+                return requestViaGeminiRestApi(
+                    apiKey = cleanKey,
+                    userPrompt = trimmed,
+                    onChars = { chars -> onProgress("Gemini JSON 조건식 파싱 중...", chars) }
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                onProgress("Gemini API 연결 실패 — 온디바이스 폴백 전환 중...", 0)
+            }
+        }
+
+        // 2. Firebase AI path (when google-services.json is configured)
         val isFirebaseReady = runCatching {
             FirebaseApp.getApps(FirebaseApp.getInstance().applicationContext).isNotEmpty()
         }.getOrDefault(false)
@@ -467,6 +500,80 @@ object ConditionModuleAgent {
             throw IllegalStateException("AI 에이전트로부터 빈 응답을 받았습니다.")
         }
         return parseModularSpecJson(rawJson)
+    }
+
+    /**
+     * Direct Gemini REST API call using user-supplied API key (no Firebase dependency).
+     */
+    private suspend fun requestViaGeminiRestApi(
+        apiKey: String,
+        userPrompt: String,
+        modelName: String = "gemini-2.5-flash",
+        onChars: (Int) -> Unit = {}
+    ): ModularConditionSpec = withContext(Dispatchers.IO) {
+        val promptText = """
+            당신은 퀀트 조건식 및 백테스트 모듈 생성 에이전트입니다.
+            사용자의 자연어 조건을 아래 JSON 객체 형식으로만 반환하세요(마크다운 설명 없이 순수 JSON):
+            {
+              "moduleName": "한국어 조건식 이름 (25자 이내)",
+              "description": "진입/청산 로직 요약 (1~2문장)",
+              "iconEmoji": "기호 1개",
+              "entryCombinator": "AND 또는 OR",
+              "entryClauses": [
+                {"leftMetric": "RSI14|CLOSE|MA5|MA20|MA60|BOLLINGER_LOWER|BOLLINGER_UPPER|MACD|MACD_SIGNAL|MACD_HIST|VOLUME_RATIO|CHANGE_RATE_PCT", "operator": "LT|LTE|GT|GTE|CROSS_OVER|CROSS_UNDER", "rightType": "CONSTANT|METRIC|METRIC_MULTIPLIER", "rightValue": 30.0, "rightMetric": "옵션"}
+              ],
+              "exitCombinator": "OR",
+              "exitClauses": [],
+              "recommendedTakeProfitPct": 5.0,
+              "recommendedStopLossPct": 2.5,
+              "recommendedMaxHoldBars": 20,
+              "exitOnOppositeSignal": true
+            }
+            사용자 조건: $userPrompt
+        """.trimIndent()
+
+        val payload = JSONObject().apply {
+            put(
+                "contents",
+                JSONArray().put(
+                    JSONObject().put(
+                        "parts",
+                        JSONArray().put(JSONObject().put("text", promptText))
+                    )
+                )
+            )
+            put(
+                "generationConfig",
+                JSONObject().apply {
+                    put("temperature", 0.15)
+                    put("responseMimeType", "application/json")
+                }
+            )
+        }
+
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey"
+        val req = Request.Builder()
+            .url(url)
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+
+        restClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                error("Gemini API HTTP ${resp.code}")
+            }
+            val bodyStr = resp.body?.string().orEmpty()
+            val root = JSONObject(bodyStr)
+            val text = root.optJSONArray("candidates")
+                ?.optJSONObject(0)
+                ?.optJSONObject("content")
+                ?.optJSONArray("parts")
+                ?.optJSONObject(0)
+                ?.optString("text", "")
+                .orEmpty()
+            if (text.isBlank()) error("Gemini 빈 응답")
+            onChars(text.length)
+            parseModularSpecJson(text)
+        }
     }
 
     internal fun parseModularSpecJson(rawJson: String): ModularConditionSpec {
