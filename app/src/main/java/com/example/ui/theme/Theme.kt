@@ -53,26 +53,27 @@ fun MyApplicationTheme(
     content: @Composable () -> Unit
 ) {
     val palette = rememberAnimatedExpressivePalette(paletteId)
+    val appTokens = rememberAnimatedAppTokens(AppTokenPresets.expressiveLuminous(palette))
     val dynamicColorScheme = darkColorScheme(
-        primary = palette.accentPrimary,
-        onPrimary = palette.accentPrimaryInk,
-        primaryContainer = palette.surfaceGlassSolid,
-        onPrimaryContainer = palette.accentPrimary,
-        secondary = palette.accentSecondary,
+        primary = appTokens.accent,
+        onPrimary = appTokens.accentInk,
+        primaryContainer = appTokens.surfaceElevated,
+        onPrimaryContainer = appTokens.accent,
+        secondary = appTokens.accentSecondary,
         onSecondary = Color.White,
-        secondaryContainer = palette.surfaceGlassSolid,
-        onSecondaryContainer = palette.accentPrimary,
-        tertiary = NeonAmber,
-        onTertiary = Color(0xFF1A1405),
-        background = palette.bgVoid,
-        onBackground = palette.textMain,
-        surface = palette.surfaceGlassSolid,
-        onSurface = palette.textMain,
-        surfaceVariant = palette.surfaceGlassSolid,
-        onSurfaceVariant = palette.textSub,
-        outline = palette.borderLuminous,
-        outlineVariant = palette.borderSubtle,
-        error = palette.negative,
+        secondaryContainer = appTokens.surfaceElevated,
+        onSecondaryContainer = appTokens.textPrimary,
+        tertiary = appTokens.signalUp,
+        onTertiary = appTokens.accentInk,
+        background = appTokens.canvas,
+        onBackground = appTokens.textPrimary,
+        surface = appTokens.surface,
+        onSurface = appTokens.textPrimary,
+        surfaceVariant = appTokens.surfaceElevated,
+        onSurfaceVariant = appTokens.textSecondary,
+        outline = appTokens.border,
+        outlineVariant = appTokens.borderHighlight,
+        error = appTokens.signalDown,
         onError = Color.White
     )
     val baseDensity = LocalDensity.current
@@ -82,7 +83,8 @@ fun MyApplicationTheme(
     )
     CompositionLocalProvider(
         LocalDensity provides compactDensity,
-        LocalExpressivePalette provides palette
+        LocalExpressivePalette provides palette,
+        LocalAppTokens provides appTokens
     ) {
         MaterialTheme(
             colorScheme = dynamicColorScheme,

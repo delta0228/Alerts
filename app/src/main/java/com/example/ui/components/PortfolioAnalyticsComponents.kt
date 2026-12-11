@@ -71,6 +71,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import com.example.ui.theme.ExpressivePaletteTokens
+import com.example.ui.theme.LocalAppTokens
+import com.example.ui.theme.themedSurfaceCard
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
@@ -1049,13 +1051,14 @@ fun GroupManagerSheetContent(
     onToggleStockInGroup: (String, String) -> Unit,
     onDeleteGroup: (String) -> Unit
 ) {
+    val tokens = LocalAppTokens.current
     var newGroupName by remember { mutableStateOf("") }
     var editingGroupId by remember { mutableStateOf<String?>(null) }
     var editingNameText by remember { mutableStateOf("") }
     var expandedMembersGroupId by remember { mutableStateOf<String?>(null) }
     var confirmDeleteGroupId by remember { mutableStateOf<String?>(null) }
 
-    // Create new group input bar (unclipped BasicTextField)
+    // Create new group input bar (inherits Global AppDesignTokens glassmorphism style)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1065,21 +1068,21 @@ fun GroupManagerSheetContent(
             modifier = Modifier
                 .weight(1f)
                 .defaultMinSize(minHeight = 42.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(ClaySurfaceRecessed)
-                .border(1.dp, ClayBorder, RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(tokens.controlRadius))
+                .background(tokens.surfaceRecessed)
+                .border(tokens.borderWidth, tokens.border, RoundedCornerShape(tokens.controlRadius))
                 .padding(horizontal = 10.dp, vertical = 10.dp)
         ) {
             BasicTextField(
                 value = newGroupName,
                 onValueChange = { newGroupName = it },
                 singleLine = true,
-                textStyle = TextStyle(color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                cursorBrush = SolidColor(BrandPrimary),
+                textStyle = TextStyle(color = tokens.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                cursorBrush = SolidColor(tokens.accent),
                 modifier = Modifier.fillMaxWidth().testTag("group_mgr_new_input"),
                 decorationBox = { inner ->
                     if (newGroupName.isEmpty()) {
-                        Text("새 관심 그룹(폴더) 이름...", fontSize = 11.5.sp, color = TextMuted)
+                        Text("새 관심 그룹(폴더) 이름...", fontSize = 11.5.sp, color = tokens.textMuted)
                     }
                     inner()
                 }
@@ -1092,15 +1095,15 @@ fun GroupManagerSheetContent(
                     newGroupName = ""
                 }
             },
-            shape = RoundedCornerShape(6.dp),
-            color = BrandPrimary,
+            shape = RoundedCornerShape(tokens.controlRadius),
+            color = tokens.accent,
             modifier = Modifier.testTag("group_mgr_create_btn")
         ) {
             Text(
                 text = "+ 생성",
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = PriceBadgeInk,
+                color = tokens.accentInk,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp)
             )
         }
@@ -1124,9 +1127,7 @@ fun GroupManagerSheetContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(ClaySurface)
-                    .border(1.dp, ClayBorder, RoundedCornerShape(8.dp))
+                    .themedSurfaceCard(cornerRadius = tokens.cardRadius)
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {

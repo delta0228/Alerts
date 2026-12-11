@@ -97,7 +97,8 @@ import com.example.ui.components.GrowwAiLongShortSheetContent
 import com.example.ui.components.GrowwTechnicalsOverviewTab
 import com.example.ui.components.QuickOrderBottomSheet
 import com.example.ui.components.clayRecessed
-import com.example.ui.components.luminousGlassCard
+import com.example.ui.theme.LocalAppTokens
+import com.example.ui.theme.themedSurfaceCard
 import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.AccentGold
 import com.example.ui.theme.BrandPrimary
@@ -246,14 +247,15 @@ fun StockDetailScreen(
 
     val priceStr = formatAssetPrice(stock.currentPrice, stock.market)
     val deltaStr = if (stock.currentPrice <= 0.0) "" else formatAssetDelta(stock.changePrice, stock.changeRate, stock.market)
-    val deltaColor = if (stock.isRising) NeonGreen else if (stock.isFalling) NeonRed else TextSecondary
+    val tokens = LocalAppTokens.current
+    val deltaColor = if (stock.isRising) tokens.signalUp else if (stock.isFalling) tokens.signalDown else tokens.textSecondary
 
     val pal = LocalExpressivePalette.current
     Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                Column(modifier = Modifier.background(pal.bgVoid.copy(alpha = 0.72f))) {
+                Column(modifier = Modifier.background(tokens.canvas.copy(alpha = 0.76f))) {
                     TopAppBar(
                         title = {
                             Row(
@@ -291,11 +293,11 @@ fun StockDetailScreen(
                         actions = {
                             Surface(
                                 onClick = { activeSheet = DetailDrawerSheet.FAVORITE_GROUPS },
-                                shape = RoundedCornerShape(4.dp),
-                                color = if (memberGroups.isNotEmpty() || stock.isFavorite) AccentGold.copy(alpha = 0.14f) else ClaySurface,
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                color = if (memberGroups.isNotEmpty() || stock.isFavorite) tokens.accentTint else tokens.surface,
                                 border = BorderStroke(
-                                    1.dp,
-                                    if (memberGroups.isNotEmpty() || stock.isFavorite) AccentGold.copy(alpha = 0.65f) else ClayBorder
+                                    tokens.borderWidth,
+                                    if (memberGroups.isNotEmpty() || stock.isFavorite) tokens.borderHighlight else tokens.border
                                 ),
                                 modifier = Modifier
                                     .padding(end = 8.dp)
@@ -309,14 +311,14 @@ fun StockDetailScreen(
                                     Icon(
                                         imageVector = if (memberGroups.isNotEmpty() || stock.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                                         contentDescription = "관심 그룹",
-                                        tint = if (memberGroups.isNotEmpty() || stock.isFavorite) AccentGold else TextMuted,
+                                        tint = if (memberGroups.isNotEmpty() || stock.isFavorite) tokens.signalFavorite else tokens.textMuted,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
                                         text = if (memberGroups.isNotEmpty()) "관심(${memberGroups.size})" else "관심",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (memberGroups.isNotEmpty() || stock.isFavorite) AccentGold else TextSecondary
+                                        color = if (memberGroups.isNotEmpty() || stock.isFavorite) tokens.signalFavorite else tokens.textSecondary
                                     )
                                 }
                             }
@@ -338,11 +340,11 @@ fun StockDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 36.dp)
-                                .background(ClaySurface, RoundedCornerShape(5.dp))
+                                .background(tokens.surfaceRecessed, RoundedCornerShape(tokens.controlRadius))
                                 .border(
-                                    1.dp,
-                                    if (searchQuery.isNotBlank()) BrandPrimary.copy(alpha = 0.6f) else ClayBorder,
-                                    RoundedCornerShape(5.dp)
+                                    tokens.borderWidth,
+                                    if (searchQuery.isNotBlank()) tokens.borderHighlight else tokens.border,
+                                    RoundedCornerShape(tokens.controlRadius)
                                 )
                                 .padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -406,14 +408,13 @@ fun StockDetailScreen(
                             }
                         }
 
-                        // Instant Search Dropdown Results
+                        // Instant Search Dropdown Results (inherits AppDesignTokens surface)
                         if (searchQuery.isNotBlank()) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 4.dp)
-                                    .background(ClayCanvasDeep, RoundedCornerShape(5.dp))
-                                    .border(1.dp, ClayBorder, RoundedCornerShape(5.dp))
+                                    .themedSurfaceCard(cornerRadius = tokens.controlRadius + 2.dp, highlighted = true)
                                     .testTag("chart_search_results")
                             ) {
                                 if (combinedSearchMatches.isEmpty() && !isSearchingRemote) {
@@ -674,12 +675,12 @@ fun StockDetailScreen(
                     )
                 }
 
-                // 4. V3 Luminous Glass Chart Action Row (inline above floating dock)
+                // 4. Token-Driven Chart Action Row (inherits V3 Glass or V4 Basalt automatically)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .luminousGlassCard(cornerRadius = 20.dp)
+                        .themedSurfaceCard()
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -823,7 +824,7 @@ fun StockDetailScreen(
                         text = "+ 새 감시 규칙 추가",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF041210)
+                        color = tokens.accentInk
                     )
                 }
             }
@@ -863,7 +864,7 @@ fun StockDetailScreen(
                                 checked = rule.isEnabled,
                                 onCheckedChange = { onToggleRule(rule.id, it) },
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color(0xFF041210),
+                                    checkedThumbColor = tokens.accentInk,
                                     checkedTrackColor = BrandPrimary,
                                     uncheckedThumbColor = TextMuted,
                                     uncheckedTrackColor = ClaySurfaceBright
@@ -974,7 +975,7 @@ fun StockDetailScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Check,
                                     contentDescription = null,
-                                    tint = Color(0xFF041210),
+                                    tint = tokens.accentInk,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }
@@ -1021,8 +1022,8 @@ fun StockDetailScreen(
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 36.dp)
-                        .background(ClaySurface, RoundedCornerShape(4.dp))
-                        .border(1.dp, ClayBorder, RoundedCornerShape(4.dp))
+                        .background(tokens.surfaceRecessed, RoundedCornerShape(tokens.controlRadius))
+                        .border(tokens.borderWidth, tokens.border, RoundedCornerShape(tokens.controlRadius))
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
@@ -1030,15 +1031,15 @@ fun StockDetailScreen(
                         Text(
                             text = "새 관심 폴더 이름...",
                             fontSize = 11.5.sp,
-                            color = TextMuted
+                            color = tokens.textMuted
                         )
                     }
                     BasicTextField(
                         value = newFolderInput,
                         onValueChange = { newFolderInput = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = TextPrimary, fontSize = 12.sp),
-                        cursorBrush = SolidColor(AccentGold),
+                        textStyle = TextStyle(color = tokens.textPrimary, fontSize = 12.sp),
+                        cursorBrush = SolidColor(tokens.accentSecondary),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -1049,8 +1050,8 @@ fun StockDetailScreen(
                             newFolderInput = ""
                         }
                     },
-                    shape = RoundedCornerShape(4.dp),
-                    color = AccentGold,
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    color = tokens.accent,
                     modifier = Modifier.height(36.dp)
                 ) {
                     Row(
@@ -1061,14 +1062,14 @@ fun StockDetailScreen(
                         Icon(
                             imageVector = Icons.Filled.Add,
                             contentDescription = null,
-                            tint = Color(0xFF041210),
+                            tint = tokens.accentInk,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = "폴더 추가",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF041210)
+                            color = tokens.accentInk
                         )
                     }
                 }
@@ -1077,9 +1078,9 @@ fun StockDetailScreen(
             // Open Full Group Manager
             Surface(
                 onClick = { activeSheet = DetailDrawerSheet.GROUP_MANAGER },
-                shape = RoundedCornerShape(4.dp),
-                color = ClaySurface,
-                border = BorderStroke(1.dp, ClayBorder),
+                shape = RoundedCornerShape(tokens.controlRadius),
+                color = tokens.surface,
+                border = BorderStroke(tokens.borderWidth, tokens.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
