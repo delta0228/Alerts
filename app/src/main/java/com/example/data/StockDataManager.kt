@@ -86,6 +86,8 @@ class StockDataManager(
     private var lastManualRefreshAtMs: Long = 0L
 
     private val inFlightCandleKeys = ConcurrentHashMap.newKeySet<String>()
+    private val lastTriggeredByRuleSymbol = ConcurrentHashMap<String, Long>()
+    private val lastTriggeredBarTsByRuleSymbol = ConcurrentHashMap<String, Long>()
 
     private data class CachedCandleSeries(
         val candles: List<CalculatedCandle>,
@@ -197,10 +199,10 @@ class StockDataManager(
                 AlertRule(
                     name = "관심종목 거래량 2배 폭증 알림",
                     scope = RuleScope.FAVORITES,
-                    timeframe = ChartTimeframe.M5,
+                    timeframe = ChartTimeframe.DAILY,
                     ruleType = RuleType.VOLUME_SURGE,
                     thresholdValue = 2.0,
-                    cooldownMinutes = 30
+                    cooldownMinutes = 60
                 )
             )
             sampleRules.forEach { repository.insertRule(it) }
@@ -407,6 +409,9 @@ class StockDataManager(
                 async {
                     semaphore.withPermit {
                         ensureCandlesLoaded(stock.symbol, ChartTimeframe.M5, 1, forceRefresh = forceRefresh)
+                        if (stock.isFavorite) {
+                            ensureCandlesLoaded(stock.symbol, ChartTimeframe.DAILY, 1, forceRefresh = forceRefresh)
+                        }
                     }
                 }
             }.awaitAll()
@@ -608,18 +613,28 @@ class StockDataManager(
                 val now = System.currentTimeMillis()
 
                 for (rule in activeRules) {
+                    val cooldownMs = rule.cooldownMinutes * 60_000L
                     for (stock in currentStocks) {
                         if (stock.currentPrice <= 0.0) continue
+                        val pairKey = "${rule.id}:${stock.symbol}"
+                        val lastPairTime = lastTriggeredByRuleSymbol[pairKey] ?: 0L
+                        if (cooldownMs > 0L && (now - lastPairTime) < cooldownMs) continue
+
                         val candles = getCachedCandlesOrNull(stock.symbol, rule.timeframe)
                         if (candles.isEmpty()) continue
+                        val latestBarTs = candles.last().candle.timestamp
+                        if (lastTriggeredBarTsByRuleSymbol[pairKey] == latestBarTs) continue
+
                         val alertHistory = RuleEvaluationEngine.evaluateRule(
-                            rule = rule,
+                            rule = rule.copy(lastTriggeredAt = maxOf(rule.lastTriggeredAt, lastPairTime)),
                             stock = stock,
                             calculatedCandles = candles,
                             currentTime = now
                         )
 
                         if (alertHistory != null) {
+                            lastTriggeredByRuleSymbol[pairKey] = now
+                            lastTriggeredBarTsByRuleSymbol[pairKey] = latestBarTs
                             val insertedId = repository.insertHistory(alertHistory)
                             repository.updateRuleLastTriggered(rule.id, now)
 

@@ -4,6 +4,8 @@ import com.example.model.AlertHistory
 import com.example.model.AlertRule
 import com.example.model.Candle
 import com.example.model.CalculatedCandle
+import com.example.model.ChartTimeframe
+import com.example.model.MarketType
 import com.example.model.RuleScope
 import com.example.model.RuleType
 import com.example.model.Stock
@@ -219,16 +221,30 @@ object RuleEvaluationEngine {
                 }
             }
             RuleType.VOLUME_SURGE -> {
-                val volumeMa = lastCandle?.indicators?.volumeMa20
-                if (volumeMa != null && volumeMa > 0) {
-                    val currentVol = stock.volume.toDouble()
-                    val ratio = currentVol / volumeMa
-                    if (ratio >= rule.thresholdValue) {
-                        return EvaluationResult(
-                            isTriggered = true,
-                            message = "거래량 급증: 20일 평균 대비 %.1f배 폭증 (현재: %,d주)".format(ratio, stock.volume),
-                            triggeredPrice = currentPrice
-                        )
+                if (lastCandle != null && candles.size >= 11) {
+                    // Always compare SAME-TIMEFRAME bar volume against prior completed bars' average
+                    // (never divide daily cumulative stock.volume by 5-minute bar MA20!).
+                    val baselineBars = candles.dropLast(1).takeLast(20).filter { it.candle.volume > 0L }
+                    val currentBarVol = lastCandle.candle.volume
+                    if (baselineBars.size >= 10 && currentBarVol > 0L) {
+                        val avgBarVol = baselineBars.map { it.candle.volume.toDouble() }.average()
+                        if (avgBarVol > 0.0) {
+                            val ratio = currentBarVol.toDouble() / avgBarVol
+                            if (ratio >= rule.thresholdValue) {
+                                val basisLabel = if (rule.timeframe == ChartTimeframe.DAILY) "20일 평균" else "직전 20봉 평균"
+                                val volFormatted = formatVolumeForMarket(currentBarVol, stock.market)
+                                val avgFormatted = formatVolumeForMarket(avgBarVol.toLong(), stock.market)
+                                return EvaluationResult(
+                                    isTriggered = true,
+                                    message = "거래량 급증: $basisLabel 대비 %.1f배 (현재 %s / 평균 %s)".format(
+                                        ratio,
+                                        volFormatted,
+                                        avgFormatted
+                                    ),
+                                    triggeredPrice = currentPrice
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -259,6 +275,22 @@ object RuleEvaluationEngine {
         }
 
         return EvaluationResult(isTriggered = false, message = "", triggeredPrice = currentPrice)
+    }
+
+    private fun formatVolumeForMarket(volume: Long, market: MarketType): String {
+        if (market == MarketType.CRYPTO) {
+            return when {
+                volume >= 1_000_000_000L -> "$%.2fB".format(volume / 1_000_000_000.0)
+                volume >= 1_000_000L -> "$%.1fM".format(volume / 1_000_000.0)
+                volume >= 1_000L -> "$%.1fK".format(volume / 1_000.0)
+                else -> "$%,d".format(volume)
+            }
+        }
+        return when {
+            volume >= 100_000_000L -> "%.2f억주".format(volume / 100_000_000.0)
+            volume >= 10_000L -> "%,.1f만주".format(volume / 10_000.0)
+            else -> "%,d주".format(volume)
+        }
     }
 
     private fun getMA(candle: CalculatedCandle, period: Int): Double? {

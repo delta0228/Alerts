@@ -67,6 +67,7 @@ class BackgroundAlertWorker(
                 }
             }.take(16)
 
+            val triggeredRuleIdsThisPass = mutableSetOf<Long>()
             val updatedStocks = mutableListOf<com.example.model.Stock>()
             for (stock in targetStocks) {
                 val snapshot = remote.fetchLiveQuote(stock)
@@ -84,6 +85,7 @@ class BackgroundAlertWorker(
                 val calculated = TechnicalAnalysisEngine.calculateIndicators(rawCandles)
 
                 for (rule in activeRules) {
+                    if (rule.id in triggeredRuleIdsThisPass && rule.cooldownMinutes > 0) continue
                     val triggered = RuleEvaluationEngine.evaluateRule(
                         rule = rule,
                         stock = effectiveStock,
@@ -91,6 +93,7 @@ class BackgroundAlertWorker(
                         currentTime = now
                     )
                     if (triggered != null) {
+                        triggeredRuleIdsThisPass.add(rule.id)
                         val rowId = repository.insertHistory(triggered)
                         repository.updateRuleLastTriggered(rule.id, now)
                         notifier.sendStockAlertNotification(triggered.copy(id = rowId))

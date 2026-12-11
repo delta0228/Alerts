@@ -123,4 +123,82 @@ class StockAlertEngineTest {
         val history = RuleEvaluationEngine.evaluateRule(rule, stock, candles, now)
         assertNull(history)
     }
+
+    @Test
+    fun testVolumeSurgeUsesSameTimeframeBarVolumeNotDailyCumulative() {
+        // Daily stock.volume = 17,600,000 shares, while each 5-minute candle averages ~100,000 shares.
+        // Latest 5m candle is 110,000 (1.1x) -> MUST NOT trigger a 2.0x surge alert!
+        val stock = sampleStock(currentPrice = 75000.0, prevClose = 74000.0).copy(volume = 17_600_000L)
+        val rule = AlertRule(
+            id = 2,
+            name = "5분봉 거래량 2배",
+            scope = RuleScope.SPECIFIC,
+            targetSymbol = "005930",
+            timeframe = ChartTimeframe.M5,
+            ruleType = RuleType.VOLUME_SURGE,
+            thresholdValue = 2.0
+        )
+        val normalBars = (1..25).map { i ->
+            Candle(
+                timestamp = i * 300_000L,
+                open = 74800.0,
+                high = 75100.0,
+                low = 74700.0,
+                close = 75000.0,
+                volume = if (i == 25) 110_000L else 100_000L
+            )
+        }
+        val calcNormal = TechnicalAnalysisEngine.calculateIndicators(normalBars)
+        assertNull(RuleEvaluationEngine.evaluateRule(rule, stock, calcNormal))
+
+        // Genuine 2.5x bar spike (250,000 vs 100,000 prior 20-bar avg) -> SHOULD trigger cleanly!
+        val spikeBars = normalBars.dropLast(1) + normalBars.last().copy(volume = 250_000L)
+        val calcSpike = TechnicalAnalysisEngine.calculateIndicators(spikeBars)
+        val triggered = RuleEvaluationEngine.evaluateRule(rule, stock, calcSpike)
+        assertNotNull(triggered)
+        assertTrue(triggered!!.message.contains("2.5배"))
+        assertTrue(triggered.message.contains("직전 20봉 평균"))
+    }
+
+    @Test
+    fun testCryptoVolumeFormatsAsUsdInsteadOfShares() {
+        val btc = Stock(
+            symbol = "BTC-USD",
+            name = "비트코인 (BTC)",
+            market = MarketType.CRYPTO,
+            currentPrice = 96000.0,
+            changePrice = 1200.0,
+            changeRate = 1.26,
+            openPrice = 94800.0,
+            highPrice = 96500.0,
+            lowPrice = 94500.0,
+            prevClosePrice = 94800.0,
+            volume = 26_000_000_000L,
+            tradingValue = 26_000_000_000L
+        )
+        val rule = AlertRule(
+            id = 3,
+            name = "BTC 거래량 2배",
+            scope = RuleScope.SPECIFIC,
+            targetSymbol = "BTC-USD",
+            timeframe = ChartTimeframe.DAILY,
+            ruleType = RuleType.VOLUME_SURGE,
+            thresholdValue = 2.0
+        )
+        val bars = (1..22).map { i ->
+            Candle(
+                timestamp = i * 86_400_000L,
+                open = 95000.0,
+                high = 96500.0,
+                low = 94000.0,
+                close = 96000.0,
+                volume = if (i == 22) 26_000_000_000L else 10_000_000_000L
+            )
+        }
+        val calc = TechnicalAnalysisEngine.calculateIndicators(bars)
+        val triggered = RuleEvaluationEngine.evaluateRule(rule, btc, calc)
+        assertNotNull(triggered)
+        assertTrue("Crypto volume should format in USD, not 주: ${triggered!!.message}", triggered.message.contains("$"))
+        assertTrue(!triggered.message.contains("주"))
+    }
 }
