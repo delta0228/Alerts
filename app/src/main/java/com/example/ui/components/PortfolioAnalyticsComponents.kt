@@ -65,6 +65,13 @@ import com.example.data.FavoriteGroupStore
 import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.theme.AccentGold
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import com.example.ui.theme.AppDesignTokens
 import com.example.ui.theme.GlacialFrostLine
 import com.example.ui.theme.LocalAppTokens
@@ -281,6 +288,14 @@ fun SquarifiedTreemapView(
             computeSquarifiedRects(weighted, widthPx, heightPx)
         }
 
+        // Ambitious Diagonal Cascade Wave for Treemap Tiles
+        val cascadeProgress = remember(stocks.size, sizeMetric) { Animatable(0f) }
+        LaunchedEffect(stocks.size, sizeMetric) {
+            cascadeProgress.snapTo(0f)
+            cascadeProgress.animateTo(1f, tween(durationMillis = 680, easing = KineticWhipEasing))
+        }
+        val maxDiag = (widthPx + heightPx).coerceAtLeast(1f)
+
         rects.forEach { tile ->
             val twPx = (tile.w - gapPx).coerceAtLeast(1f)
             val thPx = (tile.h - gapPx).coerceAtLeast(1f)
@@ -291,6 +306,8 @@ fun SquarifiedTreemapView(
             val isFav = tile.stock.symbol in favoriteSymbols || tile.stock.isFavorite
             val pctText = "%+.2f%%".format(tile.stock.changeRate)
             val tileCorner = if (tokens.isGlassStyle) 8.dp else 3.dp
+            val diagNorm = ((tile.x + tile.y) / maxDiag).coerceIn(0f, 1f)
+            val localP = ((cascadeProgress.value - diagNorm * 0.36f) / 0.64f).coerceIn(0f, 1f)
 
             Box(
                 modifier = Modifier
@@ -301,6 +318,12 @@ fun SquarifiedTreemapView(
                         )
                     }
                     .size(width = twDp, height = thDp)
+                    .graphicsLayer {
+                        val s = 0.86f + 0.14f * localP
+                        scaleX = s
+                        scaleY = s
+                        alpha = localP
+                    }
                     .clip(RoundedCornerShape(tileCorner))
                     .background(pal.bg)
                     .border(tokens.borderWidth, pal.border, RoundedCornerShape(tileCorner))
@@ -532,29 +555,43 @@ fun PortfolioDonutCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Slow Kinetic Orbital Revolution for outer dashed ring + △ vertex tick
+            val orbitInf = rememberInfiniteTransition(label = "DonutOrbit")
+            val orbitDeg by orbitInf.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 28000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "DonutOrbitDeg"
+            )
+
             Box(
                 modifier = Modifier.size(126.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    // Subtle Glacial Nordic outer orbital dashed hairline + 4 geometric vertex ticks
+                    // Revolving Glacial Nordic outer orbital dashed hairline + 4 geometric vertex ticks
                     val outerPad = 2.dp.toPx()
-                    drawArc(
-                        color = GlacialFrostLine.copy(alpha = 0.22f),
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = Offset(outerPad, outerPad),
-                        size = Size(size.width - outerPad * 2, size.height - outerPad * 2),
-                        style = Stroke(
-                            width = 0.75.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
+                    rotate(degrees = orbitDeg, pivot = center) {
+                        drawArc(
+                            color = GlacialFrostLine.copy(alpha = 0.24f),
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = Offset(outerPad, outerPad),
+                            size = Size(size.width - outerPad * 2, size.height - outerPad * 2),
+                            style = Stroke(
+                                width = 0.75.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
+                            )
                         )
-                    )
-                    drawGlacialTinyDelta(Offset(size.width / 2f, outerPad + 2.dp.toPx()), 2.4.dp.toPx(), GlacialFrostLine.copy(alpha = 0.65f))
-                    drawCircle(GlacialFrostLine.copy(alpha = 0.45f), 1.3.dp.toPx(), Offset(size.width / 2f, size.height - outerPad))
-                    drawCircle(GlacialFrostLine.copy(alpha = 0.45f), 1.3.dp.toPx(), Offset(outerPad, size.height / 2f))
-                    drawCircle(GlacialFrostLine.copy(alpha = 0.45f), 1.3.dp.toPx(), Offset(size.width - outerPad, size.height / 2f))
+                        drawGlacialTinyDelta(Offset(size.width / 2f, outerPad + 2.dp.toPx()), 2.5.dp.toPx(), tokens.signalUp.copy(alpha = 0.80f))
+                        drawCircle(GlacialFrostLine.copy(alpha = 0.50f), 1.4.dp.toPx(), Offset(size.width / 2f, size.height - outerPad))
+                        drawCircle(GlacialFrostLine.copy(alpha = 0.50f), 1.4.dp.toPx(), Offset(outerPad, size.height / 2f))
+                        drawCircle(GlacialFrostLine.copy(alpha = 0.50f), 1.4.dp.toPx(), Offset(size.width - outerPad, size.height / 2f))
+                    }
 
                     // Refined thin Nordic donut ring
                     val strokeW = 10.dp.toPx()

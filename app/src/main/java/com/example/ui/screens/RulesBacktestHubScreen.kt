@@ -83,6 +83,7 @@ import com.example.model.ChartTimeframe
 import com.example.model.RuleScope
 import com.example.model.RuleType
 import com.example.model.Stock
+import com.example.ui.components.ambitiousEntrance
 import com.example.ui.components.glacialCard
 import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.themedSurfaceCard
@@ -267,9 +268,11 @@ fun RulesBacktestHubScreen(
             .testTag("rules_backtest_hub_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Glacial Nordic Wide-Tracked Header (Zero decorative pass card)
+        // Glacial Nordic Wide-Tracked Header (Ambitious Entrance)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .ambitiousEntrance(order = 0),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -301,10 +304,11 @@ fun RulesBacktestHubScreen(
             }
         }
 
-        // 3-Way Glacial Hairline Segmented Tabs
+        // 3-Way Glacial Hairline Segmented Tabs (Ambitious Entrance)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .ambitiousEntrance(order = 1)
                 .glacialCard(cornerRadius = 8.dp)
                 .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -339,6 +343,7 @@ fun RulesBacktestHubScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .ambitiousEntrance(order = 2, triggerKey = selectedTab)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {

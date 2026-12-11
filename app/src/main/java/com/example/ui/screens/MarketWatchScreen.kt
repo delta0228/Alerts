@@ -73,6 +73,8 @@ import com.example.ui.components.GroupManagerSheetContent
 import com.example.ui.components.PortfolioDonutCard
 import com.example.ui.components.SquarifiedTreemapView
 import com.example.ui.components.TreemapSizeMetric
+import com.example.ui.components.ambitiousEntrance
+import com.example.ui.components.ambitiousScrollHeader
 import com.example.ui.components.glacialCard
 import com.example.ui.theme.ExpressivePaletteId
 import com.example.ui.theme.GlacialFrostLine
@@ -186,6 +188,7 @@ fun MarketWatchScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .ambitiousEntrance(order = 0)
                         .padding(horizontal = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -202,10 +205,12 @@ fun MarketWatchScreen(
                     )
                 }
 
-                // 2. Serene Architectural Live Portfolio Delta & Index Horizon Strip (Zero fake poster)
+                // 2. Serene Architectural Live Portfolio Delta & Index Horizon Strip (Ambitious Scroll Parallax)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .ambitiousEntrance(order = 1)
+                        .ambitiousScrollHeader(scrollState)
                         .padding(horizontal = 2.dp, vertical = 2.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -262,7 +267,11 @@ fun MarketWatchScreen(
                 }
 
                 // 3. Drawing-Animated Group (Folder) Selector Bar
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .ambitiousEntrance(order = 2)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -467,10 +476,11 @@ fun MarketWatchScreen(
                     }
                 }
 
-                // 4. Glacial Nordic Squarified Treemap (Immediately visible above the fold)
+                // 4. Glacial Nordic Squarified Treemap (Ambitious Staggered Depth Entrance)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .ambitiousEntrance(order = 3)
                         .glacialCard(cornerRadius = 8.dp)
                         .padding(11.dp),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -527,7 +537,8 @@ fun MarketWatchScreen(
                         extraInfoOpen = !extraInfoOpen
                         if (extraInfoOpen) extraInfoAnimKey++
                     },
-                    onSelectStock = onSelectStock
+                    onSelectStock = onSelectStock,
+                    modifier = Modifier.ambitiousEntrance(order = 4)
                 )
 
                 // 6. Drawing-Animated Extra Info: Return % History (일/주/월/년 · 그룹별/종목별)

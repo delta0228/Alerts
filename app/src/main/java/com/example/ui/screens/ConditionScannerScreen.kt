@@ -73,6 +73,7 @@ import com.example.model.RuleType
 import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.components.DrawingBranchConnector
+import com.example.ui.components.ambitiousEntrance
 import com.example.ui.components.glacialCard
 import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.themedSurfaceCard
@@ -260,9 +261,11 @@ fun ConditionScannerScreen(
             .testTag("condition_scanner_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Glacial Nordic Wide-Tracked Header
+        // Glacial Nordic Wide-Tracked Header (Ambitious Entrance)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .ambitiousEntrance(order = 0),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom
         ) {
@@ -300,8 +303,12 @@ fun ConditionScannerScreen(
             }
         }
 
-        // Drawing-Animated Condition Checklist Trigger Button (Glacial Basalt Hairline)
-        Column(modifier = Modifier.fillMaxWidth()) {
+        // Drawing-Animated Condition Checklist Trigger Button (Ambitious Entrance)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .ambitiousEntrance(order = 1)
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -733,6 +740,7 @@ fun ConditionScannerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .ambitiousEntrance(order = 2)
                     .glacialCard(cornerRadius = 10.dp)
                     .testTag("condition_matched_stock_list"),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 90.dp)
