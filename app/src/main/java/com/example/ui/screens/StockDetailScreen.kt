@@ -97,6 +97,8 @@ import com.example.ui.components.GrowwAiLongShortSheetContent
 import com.example.ui.components.GrowwTechnicalsOverviewTab
 import com.example.ui.components.QuickOrderBottomSheet
 import com.example.ui.components.clayRecessed
+import com.example.ui.components.luminousGlassCard
+import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.AccentGold
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
@@ -246,11 +248,12 @@ fun StockDetailScreen(
     val deltaStr = if (stock.currentPrice <= 0.0) "" else formatAssetDelta(stock.changePrice, stock.changeRate, stock.market)
     val deltaColor = if (stock.isRising) NeonGreen else if (stock.isFalling) NeonRed else TextSecondary
 
-    Box(modifier = Modifier.fillMaxSize().background(ClayCanvas)) {
+    val pal = LocalExpressivePalette.current
+    Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
         Scaffold(
-            containerColor = ClayCanvas,
+            containerColor = Color.Transparent,
             topBar = {
-                Column(modifier = Modifier.background(ClayCanvas)) {
+                Column(modifier = Modifier.background(pal.bgVoid.copy(alpha = 0.72f))) {
                     TopAppBar(
                         title = {
                             Row(
@@ -319,8 +322,8 @@ fun StockDetailScreen(
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = ClayCanvas,
-                            titleContentColor = TextPrimary
+                            containerColor = Color.Transparent,
+                            titleContentColor = pal.textMain
                         )
                     )
 
@@ -328,7 +331,7 @@ fun StockDetailScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(ClayCanvas)
+                            .background(Color.Transparent)
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Row(
@@ -489,91 +492,12 @@ fun StockDetailScreen(
                     HorizontalDivider(thickness = 1.dp, color = ClayBorder)
                 }
             },
-            bottomBar = {
-                // Sharp Architectural 4-Action Chart Footer Bar (sits cleanly above single Gemini Dock)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(ClayCanvasDeep)
-                ) {
-                    HorizontalDivider(thickness = 1.dp, color = ClayBorder)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ExecutionDockButton(
-                            label = "추가정보%",
-                            icon = Icons.Filled.ShowChart,
-                            selected = activeSheet == DetailDrawerSheet.RETURN_HISTORY,
-                            onClick = { activeSheet = DetailDrawerSheet.RETURN_HISTORY },
-                            modifier = Modifier.testTag("cta_return_history_btn")
-                        )
-
-                        ExecutionDockButton(
-                            label = "지표",
-                            icon = Icons.Filled.Analytics,
-                            selected = activeSheet == DetailDrawerSheet.TECHNICALS,
-                            onClick = { activeSheet = DetailDrawerSheet.TECHNICALS },
-                            modifier = Modifier.testTag("cta_open_technicals_btn")
-                        )
-
-                        // Primary Surgical Order Teal Execution Trigger
-                        Surface(
-                            onClick = { activeSheet = DetailDrawerSheet.AI_LONG_SHORT },
-                            shape = RoundedCornerShape(4.dp),
-                            color = BrandPrimary,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp)
-                                .testTag("cta_open_ai_sheet_btn")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Tune,
-                                    contentDescription = null,
-                                    tint = Color(0xFF041210),
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "롱/숏 전략",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF041210),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
-                        ExecutionDockButton(
-                            label = "백테스트",
-                            icon = Icons.Filled.AutoGraph,
-                            selected = false,
-                            accentTint = NeonCyan,
-                            onClick = {
-                                if (activeRec != null) {
-                                    onApplyLongShortToBacktest(activeRec)
-                                } else {
-                                    onOpenBacktest(stock, TradeSide.LONG)
-                                }
-                            },
-                            modifier = Modifier.testTag("cta_long_backtest_btn")
-                        )
-                    }
-                }
-            }
+            bottomBar = {}
         ) { innerPadding ->
             Column(
                 modifier = modifier
                     .fillMaxSize()
-                    .background(ClayCanvas)
+                    .background(Color.Transparent)
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
                     .testTag("stock_detail_screen")
@@ -750,7 +674,77 @@ fun StockDetailScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                // 4. V3 Luminous Glass Chart Action Row (inline above floating dock)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .luminousGlassCard(cornerRadius = 20.dp)
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ExecutionDockButton(
+                        label = "추가정보%",
+                        icon = Icons.Filled.ShowChart,
+                        selected = activeSheet == DetailDrawerSheet.RETURN_HISTORY,
+                        onClick = { activeSheet = DetailDrawerSheet.RETURN_HISTORY },
+                        modifier = Modifier.testTag("cta_return_history_btn")
+                    )
+                    ExecutionDockButton(
+                        label = "지표",
+                        icon = Icons.Filled.Analytics,
+                        selected = activeSheet == DetailDrawerSheet.TECHNICALS,
+                        onClick = { activeSheet = DetailDrawerSheet.TECHNICALS },
+                        modifier = Modifier.testTag("cta_open_technicals_btn")
+                    )
+                    Surface(
+                        onClick = { activeSheet = DetailDrawerSheet.AI_LONG_SHORT },
+                        shape = RoundedCornerShape(12.dp),
+                        color = pal.accentPrimary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                            .testTag("cta_open_ai_sheet_btn")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Tune,
+                                contentDescription = null,
+                                tint = pal.accentPrimaryInk,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "롱/숏 전략",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = pal.accentPrimaryInk,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    ExecutionDockButton(
+                        label = "백테스트",
+                        icon = Icons.Filled.AutoGraph,
+                        selected = false,
+                        accentTint = pal.accentSecondary,
+                        onClick = {
+                            if (activeRec != null) {
+                                onApplyLongShortToBacktest(activeRec)
+                            } else {
+                                onOpenBacktest(stock, TradeSide.LONG)
+                            }
+                        },
+                        modifier = Modifier.testTag("cta_long_backtest_btn")
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(96.dp))
             }
         }
 

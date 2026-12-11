@@ -27,6 +27,9 @@ import com.example.model.ChartTimeframe
 import com.example.model.MarketIndex
 import com.example.model.MarketSyncStatus
 import com.example.model.RuleType
+import android.content.Context
+import com.example.ui.theme.ExpressivePaletteId
+import com.example.ui.theme.SpatialMaterialMode
 import com.example.model.Stock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -72,6 +75,37 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     val dataManager = StockDataManager(application, repository)
     private val modularStrategyStore = ModularStrategyStore(application)
     private val favoriteGroupStore = FavoriteGroupStore(application)
+    private val v3Prefs = application.getSharedPreferences("stocky_v3_prefs", Context.MODE_PRIVATE)
+
+    private val _expressivePalette = MutableStateFlow(
+        runCatching {
+            ExpressivePaletteId.valueOf(
+                v3Prefs.getString("palette_id", ExpressivePaletteId.ACID_COBALT.name)
+                    ?: ExpressivePaletteId.ACID_COBALT.name
+            )
+        }.getOrDefault(ExpressivePaletteId.ACID_COBALT)
+    )
+    val expressivePalette: StateFlow<ExpressivePaletteId> = _expressivePalette.asStateFlow()
+
+    private val _spatialMaterial = MutableStateFlow(
+        runCatching {
+            SpatialMaterialMode.valueOf(
+                v3Prefs.getString("material_mode", SpatialMaterialMode.GLASS.name)
+                    ?: SpatialMaterialMode.GLASS.name
+            )
+        }.getOrDefault(SpatialMaterialMode.GLASS)
+    )
+    val spatialMaterial: StateFlow<SpatialMaterialMode> = _spatialMaterial.asStateFlow()
+
+    fun setExpressivePalette(palette: ExpressivePaletteId) {
+        _expressivePalette.value = palette
+        v3Prefs.edit().putString("palette_id", palette.name).apply()
+    }
+
+    fun setSpatialMaterial(material: SpatialMaterialMode) {
+        _spatialMaterial.value = material
+        v3Prefs.edit().putString("material_mode", material.name).apply()
+    }
 
     val stocks: StateFlow<List<Stock>> = dataManager.stocks
     val marketIndices: StateFlow<List<MarketIndex>> = dataManager.marketIndices

@@ -26,7 +26,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,8 +37,8 @@ import com.example.engine.ModuleSourceTag
 import com.example.model.RuleType
 import com.example.ui.Screen
 import com.example.ui.StockAlertViewModel
-import com.example.ui.components.ClayCanvasBox
 import com.example.ui.components.DrawingHubOverlay
+import com.example.ui.components.LuminousMeshBackground
 import com.example.ui.components.MinimalBottomCommandDock
 import com.example.ui.components.QuickAlertBanner
 import com.example.ui.screens.ArchitectureDocsDialog
@@ -46,7 +48,6 @@ import com.example.ui.screens.MarketWatchScreen
 import com.example.ui.screens.RuleBuilderScreen
 import com.example.ui.screens.RulesBacktestHubScreen
 import com.example.ui.screens.StockDetailScreen
-import com.example.ui.theme.ClayCanvas
 import com.example.ui.theme.MyApplicationTheme
 
 class MainActivity : ComponentActivity() {
@@ -62,7 +63,8 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            MyApplicationTheme(darkTheme = true) {
+            val paletteId by viewModel.expressivePalette.collectAsStateWithLifecycle()
+            MyApplicationTheme(darkTheme = true, paletteId = paletteId) {
                 StockAlertApp(viewModel = viewModel)
             }
         }
@@ -108,6 +110,8 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val longShortState by viewModel.longShortState.collectAsStateWithLifecycle()
     val favoriteGroups by viewModel.favoriteGroups.collectAsStateWithLifecycle()
     val selectedGroupId by viewModel.selectedGroupId.collectAsStateWithLifecycle()
+    val expressivePalette by viewModel.expressivePalette.collectAsStateWithLifecycle()
+    val spatialMaterial by viewModel.spatialMaterial.collectAsStateWithLifecycle()
 
     if (currentScreen !is Screen.MarketWatch) {
         BackHandler {
@@ -136,34 +140,25 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
         is Screen.RuleBuilder -> "alerts"
     }
 
-    ClayCanvasBox(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = ClayCanvas,
-            bottomBar = {
-                if (showBottomBar) {
-                    MinimalBottomCommandDock(
-                        isHubExpanded = isHubExpanded,
-                        unreadCount = unreadCount,
-                        refreshCooldownSeconds = refreshCooldownSeconds,
-                        onToggleHub = { isHubExpanded = !isHubExpanded }
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxSize()
-        ) { innerPadding ->
-            Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                AnimatedContent(
-                    targetState = currentScreen,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "ScreenTransition"
-                ) { screen ->
-                    when (screen) {
-                        is Screen.MarketWatch -> {
-                            MarketWatchScreen(
-                                stocks = stocks,
-                                favoriteGroups = favoriteGroups,
-                                selectedGroupId = selectedGroupId,
-                                onSelectGroup = { viewModel.selectGroup(it) },
+    LuminousMeshBackground(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            AnimatedContent(
+                targetState = currentScreen,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "ScreenTransition",
+                modifier = Modifier.fillMaxSize()
+            ) { screen ->
+                when (screen) {
+                    is Screen.MarketWatch -> {
+                        MarketWatchScreen(
+                            stocks = stocks,
+                            favoriteGroups = favoriteGroups,
+                            selectedGroupId = selectedGroupId,
+                            selectedPalette = expressivePalette,
+                            spatialMaterial = spatialMaterial,
+                            onSelectPalette = { viewModel.setExpressivePalette(it) },
+                            onSelectMaterial = { viewModel.setSpatialMaterial(it) },
+                            onSelectGroup = { viewModel.selectGroup(it) },
                                 onCreateGroup = { viewModel.createGroup(it) },
                                 onRenameGroup = { id, name -> viewModel.renameGroup(id, name) },
                                 onCycleGroupColor = { viewModel.cycleGroupColor(it) },
@@ -356,10 +351,12 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                     }
                 }
 
-                // Unified Gemini Drawing-Animation Navigation Hub + 30s Cooldown Refresh
+                // Unified V3 Luminous Gemini Drawing-Animation Navigation Hub + Palette + 30s Cooldown Refresh
                 DrawingHubOverlay(
                     visible = isHubExpanded && showBottomBar,
                     activeRouteKey = activeRouteKey,
+                    selectedPalette = expressivePalette,
+                    onSelectPalette = { viewModel.setExpressivePalette(it) },
                     unreadCount = unreadCount,
                     activeRuleCount = activeRuleCount,
                     stockCount = stocks.size,
@@ -384,6 +381,30 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                     }
                 )
 
+                // Floating Luminous Glass Pill Bottom Dock (Chrome-Only Glassmorphism)
+                if (showBottomBar) {
+                    MinimalBottomCommandDock(
+                        activeRouteKey = activeRouteKey,
+                        isHubExpanded = isHubExpanded,
+                        unreadCount = unreadCount,
+                        refreshCooldownSeconds = refreshCooldownSeconds,
+                        onSelectMarket = {
+                            isHubExpanded = false
+                            viewModel.navigateTo(Screen.MarketWatch)
+                        },
+                        onSelectScanner = {
+                            isHubExpanded = false
+                            viewModel.navigateTo(Screen.ConditionScanner)
+                        },
+                        onSelectAlertsHub = {
+                            isHubExpanded = false
+                            viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 0))
+                        },
+                        onToggleHub = { isHubExpanded = !isHubExpanded },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+
                 QuickAlertBanner(
                     alert = latestAlert,
                     onDismiss = { viewModel.dismissBanner() },
@@ -400,7 +421,6 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                 if (showDocs) {
                     ArchitectureDocsDialog(onDismiss = { viewModel.closeArchitectureDocs() })
                 }
-            }
         }
     }
 }

@@ -65,6 +65,7 @@ import com.example.data.FavoriteGroupStore
 import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.theme.AccentGold
+import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
 import com.example.ui.theme.ClayCanvas
@@ -426,23 +427,29 @@ fun PortfolioDonutCard(
     onSelectStock: (Stock) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val pal = LocalExpressivePalette.current
     val sweepAnim = remember { Animatable(0f) }
     LaunchedEffect(title, stocks.size) {
         sweepAnim.snapTo(0f)
         sweepAnim.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
     }
 
-    val palette = remember {
-        FavoriteGroupStore.GROUP_COLOR_PALETTE.map { Color(it) }
+    val palette = remember(pal.id) {
+        listOf(
+            pal.accentPrimary,
+            pal.accentSecondary,
+            Color(0xFFEAB308),
+            Color(0xFFA5B4FC),
+            Color(0xFFFF4D6D),
+            Color(0xFF00F5D4)
+        )
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(ClaySurface)
-            .border(1.dp, ClayBorder, RoundedCornerShape(8.dp))
-            .padding(12.dp),
+            .luminousGlassCard(cornerRadius = 24.dp)
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
@@ -455,31 +462,31 @@ fun PortfolioDonutCard(
                     text = "PORTFOLIO DONUT",
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    color = BrandPrimary
+                    letterSpacing = 1.0.sp,
+                    color = pal.accentPrimary
                 )
                 Text(
                     text = title,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = pal.textMain,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Surface(
                 onClick = onToggleExtraInfo,
-                shape = RoundedCornerShape(6.dp),
-                color = if (isExtraInfoOpen) BrandPrimary else ClayMint,
-                border = BorderStroke(1.dp, BrandPrimary),
+                shape = RoundedCornerShape(14.dp),
+                color = if (isExtraInfoOpen) pal.accentPrimary else pal.accentPrimary.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, pal.accentPrimary),
                 modifier = Modifier.testTag("toggle_extra_info_btn")
             ) {
                 Text(
                     text = if (isExtraInfoOpen) "추가정보 닫기" else "추가정보 · % 히스토리",
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (isExtraInfoOpen) PriceBadgeInk else BrandPrimary,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    color = if (isExtraInfoOpen) pal.accentPrimaryInk else pal.accentPrimary,
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 )
             }
         }
@@ -715,16 +722,15 @@ fun AssetReturnHistoryCard(
         curveProgress.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
     }
 
+    val pal = LocalExpressivePalette.current
     val lastCum = series.lastOrNull()?.cumulativePct ?: 0.0
-    val lineCol = if (lastCum >= 0.0) NeonGreen else NeonRed
+    val lineCol = if (lastCum >= 0.0) pal.positive else pal.negative
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF0B1010))
-            .border(1.dp, BrandPrimary.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-            .padding(12.dp)
+            .luminousGlassCard(cornerRadius = 24.dp, highlightBorder = true)
+            .padding(14.dp)
             .testTag("asset_return_history_card"),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {

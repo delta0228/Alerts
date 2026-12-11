@@ -49,16 +49,43 @@ val ClayShapes = Shapes(
 fun MyApplicationTheme(
     darkTheme: Boolean = true,
     dynamicColor: Boolean = false,
+    paletteId: ExpressivePaletteId = ExpressivePaletteId.ACID_COBALT,
     content: @Composable () -> Unit
 ) {
+    val palette = rememberAnimatedExpressivePalette(paletteId)
+    val dynamicColorScheme = darkColorScheme(
+        primary = palette.accentPrimary,
+        onPrimary = palette.accentPrimaryInk,
+        primaryContainer = palette.surfaceGlassSolid,
+        onPrimaryContainer = palette.accentPrimary,
+        secondary = palette.accentSecondary,
+        onSecondary = Color.White,
+        secondaryContainer = palette.surfaceGlassSolid,
+        onSecondaryContainer = palette.accentPrimary,
+        tertiary = NeonAmber,
+        onTertiary = Color(0xFF1A1405),
+        background = palette.bgVoid,
+        onBackground = palette.textMain,
+        surface = palette.surfaceGlassSolid,
+        onSurface = palette.textMain,
+        surfaceVariant = palette.surfaceGlassSolid,
+        onSurfaceVariant = palette.textSub,
+        outline = palette.borderLuminous,
+        outlineVariant = palette.borderSubtle,
+        error = palette.negative,
+        onError = Color.White
+    )
     val baseDensity = LocalDensity.current
     val compactDensity = Density(
         density = baseDensity.density,
-        fontScale = baseDensity.fontScale * 0.90f
+        fontScale = baseDensity.fontScale * 0.92f
     )
-    CompositionLocalProvider(LocalDensity provides compactDensity) {
+    CompositionLocalProvider(
+        LocalDensity provides compactDensity,
+        LocalExpressivePalette provides palette
+    ) {
         MaterialTheme(
-            colorScheme = GrowwObsidianColorScheme,
+            colorScheme = dynamicColorScheme,
             typography = Typography,
             shapes = ClayShapes,
             content = content

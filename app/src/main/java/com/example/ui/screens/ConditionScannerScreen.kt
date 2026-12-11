@@ -73,6 +73,10 @@ import com.example.model.RuleType
 import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.components.DrawingBranchConnector
+import com.example.ui.components.KineticHeroHeader
+import com.example.ui.components.luminousGlassCard
+import com.example.ui.components.specularSheenOverlay
+import com.example.ui.theme.LocalExpressivePalette
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
 import com.example.ui.theme.ClayCanvas
@@ -240,67 +244,46 @@ fun ConditionScannerScreen(
         }
     }
 
+    val pal = LocalExpressivePalette.current
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scrollOffsetApprox = listState.firstVisibleItemIndex * 90 + listState.firstVisibleItemScrollOffset
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(ClayCanvas)
+            .background(Color.Transparent)
             .statusBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag("condition_scanner_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "조건식 종목 리스트",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-                Text(
-                    text = "체크한 AND 조건을 모두 만족하는 종목만 표시합니다.",
-                    fontSize = 11.sp,
-                    color = TextSecondary
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = ClayMint,
-                border = BorderStroke(1.dp, BrandPrimary.copy(alpha = 0.4f))
-            ) {
-                Text(
-                    text = "ON-DEVICE",
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BrandPrimary,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                )
-            }
-        }
+        // V3 Kinetic Typography Hero Header (reacts to scroll)
+        KineticHeroHeader(
+            badgeText = "ISSUE 09 // KINETIC SCANNER",
+            topLine = "조건의",
+            italicAccentLine = "움직이는 리듬",
+            rightTopLabel = "MATCHED",
+            rightBottomValue = "${matchedEntries.size} 종목 · AND",
+            scrollOffsetPx = scrollOffsetApprox
+        )
 
-        // Drawing-Animated Condition Checklist Trigger Button
+        // Drawing-Animated Condition Checklist Trigger Button (Luminous Glass + Sheen)
         Column(modifier = Modifier.fillMaxWidth()) {
-            Surface(
-                onClick = {
-                    checklistOpen = !checklistOpen
-                    if (checklistOpen) checklistAnimKey++ else addFormOpen = false
-                },
-                shape = RoundedCornerShape(7.dp),
-                color = ClaySurface,
-                border = BorderStroke(1.dp, if (checklistOpen) BrandPrimary else ClayBorder),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .luminousGlassCard(cornerRadius = 22.dp, highlightBorder = checklistOpen)
+                    .specularSheenOverlay(durationMillis = 5200)
+                    .clickable {
+                        checklistOpen = !checklistOpen
+                        if (checklistOpen) checklistAnimKey++ else addFormOpen = false
+                    }
                     .testTag("condition_checklist_toggle_btn")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -311,8 +294,8 @@ fun ConditionScannerScreen(
                         ) {
                             Text(
                                 text = "조건식 체크리스트",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Black,
                                 color = TextPrimary
                             )
                             Surface(
@@ -716,13 +699,13 @@ fun ConditionScannerScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(ClaySurface)
-                    .border(1.dp, ClayBorder, RoundedCornerShape(8.dp)),
-                contentPadding = PaddingValues(vertical = 2.dp)
+                    .luminousGlassCard(cornerRadius = 24.dp)
+                    .testTag("condition_matched_stock_list"),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)
             ) {
                 items(matchedEntries, key = { it.first.symbol }) { (stock, metSummary) ->
                     val isUp = stock.changeRate >= 0.0

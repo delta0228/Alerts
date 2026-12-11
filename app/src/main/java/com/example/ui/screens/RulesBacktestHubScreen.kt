@@ -83,6 +83,10 @@ import com.example.model.ChartTimeframe
 import com.example.model.RuleScope
 import com.example.model.RuleType
 import com.example.model.Stock
+import com.example.ui.components.HolographicTiltPassCard
+import com.example.ui.components.luminousGlassCard
+import com.example.ui.theme.LocalExpressivePalette
+import com.example.ui.theme.TelemetryMonoMicro
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
 import com.example.ui.theme.ClayCanvas
@@ -246,19 +250,20 @@ fun RulesBacktestHubScreen(
         }
     }
 
+    val pal = LocalExpressivePalette.current
     val unreadCount = histories.count { !it.isRead }
     val enabledRuleCount = rules.count { it.isEnabled }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(ClayCanvas)
+            .background(Color.Transparent)
             .statusBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag("rules_backtest_hub_screen"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Header
+        // V3 Header + Luminous Badge
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -266,39 +271,37 @@ fun RulesBacktestHubScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "알림 · 규칙 생성 & 백테스트",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    text = "STRATEGY · QUANT PASS",
+                    style = TelemetryMonoMicro.copy(fontSize = 9.5.sp),
+                    color = pal.accentPrimary
                 )
                 Text(
-                    text = "에이전트 프롬프트 규칙 생성 및 다중 조합 백테스트",
-                    fontSize = 11.sp,
-                    color = TextSecondary
+                    text = "알림 · 규칙 & 조합 백테스트",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Black,
+                    color = pal.textMain
                 )
             }
             Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = ClayMint
+                shape = CircleShape,
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, pal.accentPrimary)
             ) {
                 Text(
-                    text = "활성 $enabledRuleCount · 미확인 $unreadCount",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BrandPrimary,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    text = "활성 $enabledRuleCount · ${unreadCount}건",
+                    style = TelemetryMonoMicro.copy(fontSize = 9.5.sp, letterSpacing = 0.2.sp),
+                    color = pal.accentPrimary,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                 )
             }
         }
 
-        // 3-Way Segmented Tabs
+        // 3-Way Luminous Pill Segmented Tabs
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(7.dp))
-                .background(ClaySurface)
-                .border(1.dp, ClayBorder, RoundedCornerShape(7.dp))
-                .padding(3.dp),
+                .luminousGlassCard(cornerRadius = 18.dp)
+                .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             listOf(
@@ -310,8 +313,8 @@ fun RulesBacktestHubScreen(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(if (active) BrandPrimary else Color.Transparent)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (active) pal.accentPrimary else Color.Transparent)
                         .clickable { selectedTab = idx }
                         .padding(vertical = 8.dp)
                         .testTag("rules_hub_tab_$idx"),
@@ -321,7 +324,7 @@ fun RulesBacktestHubScreen(
                         text = title,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (active) PriceBadgeInk else TextSecondary
+                        color = if (active) pal.accentPrimaryInk else pal.textSub
                     )
                 }
             }
@@ -332,8 +335,17 @@ fun RulesBacktestHubScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Interactive 3D-Tilt Holographic Quant Pass Card (benchmarked from Screen 3)
+            HolographicTiltPassCard(
+                badgeTag = "HOLOGRAPHIC QUANT KEY",
+                serialText = "NO. %05d".format(428 + rules.size),
+                titleSerif = "Luminous Strategy",
+                subtitleMono = "카드를 드래그해 3D 홀로그램 반사 확인",
+                leftFoot = "ACTIVE $enabledRuleCount RULES · ON-DEVICE",
+                rightFoot = "3D · AGENT · COMBO"
+            )
             when (selectedTab) {
                 // TAB 0: Agent Rule Creation + Saved Rules List
                 0 -> {
@@ -1044,7 +1056,7 @@ fun RulesBacktestHubScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(96.dp))
         }
     }
 }
