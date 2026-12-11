@@ -75,6 +75,8 @@ import com.example.ui.components.KineticHeroHeader
 import com.example.ui.components.PortfolioDonutCard
 import com.example.ui.components.SquarifiedTreemapView
 import com.example.ui.components.TreemapSizeMetric
+import com.example.ui.components.ambitiousEntrance
+import com.example.ui.components.ambitiousScrollHeader
 import com.example.ui.components.luminousGlassCard
 import com.example.ui.theme.ExpressivePaletteId
 import com.example.ui.theme.KineticDisplaySans
@@ -189,9 +191,11 @@ fun MarketWatchScreen(
                     .testTag("market_watch_screen"),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1. Expressive Top Bar: Glowing Pulse Dot + STOCKY + 3-Palette Luminous Swatch Switcher
+                // 1. Expressive Top Bar (Ambitious Entrance)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .ambitiousEntrance(order = 0),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -220,10 +224,12 @@ fun MarketWatchScreen(
                     )
                 }
 
-                // 2. Extreme Scale Contrast Live Portfolio & Index Hero (100% real market data, zero filler widget)
+                // 2. Extreme Scale Contrast Live Portfolio & Index Hero (Ambitious Scroll Parallax)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .ambitiousEntrance(order = 1)
+                        .ambitiousScrollHeader(scrollState)
                         .padding(vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
@@ -279,7 +285,11 @@ fun MarketWatchScreen(
                 }
 
                 // 5. Drawing-Animated Group (Folder) Selector Bar
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .ambitiousEntrance(order = 2)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -486,10 +496,11 @@ fun MarketWatchScreen(
                     }
                 }
 
-                // 6. Treemap Area Controls + Squarified Treemap inside Luminous Glass Card
+                // 6. Treemap Area Controls + Squarified Treemap (Ambitious Depth Entrance)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .ambitiousEntrance(order = 3)
                         .luminousGlassCard(cornerRadius = 24.dp)
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -537,7 +548,7 @@ fun MarketWatchScreen(
                     )
                 }
 
-                // 7. Donut Portfolio Card (with '추가정보' trigger)
+                // 7. Donut Portfolio Card (Ambitious Entrance)
                 PortfolioDonutCard(
                     title = if (activeGroup != null) "${activeGroup.name} 포트폴리오 비중" else "전체 포트폴리오 비중",
                     stocks = displayedStocks,
@@ -546,7 +557,8 @@ fun MarketWatchScreen(
                         extraInfoOpen = !extraInfoOpen
                         if (extraInfoOpen) extraInfoAnimKey++
                     },
-                    onSelectStock = onSelectStock
+                    onSelectStock = onSelectStock,
+                    modifier = Modifier.ambitiousEntrance(order = 4)
                 )
 
                 // 8. Drawing-Animated Extra Info: Asset Return % History (일/주/월/년 · 그룹별/종목별)

@@ -83,6 +83,7 @@ import com.example.model.ChartTimeframe
 import com.example.model.RuleScope
 import com.example.model.RuleType
 import com.example.model.Stock
+import com.example.ui.components.ambitiousEntrance
 import com.example.ui.components.luminousGlassCard
 import com.example.ui.components.specularSheenOverlay
 import com.example.ui.theme.LocalExpressivePalette
@@ -334,6 +335,7 @@ fun RulesBacktestHubScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .ambitiousEntrance(order = 1, triggerKey = selectedTab)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

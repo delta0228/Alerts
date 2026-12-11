@@ -74,6 +74,7 @@ import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.components.DrawingBranchConnector
 import com.example.ui.components.KineticHeroHeader
+import com.example.ui.components.ambitiousEntrance
 import com.example.ui.components.luminousGlassCard
 import com.example.ui.components.specularSheenOverlay
 import com.example.ui.theme.LocalAppTokens
@@ -269,8 +270,12 @@ fun ConditionScannerScreen(
             scrollOffsetPx = scrollOffsetApprox
         )
 
-        // Drawing-Animated Condition Checklist Trigger Button (Luminous Glass + Sheen)
-        Column(modifier = Modifier.fillMaxWidth()) {
+        // Drawing-Animated Condition Checklist Trigger Button (Ambitious Entrance)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .ambitiousEntrance(order = 1)
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -703,6 +708,7 @@ fun ConditionScannerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .ambitiousEntrance(order = 2)
                     .luminousGlassCard(cornerRadius = 24.dp)
                     .testTag("condition_matched_stock_list"),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)

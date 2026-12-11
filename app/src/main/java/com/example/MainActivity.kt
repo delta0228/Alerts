@@ -38,9 +38,11 @@ import com.example.model.RuleType
 import com.example.ui.Screen
 import com.example.ui.StockAlertViewModel
 import com.example.ui.components.DrawingHubOverlay
+import com.example.ui.components.KineticArtTransitionOverlay
 import com.example.ui.components.LuminousMeshBackground
 import com.example.ui.components.MinimalBottomCommandDock
 import com.example.ui.components.QuickAlertBanner
+import com.example.ui.components.kineticArtPageTransform
 import com.example.ui.screens.ArchitectureDocsDialog
 import com.example.ui.screens.BacktestScreen
 import com.example.ui.screens.ConditionScannerScreen
@@ -140,12 +142,27 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
         is Screen.RuleBuilder -> "alerts"
     }
 
+    fun screenOrder(s: Screen): Int = when (s) {
+        is Screen.MarketWatch -> 0
+        is Screen.ConditionScanner -> 1
+        is Screen.AlertHistoryList, is Screen.RulesList, is Screen.Backtest -> 2
+        is Screen.StockDetail -> 3
+        is Screen.RuleBuilder -> 4
+    }
+    var previousOrder by remember { mutableStateOf(0) }
+    val currentOrder = screenOrder(currentScreen)
+    val navDirection = remember(currentScreen) {
+        val dir = if (currentOrder >= previousOrder) 1 else -1
+        previousOrder = currentOrder
+        dir
+    }
+
     LuminousMeshBackground(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = currentScreen,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "ScreenTransition",
+                transitionSpec = { kineticArtPageTransform(direction = navDirection) },
+                label = "KineticArtScreenTransition",
                 modifier = Modifier.fillMaxSize()
             ) { screen ->
                 when (screen) {
@@ -350,6 +367,12 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                         }
                     }
                 }
+
+                // Kinetic Art Geometric Sweep Veil on Page-to-Page Transitions
+                KineticArtTransitionOverlay(
+                    transitionKey = currentScreen,
+                    direction = navDirection
+                )
 
                 // Unified V3 Luminous Gemini Drawing-Animation Navigation Hub + Palette + 30s Cooldown Refresh
                 DrawingHubOverlay(

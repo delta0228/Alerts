@@ -45,6 +45,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -136,6 +138,45 @@ fun LuminousMeshBackground(
                 radius = w * 0.58f,
                 center = c3
             )
+
+            // Kinetic Orbital Light Arcs + 24 Floating Luminous Motes synced to active palette
+            val deg = (phase / (2.0 * PI).toFloat()) * 360f
+            val orbitCenter = Offset(w * 0.5f, h * 0.28f)
+            rotate(degrees = deg * 0.5f, pivot = orbitCenter) {
+                drawArc(
+                    color = pal.accentPrimary.copy(alpha = 0.14f),
+                    startAngle = 0f,
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    topLeft = Offset(orbitCenter.x - w * 0.42f, orbitCenter.y - w * 0.42f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.84f, w * 0.84f),
+                    style = Stroke(width = 0.9.dp.toPx())
+                )
+            }
+            rotate(degrees = -deg * 0.35f, pivot = orbitCenter) {
+                drawArc(
+                    color = pal.accentSecondary.copy(alpha = 0.16f),
+                    startAngle = 180f,
+                    sweepAngle = 95f,
+                    useCenter = false,
+                    topLeft = Offset(orbitCenter.x - w * 0.32f, orbitCenter.y - w * 0.32f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.64f, w * 0.64f),
+                    style = Stroke(width = 0.8.dp.toPx())
+                )
+            }
+            for (i in 0 until 24) {
+                val sx = ((i * 43 + 17) % 100) / 100f
+                val sy = ((i * 71 + 11) % 100) / 100f
+                val px = ((sx * w + sin(phase + i * 0.7f) * 18f) % w + w) % w
+                val py = ((sy * h - (phase / (2.0 * PI).toFloat()) * h * (0.25f + (i % 3) * 0.15f)) % h + h) % h
+                val twinkle = 0.45f + 0.55f * sin(phase * 2f + i)
+                val col = if (i % 2 == 0) pal.accentPrimary else pal.accentSecondary
+                drawCircle(
+                    color = col.copy(alpha = 0.24f * twinkle),
+                    radius = (0.9f + (i % 3) * 0.45f).dp.toPx(),
+                    center = Offset(px, py)
+                )
+            }
         }
 
         content()

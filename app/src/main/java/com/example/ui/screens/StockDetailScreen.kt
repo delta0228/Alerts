@@ -96,6 +96,7 @@ import com.example.ui.components.GroupManagerSheetContent
 import com.example.ui.components.GrowwAiLongShortSheetContent
 import com.example.ui.components.GrowwTechnicalsOverviewTab
 import com.example.ui.components.QuickOrderBottomSheet
+import com.example.ui.components.ambitiousEntrance
 import com.example.ui.components.clayRecessed
 import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.themedSurfaceCard
@@ -503,10 +504,11 @@ fun StockDetailScreen(
                     .verticalScroll(rememberScrollState())
                     .testTag("stock_detail_screen")
             ) {
-                // 1. Asymmetric 65:35 Execution Price & Live Telemetry Header
+                // 1. Asymmetric 65:35 Execution Price & Live Telemetry Header (Ambitious Entrance)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .ambitiousEntrance(order = 0, triggerKey = stock.symbol)
                         .height(IntrinsicSize.Min)
                         .background(ClayCanvas)
                 ) {
@@ -652,10 +654,11 @@ fun StockDetailScreen(
                     HorizontalDivider(thickness = 1.dp, color = ClayBorder)
                 }
 
-                // 3. Dominant Candlestick + Elliott Wave Chart (Centerpiece of Design)
+                // 3. Dominant Candlestick + Elliott Wave Chart (Ambitious Entrance)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .ambitiousEntrance(order = 1, triggerKey = stock.symbol)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     CandlestickChart(
@@ -675,10 +678,11 @@ fun StockDetailScreen(
                     )
                 }
 
-                // 4. Token-Driven Chart Action Row (inherits V3 Glass or V4 Basalt automatically)
+                // 4. Token-Driven Chart Action Row (Ambitious Entrance)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .ambitiousEntrance(order = 2, triggerKey = stock.symbol)
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                         .themedSurfaceCard()
                         .padding(horizontal = 8.dp, vertical = 8.dp),
