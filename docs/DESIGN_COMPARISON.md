@@ -52,7 +52,17 @@
 
 ---
 
-## 6. 공통 핵심 인터랙션 (`v2.0` ~ `v4`)
+## 6. 전역 토큰(`AppDesignTokens`) 상속 — 차트 & 공유 바텀시트 비교 (`v3` vs `v4`)
+
+동일한 차트·검색·관심 폴더 바텀시트 컴포넌트가 `LocalAppTokens`를 통해 **`v3`(루미너스 글래스모피즘)**와 **`v4`(빨강 제거 · 빙하 아이스 `#A5F3FC` + 현무암 차콜)** 스타일을 자동 상속합니다.
+
+| `v3` 글래스 캔들차트 | `v3` 글래스 관심 폴더 시트 | `v4` 빙하 모노크롬 캔들차트 | `v4` 서리 현무암 관심 폴더 시트 |
+| :---: | :---: | :---: | :---: |
+| ![v3 Chart](screenshots/v3/07_v3_glass_chart.png) | ![v3 Fav Sheet](screenshots/v3/08_v3_glass_favorite_sheet.png) | ![v4 Chart](screenshots/v4/05_glacial_chart_candlesticks.png) | ![v4 Fav Sheet](screenshots/v4/06_glacial_favorite_sheet.png) |
+
+---
+
+## 7. 공통 핵심 인터랙션 (`v2.0` 기준 레퍼런스)
 
 | 관심 그룹 Drawing 선택기 | 추가정보 `%` 히스토리 | 차트 상단 종목 검색 | 차트 `★` 관심 그룹 폴더 |
 | :---: | :---: | :---: | :---: |
