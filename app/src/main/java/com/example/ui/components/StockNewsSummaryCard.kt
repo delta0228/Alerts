@@ -55,7 +55,9 @@ import java.util.Locale
 fun StockNewsSummaryCard(
     symbol: String,
     newsState: StockNewsUiState,
+    hasGeminiKey: Boolean = false,
     onRefreshNews: () -> Unit,
+    onRequestGeminiSummary: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
@@ -78,7 +80,8 @@ fun StockNewsSummaryCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Newspaper,
@@ -88,7 +91,7 @@ fun StockNewsSummaryCard(
                 )
                 Column {
                     Text(
-                        text = "LATEST NEWS · 3-LINE AI BRIEF",
+                        text = "LATEST NEWS · 3-LINE BRIEF",
                         style = GlacialMicroMono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
                         color = tokens.accentSecondary
                     )
@@ -101,30 +104,62 @@ fun StockNewsSummaryCard(
                 }
             }
 
-            Surface(
-                onClick = onRefreshNews,
-                shape = RoundedCornerShape(tokens.controlRadius),
-                color = tokens.surfaceRecessed,
-                border = BorderStroke(tokens.borderWidth, tokens.border),
-                modifier = Modifier.testTag("refresh_stock_news_btn")
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                val successState = newsState as? StockNewsUiState.Success
+                val alreadyGemini = successState?.summary?.sourceLabel == "GEMINI AI"
+                val isAiBusy = successState?.isSummarizingAi == true
+                if (hasGeminiKey && successState != null && successState.articles.isNotEmpty() && !alreadyGemini) {
+                    Surface(
+                        onClick = { if (!isAiBusy) onRequestGeminiSummary() },
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        color = tokens.accent,
+                        modifier = Modifier.testTag("request_gemini_news_btn")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = "Gemini 3줄 요약",
+                                tint = tokens.accentInk,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = if (isAiBusy) "요약 중..." else "AI 3줄 요약",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = tokens.accentInk
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    onClick = onRefreshNews,
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    color = tokens.surfaceRecessed,
+                    border = BorderStroke(tokens.borderWidth, tokens.border),
+                    modifier = Modifier.testTag("refresh_stock_news_btn")
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = "뉴스 새로고침",
-                        tint = tokens.accent,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = "새로고침",
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = tokens.textPrimary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = "뉴스 새로고침",
+                            tint = tokens.accent,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "갱신",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.textPrimary
+                        )
+                    }
                 }
             }
         }

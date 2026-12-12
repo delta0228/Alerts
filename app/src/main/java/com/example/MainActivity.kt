@@ -191,10 +191,56 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
 
     // Active right-pane stock for Foldable / Tablet 2-Pane Trading Desk (600dp+)
     var deskFocusedSymbol by remember { mutableStateOf("005930") }
+    var deskActiveConditionLabels by remember { mutableStateOf<List<String>>(emptyList()) }
     val deskFocusedStock = remember(stocks, deskFocusedSymbol) {
         stocks.find { it.symbol == deskFocusedSymbol }
             ?: stocks.find { it.symbol == "MSFT" }
             ?: stocks.firstOrNull()
+    }
+    val hasGeminiKey = geminiApiKey.isNotBlank()
+
+    @Composable
+    fun RightPaneLiveChart(modifier: Modifier) {
+        val target = deskFocusedStock ?: return
+        val deskRules = allRules.filter {
+            it.targetSymbol == target.symbol || it.scope.name.startsWith("ALL")
+        }
+        StockDetailScreen(
+            stock = target,
+            allStocks = stocks,
+            dataManager = viewModel.dataManager,
+            activeRulesForStock = deskRules,
+            favoriteGroups = favoriteGroups,
+            activeConditionLabels = deskActiveConditionLabels,
+            onSwitchStock = { nextStock ->
+                deskActiveConditionLabels = emptyList()
+                deskFocusedSymbol = nextStock.symbol
+            },
+            onSearchRemoteStock = { query -> viewModel.searchAndAddRemoteStock(query) },
+            onToggleStockInGroup = { gid, sym -> viewModel.toggleStockInGroup(gid, sym) },
+            onCreateGroupWithStock = { name, sym -> viewModel.createGroup(name, sym) },
+            onRenameGroup = { gid, name -> viewModel.renameGroup(gid, name) },
+            onCycleGroupColor = { viewModel.cycleGroupColor(it) },
+            onMoveGroup = { gid, delta -> viewModel.moveGroup(gid, delta) },
+            onDeleteGroup = { viewModel.deleteGroup(it) },
+            onToggleRule = { id, enabled -> viewModel.toggleRule(id, enabled) },
+            onDeleteRule = { id -> viewModel.deleteRule(id) },
+            onAddAlert = { viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 0, initialStockId = target.symbol)) },
+            onOpenBacktest = { st, _ -> viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 1, initialStockId = st.symbol)) },
+            longShortAgentState = longShortState,
+            onRecommendLongShort = { st, tf, candles, opts -> viewModel.recommendLongShortStrategy(st, tf, candles, opts) },
+            onApplyLongShortToBacktest = { rec -> viewModel.applyRecommendationToBacktest(rec) },
+            stockNewsState = stockNewsState,
+            hasGeminiKey = hasGeminiKey,
+            onLoadStockNews = { st, force -> viewModel.loadStockNews(st, force) },
+            onRequestGeminiNewsSummary = { st -> viewModel.summarizeStockNewsWithGemini(st) },
+            allHoldings = holdings,
+            onSaveHolding = { sym, qty, avg, memo -> viewModel.saveHolding(sym, qty, avg, memo) },
+            onDeleteHolding = { sym -> viewModel.deleteHolding(sym) },
+            onToggleFavorite = { viewModel.toggleFavorite(target.symbol) },
+            onNavigateBack = { viewModel.navigateTo(Screen.StockDetail(target)) },
+            modifier = modifier
+        )
     }
 
     fun launchApkInstall(apkFile: java.io.File) {
@@ -324,36 +370,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                         .fillMaxHeight()
                                         .background(appTokens.border)
                                 )
-                                val deskRules = allRules.filter {
-                                    it.targetSymbol == deskFocusedStock.symbol || it.scope.name.startsWith("ALL")
-                                }
-                                StockDetailScreen(
-                                    stock = deskFocusedStock,
-                                    allStocks = stocks,
-                                    dataManager = viewModel.dataManager,
-                                    activeRulesForStock = deskRules,
-                                    favoriteGroups = favoriteGroups,
-                                    onSwitchStock = { nextStock -> deskFocusedSymbol = nextStock.symbol },
-                                    onSearchRemoteStock = { query -> viewModel.searchAndAddRemoteStock(query) },
-                                    onToggleStockInGroup = { gid, sym -> viewModel.toggleStockInGroup(gid, sym) },
-                                    onCreateGroupWithStock = { name, sym -> viewModel.createGroup(name, sym) },
-                                    onRenameGroup = { gid, name -> viewModel.renameGroup(gid, name) },
-                                    onCycleGroupColor = { viewModel.cycleGroupColor(it) },
-                                    onMoveGroup = { gid, delta -> viewModel.moveGroup(gid, delta) },
-                                    onDeleteGroup = { viewModel.deleteGroup(it) },
-                                    onToggleRule = { id, enabled -> viewModel.toggleRule(id, enabled) },
-                                    onDeleteRule = { id -> viewModel.deleteRule(id) },
-                                    onAddAlert = { viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 0, initialStockId = deskFocusedStock.symbol)) },
-                                    onOpenBacktest = { st, _ -> viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 1, initialStockId = st.symbol)) },
-                                    longShortAgentState = longShortState,
-                                    onRecommendLongShort = { st, tf, candles, opts -> viewModel.recommendLongShortStrategy(st, tf, candles, opts) },
-                                    onApplyLongShortToBacktest = { rec -> viewModel.applyRecommendationToBacktest(rec) },
-                                    stockNewsState = stockNewsState,
-                                    onLoadStockNews = { st, force -> viewModel.loadStockNews(st, force) },
-                                    onToggleFavorite = { viewModel.toggleFavorite(deskFocusedStock.symbol) },
-                                    onNavigateBack = { viewModel.navigateTo(Screen.StockDetail(deskFocusedStock)) },
-                                    modifier = Modifier.weight(0.54f).fillMaxHeight()
-                                )
+                                RightPaneLiveChart(modifier = Modifier.weight(0.54f).fillMaxHeight())
                             }
                         } else {
                             MarketWatchScreen(
@@ -438,68 +455,111 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                             val customModules = remember(availableModules) {
                                 availableModules.filter { it.sourceTag != ModuleSourceTag.BUILTIN }
                             }
-                            ConditionScannerScreen(
-                                dataManager = viewModel.dataManager,
-                                onSelectStock = { viewModel.navigateTo(Screen.StockDetail(it, returnToScanner = true)) },
-                                onAddAlertForRule = { stock, ruleType ->
-                                    viewModel.navigateTo(Screen.RuleBuilder(stock = stock, ruleType = ruleType))
-                                },
-                                customModules = customModules,
-                                agentState = agentState,
-                                onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
-                                onClearAgentState = { viewModel.resetAgentState() },
-                                onAddAlertForCustomModule = { stock, module ->
-                                    viewModel.navigateTo(
-                                        Screen.RuleBuilder(
-                                            stock = stock,
-                                            ruleType = RuleType.CUSTOM_EXPRESSION,
-                                            initialCustomModule = module
+                            val renderScanner: @Composable (Modifier) -> Unit = { mod ->
+                                ConditionScannerScreen(
+                                    dataManager = viewModel.dataManager,
+                                    onSelectStock = { st ->
+                                        if (isExpandedDesk) {
+                                            deskActiveConditionLabels = emptyList()
+                                            deskFocusedSymbol = st.symbol
+                                        } else {
+                                            viewModel.navigateTo(Screen.StockDetail(st, returnToScanner = true))
+                                        }
+                                    },
+                                    onAddAlertForRule = { stock, ruleType ->
+                                        viewModel.navigateTo(Screen.RuleBuilder(stock = stock, ruleType = ruleType))
+                                    },
+                                    customModules = customModules,
+                                    agentState = agentState,
+                                    onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
+                                    onClearAgentState = { viewModel.resetAgentState() },
+                                    onAddAlertForCustomModule = { stock, module ->
+                                        viewModel.navigateTo(
+                                            Screen.RuleBuilder(
+                                                stock = stock,
+                                                ruleType = RuleType.CUSTOM_EXPRESSION,
+                                                initialCustomModule = module
+                                            )
                                         )
-                                    )
-                                },
-                                onSelectStockWithIndicators = { stock, labels, hasBB, hasRsi, hasMacd ->
-                                    viewModel.navigateTo(
-                                        Screen.StockDetail(
-                                            stock = stock,
-                                            returnToScanner = true,
-                                            activeConditionLabels = labels,
-                                            highlightBollinger = hasBB,
-                                            highlightRsi = hasRsi,
-                                            highlightMacd = hasMacd
-                                        )
-                                    )
+                                    },
+                                    onSelectStockWithIndicators = { stock, labels, hasBB, hasRsi, hasMacd ->
+                                        if (isExpandedDesk) {
+                                            deskActiveConditionLabels = labels
+                                            deskFocusedSymbol = stock.symbol
+                                        } else {
+                                            viewModel.navigateTo(
+                                                Screen.StockDetail(
+                                                    stock = stock,
+                                                    returnToScanner = true,
+                                                    activeConditionLabels = labels,
+                                                    highlightBollinger = hasBB,
+                                                    highlightRsi = hasRsi,
+                                                    highlightMacd = hasMacd
+                                                )
+                                            )
+                                        }
+                                    },
+                                    modifier = mod
+                                )
+                            }
+                            if (isExpandedDesk && deskFocusedStock != null) {
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    renderScanner(Modifier.weight(0.46f).fillMaxHeight())
+                                    Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(appTokens.border))
+                                    RightPaneLiveChart(modifier = Modifier.weight(0.54f).fillMaxHeight())
                                 }
-                            )
+                            } else {
+                                renderScanner(Modifier.fillMaxSize())
+                            }
                         }
 
                         is Screen.RulesList, is Screen.AlertHistoryList -> {
                             val hubInitialTab = (screen as? Screen.AlertHistoryList)?.initialTab ?: 0
                             val hubInitialStock = (screen as? Screen.AlertHistoryList)?.initialStockId
-                            RulesBacktestHubScreen(
-                                stocks = stocks,
-                                dataManager = viewModel.dataManager,
-                                rules = allRules,
-                                histories = allHistories,
-                                availableModules = availableModules,
-                                agentState = agentState,
-                                geminiApiKey = geminiApiKey,
-                                onSaveGeminiApiKey = { viewModel.saveGeminiApiKey(it) },
-                                onClearGeminiApiKey = { viewModel.clearGeminiApiKey() },
-                                onBacktestCompleted = { viewModel.recordBacktestRun(it) },
-                                savedBacktestRuns = savedBacktestRuns,
-                                onClearSavedBacktestRuns = { viewModel.clearBacktestRuns() },
-                                initialTab = hubInitialTab,
-                                initialStockSymbol = hubInitialStock,
-                                onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
-                                onClearAgentState = { viewModel.resetAgentState() },
-                                onSaveRule = { rule -> viewModel.saveRule(rule, navigateToList = false) },
-                                onToggleRule = { id, enabled -> viewModel.toggleRule(id, enabled) },
-                                onDeleteRule = { id -> viewModel.deleteRule(id) },
-                                onSelectStock = { viewModel.navigateTo(Screen.StockDetail(it)) },
-                                onMarkAsRead = { viewModel.markHistoryAsRead(it) },
-                                onMarkAllAsRead = { viewModel.markAllHistoriesAsRead() },
-                                onClearAllHistories = { viewModel.clearAllHistories() }
-                            )
+                            val renderRulesHub: @Composable (Modifier) -> Unit = { mod ->
+                                RulesBacktestHubScreen(
+                                    stocks = stocks,
+                                    dataManager = viewModel.dataManager,
+                                    rules = allRules,
+                                    histories = allHistories,
+                                    availableModules = availableModules,
+                                    agentState = agentState,
+                                    geminiApiKey = geminiApiKey,
+                                    onSaveGeminiApiKey = { viewModel.saveGeminiApiKey(it) },
+                                    onClearGeminiApiKey = { viewModel.clearGeminiApiKey() },
+                                    onBacktestCompleted = { viewModel.recordBacktestRun(it) },
+                                    savedBacktestRuns = savedBacktestRuns,
+                                    onClearSavedBacktestRuns = { viewModel.clearBacktestRuns() },
+                                    initialTab = hubInitialTab,
+                                    initialStockSymbol = hubInitialStock,
+                                    onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
+                                    onClearAgentState = { viewModel.resetAgentState() },
+                                    onSaveRule = { rule -> viewModel.saveRule(rule, navigateToList = false) },
+                                    onToggleRule = { id, enabled -> viewModel.toggleRule(id, enabled) },
+                                    onDeleteRule = { id -> viewModel.deleteRule(id) },
+                                    onSelectStock = { st ->
+                                        if (isExpandedDesk) {
+                                            deskActiveConditionLabels = emptyList()
+                                            deskFocusedSymbol = st.symbol
+                                        } else {
+                                            viewModel.navigateTo(Screen.StockDetail(st))
+                                        }
+                                    },
+                                    onMarkAsRead = { viewModel.markHistoryAsRead(it) },
+                                    onMarkAllAsRead = { viewModel.markAllHistoriesAsRead() },
+                                    onClearAllHistories = { viewModel.clearAllHistories() },
+                                    modifier = mod
+                                )
+                            }
+                            if (isExpandedDesk && deskFocusedStock != null) {
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    renderRulesHub(Modifier.weight(0.48f).fillMaxHeight())
+                                    Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(appTokens.border))
+                                    RightPaneLiveChart(modifier = Modifier.weight(0.52f).fillMaxHeight())
+                                }
+                            } else {
+                                renderRulesHub(Modifier.fillMaxSize())
+                            }
                         }
 
                         is Screen.StockDetail -> {
@@ -538,7 +598,12 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                     viewModel.applyRecommendationToBacktest(rec)
                                 },
                                 stockNewsState = stockNewsState,
+                                hasGeminiKey = hasGeminiKey,
                                 onLoadStockNews = { st, force -> viewModel.loadStockNews(st, force) },
+                                onRequestGeminiNewsSummary = { st -> viewModel.summarizeStockNewsWithGemini(st) },
+                                allHoldings = holdings,
+                                onSaveHolding = { sym, qty, avg, memo -> viewModel.saveHolding(sym, qty, avg, memo) },
+                                onDeleteHolding = { sym -> viewModel.deleteHolding(sym) },
                                 onToggleFavorite = { viewModel.toggleFavorite(liveStock.symbol) },
                                 onNavigateBack = {
                                     if (screen.returnToScanner) {
@@ -573,15 +638,34 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                         }
 
                         is Screen.SmartMoney -> {
-                            SmartMoneyInsightsScreen(
-                                state = smartMoneyState,
-                                initialTab = screen.initialTab,
-                                onSelectGuru = { guruId -> viewModel.selectGuru(guruId) },
-                                onRefreshAll = { viewModel.refreshSmartMoneyData() },
-                                onOpenStockChart = { symbol -> viewModel.openStockBySymbol(symbol) },
-                                onCopyGuruToGroup = { guru -> viewModel.copyGuruToFavoriteGroup(guru) },
-                                onNavigateBack = { viewModel.navigateTo(Screen.MarketWatch) }
-                            )
+                            val renderSmartMoney: @Composable (Modifier) -> Unit = { mod ->
+                                SmartMoneyInsightsScreen(
+                                    state = smartMoneyState,
+                                    initialTab = screen.initialTab,
+                                    onSelectGuru = { guruId -> viewModel.selectGuru(guruId) },
+                                    onRefreshAll = { viewModel.refreshSmartMoneyData() },
+                                    onOpenStockChart = { symbol ->
+                                        if (isExpandedDesk && stocks.any { it.symbol.equals(symbol, ignoreCase = true) }) {
+                                            deskActiveConditionLabels = emptyList()
+                                            deskFocusedSymbol = symbol
+                                        } else {
+                                            viewModel.openStockBySymbol(symbol)
+                                        }
+                                    },
+                                    onCopyGuruToGroup = { guru -> viewModel.copyGuruToFavoriteGroup(guru) },
+                                    onNavigateBack = { viewModel.navigateTo(Screen.MarketWatch) },
+                                    modifier = mod
+                                )
+                            }
+                            if (isExpandedDesk && deskFocusedStock != null) {
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    renderSmartMoney(Modifier.weight(0.46f).fillMaxHeight())
+                                    Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(appTokens.border))
+                                    RightPaneLiveChart(modifier = Modifier.weight(0.54f).fillMaxHeight())
+                                }
+                            } else {
+                                renderSmartMoney(Modifier.fillMaxSize())
+                            }
                         }
                     }
                 }

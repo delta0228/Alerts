@@ -33,7 +33,8 @@ sealed interface StockNewsUiState {
     data class Success(
         val symbol: String,
         val articles: List<StockNewsArticle>,
-        val summary: StockNewsSummary
+        val summary: StockNewsSummary,
+        val isSummarizingAi: Boolean = false
     ) : StockNewsUiState
     data class Error(val symbol: String, val message: String) : StockNewsUiState
 }

@@ -364,19 +364,18 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
         val key = stock.symbol.uppercase()
         val cached = newsCache[key]
         val now = System.currentTimeMillis()
-        if (!forceRefresh && cached != null && (now - cached.summary.analyzedAtMillis) < 5 * 60_000L) {
+        // Keep Gemini AI summary cached for 2 hours, headlines for 10 minutes
+        val ttlMs = if (cached?.summary?.sourceLabel == "GEMINI AI") 2 * 60 * 60_000L else 10 * 60_000L
+        if (!forceRefresh && cached != null && (now - cached.summary.analyzedAtMillis) < ttlMs) {
             _stockNewsState.value = cached
             return
         }
         viewModelScope.launch {
             _stockNewsState.value = StockNewsUiState.Loading
             try {
+                // Default load uses 0-token On-Device summary so browsing charts never wastes Gemini quota
                 val articles = dataManager.fetchStockNews(stock, limit = 8)
-                val summary = StockNewsSummaryAgent.summarizeNews(
-                    stock = stock,
-                    articles = articles,
-                    apiKey = _geminiApiKey.value
-                )
+                val summary = StockNewsSummaryAgent.summarizeOnDevice(stock = stock, articles = articles)
                 val success = StockNewsUiState.Success(
                     symbol = stock.symbol,
                     articles = articles,
@@ -391,6 +390,36 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
                     symbol = stock.symbol,
                     message = "뉴스를 불러오지 못했습니다: ${e.localizedMessage ?: "네트워크 오류"}"
                 )
+            }
+        }
+    }
+
+    /**
+     * Explicit on-demand Gemini 2.5 Flash 3-line summary (only spends tokens when the user taps the AI button).
+     */
+    fun summarizeStockNewsWithGemini(stock: Stock) {
+        val key = stock.symbol.uppercase()
+        val current = (_stockNewsState.value as? StockNewsUiState.Success)
+            ?.takeIf { it.symbol.equals(stock.symbol, ignoreCase = true) }
+            ?: newsCache[key]
+            ?: return
+        if (current.isSummarizingAi || current.articles.isEmpty()) return
+
+        viewModelScope.launch {
+            _stockNewsState.value = current.copy(isSummarizingAi = true)
+            try {
+                val aiSummary = StockNewsSummaryAgent.summarizeNews(
+                    stock = stock,
+                    articles = current.articles,
+                    apiKey = _geminiApiKey.value
+                )
+                val updated = current.copy(summary = aiSummary, isSummarizingAi = false)
+                newsCache[key] = updated
+                _stockNewsState.value = updated
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _stockNewsState.value = current.copy(isSummarizingAi = false)
             }
         }
     }

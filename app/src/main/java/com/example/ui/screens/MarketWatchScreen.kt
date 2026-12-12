@@ -149,6 +149,7 @@ fun MarketWatchScreen(
     var showGroupManagerSheet by remember { mutableStateOf(false) }
     var showHoldingEditorSheet by remember { mutableStateOf(false) }
     var editingHoldingStock by remember { mutableStateOf<Stock?>(null) }
+    var holdingsExpanded by remember { mutableStateOf(false) }
     var quickNewGroupName by remember { mutableStateOf("") }
 
     val portfolioSummary = remember(holdings, stocks, displayCurrency, usdKrwRate) {
@@ -206,7 +207,7 @@ fun MarketWatchScreen(
                     .testTag("market_watch_screen"),
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
-                // 1. Quiet Wide-Tracked Nordic Masthead resting directly over the misty triangulation sky
+                // 1. Unified Compact Masthead + Live Session & FX Row (keeps Treemap immediately above the fold)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -217,100 +218,164 @@ fun MarketWatchScreen(
                 ) {
                     Text(
                         text = "△  STOCKY",
-                        style = GlacialWideSubtitle.copy(fontSize = 13.5.sp, letterSpacing = 4.6.sp),
+                        style = GlacialWideSubtitle.copy(fontSize = 13.5.sp, letterSpacing = 4.2.sp),
                         color = GlacialFrostLine
                     )
-                    Text(
-                        text = "${displayedStocks.size} ASSETS · UP $risingCount",
-                        style = GlacialMicroMono.copy(fontSize = 8.5.sp, letterSpacing = 1.8.sp),
-                        color = GlacialFrostLine.copy(alpha = 0.72f)
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = onToggleDisplayCurrency,
+                            shape = RoundedCornerShape(4.dp),
+                            color = Color.White.copy(alpha = 0.06f),
+                            border = BorderStroke(0.75.dp, GlacialFrostLine.copy(alpha = 0.24f)),
+                            modifier = Modifier.testTag("currency_toggle_pill")
+                        ) {
+                            Text(
+                                text = "${displayCurrency.code} ₩%,.0f".format(usdKrwRate),
+                                style = GlacialMicroMono.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                                color = pal.accentPrimary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            )
+                        }
+                        Surface(
+                            onClick = {
+                                editingHoldingStock = null
+                                showHoldingEditorSheet = true
+                            },
+                            shape = RoundedCornerShape(4.dp),
+                            color = pal.accentPrimary,
+                            modifier = Modifier.testTag("add_holding_btn")
+                        ) {
+                            Text(
+                                text = if (portfolioSummary.hasHoldings) "보유 ${portfolioSummary.items.size} +" else "+ 보유",
+                                style = GlacialMicroMono.copy(fontSize = 8.sp, fontWeight = FontWeight.ExtraBold),
+                                color = pal.accentPrimaryInk,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                 }
 
-                // 1.5 Live Market Session Badges (KR / US / CRYPTO) + USD/KRW FX Toggle
-                MarketSessionBadgeStrip(
-                    usdKrwRate = usdKrwRate,
-                    displayCurrency = displayCurrency,
-                    onToggleCurrency = onToggleDisplayCurrency,
-                    modifier = Modifier.ambitiousEntrance(order = 1)
-                )
-
-                // 1.6 Nasdaq-100 Futures (NQ=F) CFTC Long/Short Preview + Guru 13F Entry
-                SmartMoneyHomeStrip(
-                    positioning = nasdaqPositioning,
-                    onOpenFuturesTab = { onOpenSmartMoney(0) },
-                    onOpenGurusTab = { onOpenSmartMoney(1) },
-                    modifier = Modifier.ambitiousEntrance(order = 1)
-                )
-
-                // 1.8 Real Holdings & Multi-Currency P&L Summary Card
-                RealPortfolioPnlCard(
-                    summary = portfolioSummary,
-                    onToggleCurrency = onToggleDisplayCurrency,
-                    onOpenHoldingEditor = { target ->
-                        editingHoldingStock = target
-                        showHoldingEditorSheet = true
-                    },
-                    onSelectStock = onSelectStock,
-                    modifier = Modifier.ambitiousEntrance(order = 2)
-                )
-
-                // 2. Serene Architectural Live Portfolio Delta & Index Horizon Strip (Ambitious Scroll Parallax)
+                // 2. Unified Asset Valuation / Group Delta + Indices + NQ=F Long/Short Strip (Compact Hero)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .ambitiousEntrance(order = 1)
                         .ambitiousScrollHeader(scrollState)
-                        .padding(horizontal = 2.dp, vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Bottom
                     ) {
-                        Column {
-                            Text(
-                                text = activeGroup?.let { "GROUP // ${it.name}" } ?: "PORTFOLIO // ALL",
-                                style = GlacialMicroMono.copy(fontSize = 8.5.sp, letterSpacing = 2.sp),
-                                color = GlacialFrostLine.copy(alpha = 0.65f)
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "%+.2f%%".format(avgChange),
-                                style = GlacialWideTitle.copy(
-                                    fontSize = 30.sp,
-                                    lineHeight = 34.sp,
-                                    letterSpacing = 1.2.sp,
-                                    fontWeight = FontWeight.Light
-                                ),
-                                color = if (avgChange >= 0.0) pal.positive else pal.negative
-                            )
+                        Column(
+                            modifier = Modifier.clickable(enabled = portfolioSummary.hasHoldings) {
+                                holdingsExpanded = !holdingsExpanded
+                            }
+                        ) {
+                            if (portfolioSummary.hasHoldings) {
+                                Text(
+                                    text = "REAL PORTFOLIO · ${if (holdingsExpanded) "접기 ▲" else "상세 ▼"}",
+                                    style = GlacialMicroMono.copy(fontSize = 8.sp, letterSpacing = 1.6.sp),
+                                    color = GlacialFrostLine.copy(alpha = 0.68f)
+                                )
+                                Text(
+                                    text = PortfolioValuationEngine.formatMoney(portfolioSummary.totalMarketValue, portfolioSummary.currency),
+                                    style = GlacialWideTitle.copy(
+                                        fontSize = 23.sp,
+                                        lineHeight = 27.sp,
+                                        letterSpacing = 0.6.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = pal.textMain
+                                )
+                                Text(
+                                    text = "${PortfolioValuationEngine.formatMoney(portfolioSummary.totalUnrealizedPnl, portfolioSummary.currency, signed = true)} (%+.2f%%)".format(portfolioSummary.totalUnrealizedPnlPct),
+                                    style = TabularRateBadge.copy(fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold),
+                                    color = if (portfolioSummary.totalUnrealizedPnl >= 0.0) pal.positive else pal.negative
+                                )
+                            } else {
+                                Text(
+                                    text = activeGroup?.let { "GROUP // ${it.name}" } ?: "PORTFOLIO // ALL (${displayedStocks.size})",
+                                    style = GlacialMicroMono.copy(fontSize = 8.5.sp, letterSpacing = 1.8.sp),
+                                    color = GlacialFrostLine.copy(alpha = 0.65f)
+                                )
+                                Spacer(modifier = Modifier.height(1.dp))
+                                Text(
+                                    text = "%+.2f%%".format(avgChange),
+                                    style = GlacialWideTitle.copy(
+                                        fontSize = 26.sp,
+                                        lineHeight = 30.sp,
+                                        letterSpacing = 1.0.sp,
+                                        fontWeight = FontWeight.Light
+                                    ),
+                                    color = if (avgChange >= 0.0) pal.positive else pal.negative
+                                )
+                            }
                         }
 
-                        // Quiet right-aligned Nordic market indices
+                        // Right-aligned live indices + NQ=F Long/Short quick telemetry
                         Column(
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            marketIndices.take(3).forEach { idx ->
+                            marketIndices.take(2).forEach { idx ->
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = idx.title,
-                                        style = GlacialMicroMono.copy(fontSize = 8.5.sp),
+                                        style = GlacialMicroMono.copy(fontSize = 8.sp),
                                         color = GlacialFrostLine.copy(alpha = 0.65f)
                                     )
                                     Text(
                                         text = "%+.2f%%".format(idx.changeRate),
-                                        style = TabularRateBadge.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                                        style = TabularRateBadge.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Medium),
                                         color = if (idx.isUp) pal.positive else pal.negative
                                     )
                                 }
                             }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val nqLong = nasdaqPositioning?.institutionalLongPct ?: 66.4
+                                Text(
+                                    text = "NQ=F 롱 %.0f%%".format(nqLong),
+                                    style = GlacialMicroMono.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                                    color = pal.positive,
+                                    modifier = Modifier.clickable { onOpenSmartMoney(0) }
+                                )
+                                Text(
+                                    text = "· 구루13F ›",
+                                    style = GlacialMicroMono.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                                    color = pal.accentPrimary,
+                                    modifier = Modifier.clickable { onOpenSmartMoney(1) }
+                                )
+                            }
                         }
+                    }
+
+                    // Expandable Real Holdings Detail Card (keeps initial fold ultra-clean for Treemap)
+                    AnimatedVisibility(
+                        visible = holdingsExpanded && portfolioSummary.hasHoldings,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        RealPortfolioPnlCard(
+                            summary = portfolioSummary,
+                            onToggleCurrency = onToggleDisplayCurrency,
+                            onOpenHoldingEditor = { target ->
+                                editingHoldingStock = target
+                                showHoldingEditorSheet = true
+                            },
+                            onSelectStock = onSelectStock
+                        )
                     }
 
                     HorizontalDivider(thickness = 0.75.dp, color = GlacialFrostLine.copy(alpha = 0.22f))
@@ -599,6 +664,18 @@ fun MarketWatchScreen(
                     },
                     onSelectStock = onSelectStock,
                     modifier = Modifier.ambitiousEntrance(order = 4)
+                )
+
+                // 5.5 Compact Market Session & SmartMoney Strip positioned cleanly below Donut
+                SmartMoneyHomeStrip(
+                    positioning = nasdaqPositioning,
+                    onOpenFuturesTab = { onOpenSmartMoney(0) },
+                    onOpenGurusTab = { onOpenSmartMoney(1) }
+                )
+                MarketSessionBadgeStrip(
+                    usdKrwRate = usdKrwRate,
+                    displayCurrency = displayCurrency,
+                    onToggleCurrency = onToggleDisplayCurrency
                 )
 
                 // 6. Drawing-Animated Extra Info: Return % History (일/주/월/년 · 그룹별/종목별)

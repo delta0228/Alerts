@@ -143,6 +143,8 @@ fun CandlestickChart(
     isLoading: Boolean = false,
     errorMessage: String? = null,
     onRetryLoad: (() -> Unit)? = null,
+    avgBuyPrice: Double? = null,
+    alertTargetPrices: List<Pair<String, Double>> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -624,7 +626,10 @@ fun CandlestickChart(
                     elliottResult = elliottWaveResult,
                     scrubIndex = scrubIndex,
                     customTypeface = customTypeface,
-                    tokens = tokens
+                    tokens = tokens,
+                    avgBuyPrice = avgBuyPrice,
+                    alertTargetPrices = alertTargetPrices,
+                    isUsdPriced = stock.market.isUsdPriced
                 )
 
                 when (selectedSubIndicator) {
@@ -1015,10 +1020,32 @@ private fun DrawScope.drawMainCandlestickChart(
     elliottResult: ElliottWaveResult,
     scrubIndex: Int?,
     customTypeface: Typeface?,
-    tokens: AppDesignTokens
+    tokens: AppDesignTokens,
+    avgBuyPrice: Double? = null,
+    alertTargetPrices: List<Pair<String, Double>> = emptyList(),
+    isUsdPriced: Boolean = false
 ) {
     var minPrice = candles.minOf { it.candle.low }
     var maxPrice = candles.maxOf { it.candle.high }
+
+    // Gently include avg buy price & nearby alert target lines inside the visible Y-axis scale
+    val currentClose = candles.last().candle.close
+    if (avgBuyPrice != null && avgBuyPrice > 0.0) {
+        val ratio = avgBuyPrice / currentClose.coerceAtLeast(0.01)
+        if (ratio in 0.55..1.65) {
+            minPrice = min(minPrice, avgBuyPrice * 0.99)
+            maxPrice = max(maxPrice, avgBuyPrice * 1.01)
+        }
+    }
+    alertTargetPrices.forEach { (_, target) ->
+        if (target > 0.0) {
+            val ratio = target / currentClose.coerceAtLeast(0.01)
+            if (ratio in 0.65..1.45) {
+                minPrice = min(minPrice, target * 0.99)
+                maxPrice = max(maxPrice, target * 1.01)
+            }
+        }
+    }
 
     if (showBollinger) {
         candles.forEach { c ->
@@ -1151,6 +1178,59 @@ private fun DrawScope.drawMainCandlestickChart(
             priceToY = { priceToY(it) },
             customTypeface = customTypeface
         )
+    }
+
+    // Horizontal Average Buy Price Line & Alert Target Price Lines
+    fun fmtLinePrice(p: Double): String = if (isUsdPriced) "$%,.2f".format(p) else "%,.0f".format(p)
+    val labelPaint = android.graphics.Paint().apply {
+        isAntiAlias = true
+        textSize = 24f
+        typeface = customTypeface ?: Typeface.DEFAULT_BOLD
+        textAlign = android.graphics.Paint.Align.RIGHT
+    }
+
+    if (avgBuyPrice != null && avgBuyPrice > 0.0) {
+        val y = priceToY(avgBuyPrice)
+        if (y in 8f..(height - 8f)) {
+            drawLine(
+                color = tokens.accent.copy(alpha = 0.88f),
+                start = Offset(0f, y),
+                end = Offset(width, y),
+                strokeWidth = 2.0f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 6f), 0f)
+            )
+            val pnlPct = ((currentClose - avgBuyPrice) / avgBuyPrice) * 100.0
+            labelPaint.color = tokens.accent.toArgb()
+            drawContext.canvas.nativeCanvas.drawText(
+                "평단 ${fmtLinePrice(avgBuyPrice)} (%+.1f%%)".format(pnlPct),
+                width - 6f,
+                (y - 6f).coerceAtLeast(24f),
+                labelPaint
+            )
+        }
+    }
+
+    alertTargetPrices.take(3).forEach { (tag, target) ->
+        if (target > 0.0) {
+            val y = priceToY(target)
+            if (y in 8f..(height - 8f)) {
+                drawLine(
+                    color = tokens.accentSecondary.copy(alpha = 0.82f),
+                    start = Offset(0f, y),
+                    end = Offset(width, y),
+                    strokeWidth = 1.6f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
+                )
+                val distPct = ((target - currentClose) / currentClose.coerceAtLeast(0.01)) * 100.0
+                labelPaint.color = tokens.accentSecondary.toArgb()
+                drawContext.canvas.nativeCanvas.drawText(
+                    "$tag ${fmtLinePrice(target)} (%+.1f%%)".format(distPct),
+                    width - 6f,
+                    (y - 6f).coerceAtLeast(24f),
+                    labelPaint
+                )
+            }
+        }
     }
 
     // Crosshair scrub (High-contrast slate ink on light clay well)

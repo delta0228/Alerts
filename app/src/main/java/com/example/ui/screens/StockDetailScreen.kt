@@ -83,10 +83,12 @@ import com.example.ai.StockNewsUiState
 import com.example.ai.StrategyContextOption
 import com.example.data.FavoriteGroup
 import com.example.data.StockDataManager
+import com.example.data.local.entities.HoldingEntity
 import com.example.engine.TradeSide
 import com.example.model.AlertRule
 import com.example.model.CalculatedCandle
 import com.example.model.ChartTimeframe
+import com.example.model.RuleType
 import com.example.model.Stock
 import com.example.model.formatAssetDelta
 import com.example.model.formatAssetPrice
@@ -94,6 +96,7 @@ import com.example.ui.components.AssetReturnHistoryCard
 import com.example.ui.components.CandlestickChart
 import com.example.ui.components.DrawingRevealBottomSheet
 import com.example.ui.components.GroupManagerSheetContent
+import com.example.ui.components.HoldingEditorSheetContent
 import com.example.ui.components.GrowwAiLongShortSheetContent
 import com.example.ui.components.GrowwTechnicalsOverviewTab
 import com.example.ui.components.QuickOrderBottomSheet
@@ -131,7 +134,8 @@ private enum class DetailDrawerSheet {
     ALERTS,
     FAVORITE_GROUPS,
     GROUP_MANAGER,
-    RETURN_HISTORY
+    RETURN_HISTORY,
+    HOLDING_EDITOR
 }
 
 /**
@@ -166,7 +170,12 @@ fun StockDetailScreen(
     onRecommendLongShort: (Stock, ChartTimeframe, List<CalculatedCandle>, Set<StrategyContextOption>) -> Unit = { _, _, _, _ -> },
     onApplyLongShortToBacktest: (LongShortRecommendation) -> Unit = {},
     stockNewsState: StockNewsUiState = StockNewsUiState.Idle,
+    hasGeminiKey: Boolean = false,
     onLoadStockNews: (Stock, Boolean) -> Unit = { _, _ -> },
+    onRequestGeminiNewsSummary: (Stock) -> Unit = {},
+    allHoldings: List<HoldingEntity> = emptyList(),
+    onSaveHolding: (symbol: String, quantity: Double, avgBuyPrice: Double, memo: String) -> Unit = { _, _, _, _ -> },
+    onDeleteHolding: (symbol: String) -> Unit = {},
     onToggleFavorite: () -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -659,12 +668,82 @@ fun StockDetailScreen(
                     HorizontalDivider(thickness = 1.dp, color = ClayBorder)
                 }
 
+                // 2.8 My Holding Avg-Price Bar (Directly linked to Candlestick Avg-Price Line)
+                val myHolding = remember(allHoldings, stock.symbol) {
+                    allHoldings.find { it.symbol.equals(stock.symbol, ignoreCase = true) && it.quantity > 0.0 }
+                }
+                val alertTargetLines = remember(activeRulesForStock, stock.symbol) {
+                    activeRulesForStock
+                        .filter {
+                            it.isEnabled &&
+                                it.targetSymbol.equals(stock.symbol, ignoreCase = true) &&
+                                (it.ruleType == RuleType.PRICE_ABOVE || it.ruleType == RuleType.PRICE_BELOW) &&
+                                it.thresholdValue > 0.0
+                        }
+                        .map { rule ->
+                            val lbl = if (rule.ruleType == RuleType.PRICE_ABOVE) "목표↑" else "지지↓"
+                            lbl to rule.thresholdValue
+                        }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (myHolding != null) {
+                        val pnlPct = if (myHolding.avgBuyPrice > 0.0 && stock.currentPrice > 0.0) {
+                            ((stock.currentPrice - myHolding.avgBuyPrice) / myHolding.avgBuyPrice) * 100.0
+                        } else 0.0
+                        val pnlColor = if (pnlPct >= 0.0) tokens.signalUp else tokens.signalDown
+                        val qtyStr = if (myHolding.quantity % 1.0 == 0.0) "%,.0f".format(myHolding.quantity) else "%,.3f".format(myHolding.quantity)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "보유 ${qtyStr}주 · 평단 ${formatAssetPrice(myHolding.avgBuyPrice, stock.market)}",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.textPrimary
+                            )
+                            Text(
+                                text = "%+.2f%%".format(pnlPct),
+                                style = TabularRateBadge.copy(fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold),
+                                color = pnlColor
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "미보유 종목 · 평단가 등록 시 차트에 수평선 표시",
+                            fontSize = 10.sp,
+                            color = tokens.textMuted
+                        )
+                    }
+                    Surface(
+                        onClick = { activeSheet = DetailDrawerSheet.HOLDING_EDITOR },
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        color = tokens.surface,
+                        border = BorderStroke(tokens.borderWidth, tokens.borderHighlight),
+                        modifier = Modifier.testTag("chart_edit_holding_btn")
+                    ) {
+                        Text(
+                            text = if (myHolding != null) "평단 수정" else "+ 평단 등록",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.accent,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
                 // 3. Dominant Candlestick + Elliott Wave Chart (Ambitious Entrance)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .ambitiousEntrance(order = 1, triggerKey = stock.symbol)
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     CandlestickChart(
                         stock = stock,
@@ -675,6 +754,8 @@ fun StockDetailScreen(
                         onCustomDaysChanged = { customDays = it },
                         isLoading = isCandleLoading,
                         errorMessage = candleError,
+                        avgBuyPrice = myHolding?.avgBuyPrice,
+                        alertTargetPrices = alertTargetLines,
                         onRetryLoad = {
                             coroutineScope.launch {
                                 dataManager.ensureCandlesLoaded(stock.symbol, selectedTimeframe, customDays, forceRefresh = true)
@@ -761,7 +842,9 @@ fun StockDetailScreen(
                 StockNewsSummaryCard(
                     symbol = stock.symbol,
                     newsState = stockNewsState,
+                    hasGeminiKey = hasGeminiKey,
                     onRefreshNews = { onLoadStockNews(stock, true) },
+                    onRequestGeminiSummary = { onRequestGeminiNewsSummary(stock) },
                     modifier = Modifier.ambitiousEntrance(order = 3, triggerKey = stock.symbol)
                 )
 
@@ -815,6 +898,25 @@ fun StockDetailScreen(
                     activeSheet = DetailDrawerSheet.NONE
                     onApplyLongShortToBacktest(rec)
                 }
+            )
+        }
+
+        // Drawing-Animated Sheet 4: Holding Avg-Price Editor directly from Chart
+        DrawingRevealBottomSheet(
+            visible = activeSheet == DetailDrawerSheet.HOLDING_EDITOR,
+            title = "${stock.name.substringBefore(" (")} · 보유 평단가",
+            subtitle = "입력된 평단가는 캔들차트 위 수평선으로 즉시 표시됩니다",
+            accentColor = tokens.accent,
+            onDismiss = { activeSheet = DetailDrawerSheet.NONE },
+            testTag = "sheet_chart_holding_editor"
+        ) {
+            HoldingEditorSheetContent(
+                stocks = allStocks.ifEmpty { listOf(stock) },
+                existingHoldings = allHoldings,
+                initialStock = stock,
+                onSaveHolding = onSaveHolding,
+                onDeleteHolding = onDeleteHolding,
+                onDismiss = { activeSheet = DetailDrawerSheet.NONE }
             )
         }
 

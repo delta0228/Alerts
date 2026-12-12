@@ -11,9 +11,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
@@ -327,6 +331,12 @@ class MarketDataRemoteSource {
     }
 
     suspend fun fetchStockNews(stock: Stock, limit: Int = 8): List<StockNewsArticle> = withContext(Dispatchers.IO) {
+        val isKoreanEquity = stock.market == MarketType.KOSPI || stock.market == MarketType.KOSDAQ
+        if (isKoreanEquity) {
+            val krNews = fetchGoogleNewsKrRss(stock.name.substringBefore(" (").trim(), limit)
+            if (krNews.isNotEmpty()) return@withContext krNews
+        }
+
         val ticker = toYahooTicker(stock.symbol, stock.market)
         val queries = buildList {
             add(ticker)
@@ -360,7 +370,67 @@ class MarketDataRemoteSource {
 
             if (items.isNotEmpty()) return@withContext items
         }
-        emptyList()
+
+        // Fallback to Google News KR RSS if Yahoo returns empty for any asset
+        val fallbackName = stock.name.substringBefore(" (").trim().ifBlank { stock.symbol }
+        fetchGoogleNewsKrRss(fallbackName, limit)
+    }
+
+    private fun fetchGoogleNewsKrRss(stockName: String, limit: Int): List<StockNewsArticle> {
+        if (stockName.isBlank()) return emptyList()
+        return runCatching {
+            val encoded = URLEncoder.encode("$stockName 주가", "UTF-8")
+            val url = "https://news.google.com/rss/search?q=$encoded&hl=ko&gl=KR&ceid=KR:ko"
+            val req = Request.Builder().url(url).build()
+            okHttpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching emptyList()
+                val xml = resp.body?.string().orEmpty()
+                parseGoogleNewsRssXml(xml, limit)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    companion object {
+        private val ITEM_REGEX = Regex("""<item>(.*?)</item>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        private val TITLE_REGEX = Regex("""<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        private val LINK_REGEX = Regex("""<link>(.*?)</link>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        private val SOURCE_REGEX = Regex("""<source[^>]*>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</source>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        private val PUBDATE_REGEX = Regex("""<pubDate>(.*?)</pubDate>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+
+        internal fun parseGoogleNewsRssXml(xml: String, limit: Int = 8): List<StockNewsArticle> {
+            if (xml.isBlank()) return emptyList()
+            val rfcFmt = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.ENGLISH)
+            val results = mutableListOf<StockNewsArticle>()
+            for (match in ITEM_REGEX.findAll(xml)) {
+                val block = match.groupValues[1]
+                val rawTitle = TITLE_REGEX.find(block)?.groupValues?.get(1)?.trim().orEmpty()
+                    .replace("&amp;", "&")
+                    .replace("&quot;", "\"")
+                    .replace("&#39;", "'")
+                    .replace("&lt;", "<")
+                    .replace("&gt;", ">")
+                if (rawTitle.isBlank()) continue
+                val link = LINK_REGEX.find(block)?.groupValues?.get(1)?.trim().orEmpty()
+                val source = SOURCE_REGEX.find(block)?.groupValues?.get(1)?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: rawTitle.substringAfterLast(" - ", "Google 뉴스")
+                val cleanTitle = rawTitle.substringBeforeLast(" - $source").trim().ifBlank { rawTitle }
+                val pubRaw = PUBDATE_REGEX.find(block)?.groupValues?.get(1)?.trim().orEmpty()
+                val pubMs = runCatching { rfcFmt.parse(pubRaw)?.time ?: 0L }.getOrDefault(0L)
+
+                results.add(
+                    StockNewsArticle(
+                        id = "gn_${cleanTitle.hashCode()}",
+                        title = cleanTitle,
+                        publisher = source,
+                        link = link,
+                        publishedAtMillis = pubMs
+                    )
+                )
+                if (results.size >= limit) break
+            }
+            return results.distinctBy { it.title }
+        }
     }
 
     suspend fun fetchMarketIndex(yahooSymbol: String, title: String): MarketIndex? {

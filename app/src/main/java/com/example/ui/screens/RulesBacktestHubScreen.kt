@@ -189,6 +189,7 @@ fun RulesBacktestHubScreen(
     var btResult by remember { mutableStateOf<BacktestResult?>(null) }
     var comboComparisons by remember { mutableStateOf<List<ComboComparisonRow>>(emptyList()) }
     var btAnimKey by remember { mutableIntStateOf(0) }
+    var comboRuleSavedBanner by remember { mutableStateOf<String?>(null) }
     val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(agentState) {
@@ -1132,6 +1133,69 @@ fun RulesBacktestHubScreen(
                                             Text(v, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = col)
                                         }
                                     }
+                                }
+                            }
+
+                            // One-Tap Save Combination Strategy directly as Live Alert Rule
+                            val chosenForRule = availableModules.filter { it.id in selectedModuleIds }
+                            if (chosenForRule.isNotEmpty() && activeStock != null) {
+                                Surface(
+                                    onClick = {
+                                        val combinedClauses = chosenForRule.flatMap { it.entryClauses }
+                                        val combinedSpec = ModularConditionSpec(
+                                            id = "combo_${System.currentTimeMillis()}",
+                                            name = "${activeStock.name.substringBefore(" (")} ${chosenForRule.size}개 ${btCombinator.name} 조합",
+                                            description = chosenForRule.joinToString(" ${btCombinator.name} ") { it.name },
+                                            sourceTag = ModuleSourceTag.USER_CUSTOM,
+                                            iconEmoji = "⚡",
+                                            entryCombinator = btCombinator,
+                                            entryClauses = combinedClauses,
+                                            exitCombinator = LogicalCombinator.OR,
+                                            exitClauses = chosenForRule.flatMap { it.exitClauses }.take(3),
+                                            recommendedTakeProfitPct = res.config.takeProfitPct,
+                                            recommendedStopLossPct = res.config.stopLossPct,
+                                            recommendedMaxHoldBars = res.config.maxHoldBars,
+                                            exitOnOppositeSignal = true
+                                        )
+                                        val rule = AlertRule(
+                                            name = combinedSpec.name,
+                                            scope = RuleScope.SPECIFIC,
+                                            targetSymbol = activeStock.symbol,
+                                            targetSymbolName = activeStock.name,
+                                            timeframe = ChartTimeframe.DAILY,
+                                            ruleType = RuleType.CUSTOM_EXPRESSION,
+                                            cooldownMinutes = 60,
+                                            customExpressionJson = ModularStrategyStore.serializeSpecToJson(combinedSpec),
+                                            customExpressionSummary = combinedSpec.entrySummary()
+                                        )
+                                        onSaveRule(rule)
+                                        comboRuleSavedBanner = "✓ '${rule.name}' 실시간 감시 규칙 등록 완료!"
+                                    },
+                                    shape = RoundedCornerShape(btTokens.controlRadius),
+                                    color = btTokens.accent,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("bt_save_combo_as_alert_btn")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(vertical = 9.dp)
+                                    ) {
+                                        Text(
+                                            text = "⚡ 이 ${chosenForRule.size}개 ${btCombinator.name} 조합으로 실시간 알림 켜기",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = btTokens.accentInk
+                                        )
+                                    }
+                                }
+                                if (!comboRuleSavedBanner.isNullOrBlank()) {
+                                    Text(
+                                        text = comboRuleSavedBanner!!,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = btTokens.signalUp
+                                    )
                                 }
                             }
                         }
