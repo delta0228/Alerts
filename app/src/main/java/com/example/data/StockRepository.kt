@@ -6,6 +6,7 @@ import com.example.data.local.BacktestRunDao
 import com.example.data.local.CachedCandleDao
 import com.example.data.local.CandleJsonCodec
 import com.example.data.local.FavoriteGroupDao
+import com.example.data.local.HoldingDao
 import com.example.data.local.RecentSearchDao
 import com.example.data.local.StockDao
 import com.example.data.local.entities.AlertHistoryEntity
@@ -13,6 +14,7 @@ import com.example.data.local.entities.AlertRuleEntity
 import com.example.data.local.entities.BacktestRunEntity
 import com.example.data.local.entities.CachedCandleEntity
 import com.example.data.local.entities.FavoriteGroupEntity
+import com.example.data.local.entities.HoldingEntity
 import com.example.data.local.entities.RecentSearchEntity
 import com.example.data.local.entities.StockEntity
 import com.example.model.AlertHistory
@@ -33,7 +35,8 @@ class StockRepository(
     private val cachedCandleDao: CachedCandleDao? = null,
     private val recentSearchDao: RecentSearchDao? = null,
     private val backtestRunDao: BacktestRunDao? = null,
-    private val favoriteGroupDao: FavoriteGroupDao? = null
+    private val favoriteGroupDao: FavoriteGroupDao? = null,
+    private val holdingDao: HoldingDao? = null
 ) {
     val allStocks: Flow<List<Stock>> = stockDao.getAllStocks().map { list ->
         list.map { it.toDomain() }
@@ -102,6 +105,37 @@ class StockRepository(
 
     val recentBacktestRuns: Flow<List<BacktestRunEntity>> =
         backtestRunDao?.getRecentRuns() ?: emptyFlow()
+
+    val allHoldings: Flow<List<HoldingEntity>> =
+        holdingDao?.getAllHoldings() ?: emptyFlow()
+
+    suspend fun getAllHoldingsSnapshot(): List<HoldingEntity> {
+        return holdingDao?.getAllHoldingsSnapshot().orEmpty()
+    }
+
+    suspend fun upsertHolding(holding: HoldingEntity) {
+        if (holding.quantity <= 0.0) {
+            holdingDao?.deleteBySymbol(holding.symbol)
+        } else {
+            holdingDao?.upsert(holding)
+        }
+    }
+
+    suspend fun replaceAllHoldings(holdings: List<HoldingEntity>) {
+        val dao = holdingDao ?: return
+        dao.clearAll()
+        if (holdings.isNotEmpty()) {
+            dao.upsertAll(holdings.filter { it.quantity > 0.0 })
+        }
+    }
+
+    suspend fun deleteHolding(symbol: String) {
+        holdingDao?.deleteBySymbol(symbol)
+    }
+
+    suspend fun clearBacktestRuns() {
+        backtestRunDao?.clearAll()
+    }
 
     suspend fun saveCachedCandles(symbol: String, timeframeKey: String, candles: List<Candle>) {
         if (cachedCandleDao == null || candles.isEmpty()) return

@@ -61,6 +61,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.FavoriteGroup
+import com.example.data.local.entities.HoldingEntity
+import com.example.engine.DisplayCurrency
+import com.example.engine.PortfolioValuationEngine
 import com.example.model.AlertHistory
 import com.example.model.AlertRule
 import com.example.model.MarketIndex
@@ -70,7 +73,10 @@ import com.example.ui.components.AssetReturnHistoryCard
 import com.example.ui.components.DrawingBranchConnector
 import com.example.ui.components.DrawingRevealBottomSheet
 import com.example.ui.components.GroupManagerSheetContent
+import com.example.ui.components.HoldingEditorSheetContent
+import com.example.ui.components.MarketSessionBadgeStrip
 import com.example.ui.components.PortfolioDonutCard
+import com.example.ui.components.RealPortfolioPnlCard
 import com.example.ui.components.SquarifiedTreemapView
 import com.example.ui.components.TreemapSizeMetric
 import com.example.ui.components.ambitiousEntrance
@@ -122,6 +128,12 @@ fun MarketWatchScreen(
     syncStatus: MarketSyncStatus = MarketSyncStatus(),
     rules: List<AlertRule> = emptyList(),
     histories: List<AlertHistory> = emptyList(),
+    holdings: List<HoldingEntity> = emptyList(),
+    displayCurrency: DisplayCurrency = DisplayCurrency.KRW,
+    usdKrwRate: Double = PortfolioValuationEngine.DEFAULT_USD_KRW_RATE,
+    onToggleDisplayCurrency: () -> Unit = {},
+    onSaveHolding: (symbol: String, quantity: Double, avgBuyPrice: Double, memo: String) -> Unit = { _, _, _, _ -> },
+    onDeleteHolding: (symbol: String) -> Unit = {},
     onRefreshNow: () -> Unit = {},
     onClearCooldownNotice: () -> Unit = {},
     onSearchRemoteStock: suspend (String) -> List<Stock> = { emptyList() },
@@ -131,7 +143,13 @@ fun MarketWatchScreen(
     var groupDrawerOpen by remember { mutableStateOf(false) }
     var groupAnimKey by remember { mutableIntStateOf(0) }
     var showGroupManagerSheet by remember { mutableStateOf(false) }
+    var showHoldingEditorSheet by remember { mutableStateOf(false) }
+    var editingHoldingStock by remember { mutableStateOf<Stock?>(null) }
     var quickNewGroupName by remember { mutableStateOf("") }
+
+    val portfolioSummary = remember(holdings, stocks, displayCurrency, usdKrwRate) {
+        PortfolioValuationEngine.evaluate(holdings, stocks, displayCurrency, usdKrwRate)
+    }
 
     var sizeMetric by remember { mutableStateOf(TreemapSizeMetric.WEIGHT) }
     var extraInfoOpen by remember { mutableStateOf(false) }
@@ -204,6 +222,26 @@ fun MarketWatchScreen(
                         color = GlacialFrostLine.copy(alpha = 0.72f)
                     )
                 }
+
+                // 1.5 Live Market Session Badges (KR / US / CRYPTO) + USD/KRW FX Toggle
+                MarketSessionBadgeStrip(
+                    usdKrwRate = usdKrwRate,
+                    displayCurrency = displayCurrency,
+                    onToggleCurrency = onToggleDisplayCurrency,
+                    modifier = Modifier.ambitiousEntrance(order = 1)
+                )
+
+                // 1.8 Real Holdings & Multi-Currency P&L Summary Card
+                RealPortfolioPnlCard(
+                    summary = portfolioSummary,
+                    onToggleCurrency = onToggleDisplayCurrency,
+                    onOpenHoldingEditor = { target ->
+                        editingHoldingStock = target
+                        showHoldingEditorSheet = true
+                    },
+                    onSelectStock = onSelectStock,
+                    modifier = Modifier.ambitiousEntrance(order = 2)
+                )
 
                 // 2. Serene Architectural Live Portfolio Delta & Index Horizon Strip (Ambitious Scroll Parallax)
                 Column(
@@ -564,6 +602,23 @@ fun MarketWatchScreen(
 
                 Spacer(modifier = Modifier.height(86.dp))
             }
+        }
+
+        DrawingRevealBottomSheet(
+            visible = showHoldingEditorSheet,
+            title = "실보유 수량 · 평단가 입력",
+            subtitle = "실시간 환율(₩%,.0f/$)로 KRW/USD 자동 환산".format(usdKrwRate),
+            onDismiss = { showHoldingEditorSheet = false },
+            testTag = "holding_editor_sheet"
+        ) {
+            HoldingEditorSheetContent(
+                stocks = stocks,
+                existingHoldings = holdings,
+                initialStock = editingHoldingStock,
+                onSaveHolding = onSaveHolding,
+                onDeleteHolding = onDeleteHolding,
+                onDismiss = { showHoldingEditorSheet = false }
+            )
         }
 
         DrawingRevealBottomSheet(

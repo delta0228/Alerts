@@ -44,6 +44,7 @@ class StockDataManager(
         private const val PREFS_NAME = "market_sync_prefs"
         private const val KEY_LAST_SYNC_MS = "last_sync_millis"
         private const val KEY_CACHED_INDICES = "cached_indices"
+        private const val KEY_USD_KRW_RATE = "cached_usd_krw_rate"
     }
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -58,6 +59,12 @@ class StockDataManager(
 
     private val _sparklines = MutableStateFlow<Map<String, List<Double>>>(emptyMap())
     val sparklines: StateFlow<Map<String, List<Double>>> = _sparklines.asStateFlow()
+
+    private val _usdKrwRate = MutableStateFlow(
+        prefs.getFloat(KEY_USD_KRW_RATE, com.example.engine.PortfolioValuationEngine.DEFAULT_USD_KRW_RATE.toFloat()).toDouble()
+            .takeIf { it > 500.0 } ?: com.example.engine.PortfolioValuationEngine.DEFAULT_USD_KRW_RATE
+    )
+    val usdKrwRate: StateFlow<Double> = _usdKrwRate.asStateFlow()
 
     private val _syncStatus = MutableStateFlow(MarketSyncStatus(isLoading = false))
     val syncStatus: StateFlow<MarketSyncStatus> = _syncStatus.asStateFlow()
@@ -332,6 +339,16 @@ class StockDataManager(
                             remoteSource.fetchMarketIndex(sym, title)
                         }
                     }
+                }
+                val fxJob = async {
+                    semaphore.withPermit {
+                        remoteSource.fetchUsdKrwRate()
+                    }
+                }
+                val fxRate = fxJob.await()
+                if (fxRate != null && fxRate > 500.0) {
+                    _usdKrwRate.value = fxRate
+                    prefs.edit().putFloat(KEY_USD_KRW_RATE, fxRate.toFloat()).apply()
                 }
                 stockJobs.awaitAll() to indexJobs.awaitAll()
             }

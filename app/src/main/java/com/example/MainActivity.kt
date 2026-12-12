@@ -17,9 +17,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,8 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ai.configureAppCheck
@@ -55,6 +61,7 @@ import com.example.ui.screens.MarketWatchScreen
 import com.example.ui.screens.RuleBuilderScreen
 import com.example.ui.screens.RulesBacktestHubScreen
 import com.example.ui.screens.StockDetailScreen
+import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.MyApplicationTheme
 
 class MainActivity : ComponentActivity() {
@@ -98,6 +105,40 @@ class MainActivity : ComponentActivity() {
 fun StockAlertApp(viewModel: StockAlertViewModel) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val configuration = LocalConfiguration.current
+    val isExpandedDesk = configuration.screenWidthDp >= 600
+    val appTokens = LocalAppTokens.current
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val json = viewModel.exportBackupJson()
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                }
+                viewModel.setBackupStatusMessage("백업 저장 완료 (JSON)")
+            }.onFailure { err ->
+                viewModel.setBackupStatusMessage("백업 실패: ${err.localizedMessage ?: "쓰기 오류"}")
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (json.isNotBlank()) {
+                    viewModel.importBackupJson(json)
+                }
+            }.onFailure { err ->
+                viewModel.setBackupStatusMessage("복원 읽기 실패: ${err.localizedMessage ?: "읽기 오류"}")
+            }
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -139,6 +180,19 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val expressivePalette by viewModel.expressivePalette.collectAsStateWithLifecycle()
     val spatialMaterial by viewModel.spatialMaterial.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val holdings by viewModel.holdings.collectAsStateWithLifecycle()
+    val displayCurrency by viewModel.displayCurrency.collectAsStateWithLifecycle()
+    val usdKrwRate by viewModel.usdKrwRate.collectAsStateWithLifecycle()
+    val savedBacktestRuns by viewModel.recentBacktestRuns.collectAsStateWithLifecycle()
+    val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
+
+    // Active right-pane stock for Foldable / Tablet 2-Pane Trading Desk (600dp+)
+    var deskFocusedSymbol by remember { mutableStateOf("005930") }
+    val deskFocusedStock = remember(stocks, deskFocusedSymbol) {
+        stocks.find { it.symbol == deskFocusedSymbol }
+            ?: stocks.find { it.symbol == "MSFT" }
+            ?: stocks.firstOrNull()
+    }
 
     fun launchApkInstall(apkFile: java.io.File) {
         runCatching {
@@ -208,15 +262,100 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
             ) { screen ->
                 when (screen) {
                     is Screen.MarketWatch -> {
-                        MarketWatchScreen(
-                            stocks = stocks,
-                            favoriteGroups = favoriteGroups,
-                            selectedGroupId = selectedGroupId,
-                            selectedPalette = expressivePalette,
-                            spatialMaterial = spatialMaterial,
-                            onSelectPalette = { viewModel.setExpressivePalette(it) },
-                            onSelectMaterial = { viewModel.setSpatialMaterial(it) },
-                            onSelectGroup = { viewModel.selectGroup(it) },
+                        val onMarketStockTap: (com.example.model.Stock) -> Unit = { tapped ->
+                            if (isExpandedDesk) {
+                                deskFocusedSymbol = tapped.symbol
+                            } else {
+                                viewModel.navigateTo(Screen.StockDetail(tapped))
+                            }
+                        }
+                        if (isExpandedDesk && deskFocusedStock != null) {
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                MarketWatchScreen(
+                                    stocks = stocks,
+                                    favoriteGroups = favoriteGroups,
+                                    selectedGroupId = selectedGroupId,
+                                    selectedPalette = expressivePalette,
+                                    spatialMaterial = spatialMaterial,
+                                    onSelectPalette = { viewModel.setExpressivePalette(it) },
+                                    onSelectMaterial = { viewModel.setSpatialMaterial(it) },
+                                    onSelectGroup = { viewModel.selectGroup(it) },
+                                    onCreateGroup = { viewModel.createGroup(it) },
+                                    onRenameGroup = { id, name -> viewModel.renameGroup(id, name) },
+                                    onCycleGroupColor = { viewModel.cycleGroupColor(it) },
+                                    onMoveGroup = { id, delta -> viewModel.moveGroup(id, delta) },
+                                    onToggleStockInGroup = { gid, sym -> viewModel.toggleStockInGroup(gid, sym) },
+                                    onDeleteGroup = { viewModel.deleteGroup(it) },
+                                    isMonitoring = isMonitoring,
+                                    onToggleMonitoring = { viewModel.toggleMonitoring() },
+                                    onSelectStock = onMarketStockTap,
+                                    onToggleFavorite = { viewModel.toggleFavorite(it) },
+                                    onQuickAddAlert = { stock -> viewModel.navigateTo(Screen.RuleBuilder(stock = stock)) },
+                                    onOpenRuleBuilder = { viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 0)) },
+                                    onOpenConditionScanner = { viewModel.navigateTo(Screen.ConditionScanner) },
+                                    onOpenBacktest = { viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 1)) },
+                                    onOpenDocs = { viewModel.openArchitectureDocs() },
+                                    marketIndices = marketIndices,
+                                    sparklines = sparklines,
+                                    syncStatus = syncStatus,
+                                    rules = allRules,
+                                    histories = allHistories,
+                                    holdings = holdings,
+                                    displayCurrency = displayCurrency,
+                                    usdKrwRate = usdKrwRate,
+                                    onToggleDisplayCurrency = { viewModel.toggleDisplayCurrency() },
+                                    onSaveHolding = { sym, qty, avg, memo -> viewModel.saveHolding(sym, qty, avg, memo) },
+                                    onDeleteHolding = { sym -> viewModel.deleteHolding(sym) },
+                                    onRefreshNow = { viewModel.refreshMarketData() },
+                                    onClearCooldownNotice = { viewModel.clearCooldownNotice() },
+                                    onSearchRemoteStock = { query -> viewModel.searchAndAddRemoteStock(query) },
+                                    modifier = Modifier.weight(0.46f).fillMaxHeight()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .fillMaxHeight()
+                                        .background(appTokens.border)
+                                )
+                                val deskRules = allRules.filter {
+                                    it.targetSymbol == deskFocusedStock.symbol || it.scope.name.startsWith("ALL")
+                                }
+                                StockDetailScreen(
+                                    stock = deskFocusedStock,
+                                    allStocks = stocks,
+                                    dataManager = viewModel.dataManager,
+                                    activeRulesForStock = deskRules,
+                                    favoriteGroups = favoriteGroups,
+                                    onSwitchStock = { nextStock -> deskFocusedSymbol = nextStock.symbol },
+                                    onSearchRemoteStock = { query -> viewModel.searchAndAddRemoteStock(query) },
+                                    onToggleStockInGroup = { gid, sym -> viewModel.toggleStockInGroup(gid, sym) },
+                                    onCreateGroupWithStock = { name, sym -> viewModel.createGroup(name, sym) },
+                                    onRenameGroup = { gid, name -> viewModel.renameGroup(gid, name) },
+                                    onCycleGroupColor = { viewModel.cycleGroupColor(it) },
+                                    onMoveGroup = { gid, delta -> viewModel.moveGroup(gid, delta) },
+                                    onDeleteGroup = { viewModel.deleteGroup(it) },
+                                    onToggleRule = { id, enabled -> viewModel.toggleRule(id, enabled) },
+                                    onDeleteRule = { id -> viewModel.deleteRule(id) },
+                                    onAddAlert = { viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 0, initialStockId = deskFocusedStock.symbol)) },
+                                    onOpenBacktest = { st, _ -> viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 1, initialStockId = st.symbol)) },
+                                    longShortAgentState = longShortState,
+                                    onRecommendLongShort = { st, tf, candles, opts -> viewModel.recommendLongShortStrategy(st, tf, candles, opts) },
+                                    onApplyLongShortToBacktest = { rec -> viewModel.applyRecommendationToBacktest(rec) },
+                                    onToggleFavorite = { viewModel.toggleFavorite(deskFocusedStock.symbol) },
+                                    onNavigateBack = { viewModel.navigateTo(Screen.StockDetail(deskFocusedStock)) },
+                                    modifier = Modifier.weight(0.54f).fillMaxHeight()
+                                )
+                            }
+                        } else {
+                            MarketWatchScreen(
+                                stocks = stocks,
+                                favoriteGroups = favoriteGroups,
+                                selectedGroupId = selectedGroupId,
+                                selectedPalette = expressivePalette,
+                                spatialMaterial = spatialMaterial,
+                                onSelectPalette = { viewModel.setExpressivePalette(it) },
+                                onSelectMaterial = { viewModel.setSpatialMaterial(it) },
+                                onSelectGroup = { viewModel.selectGroup(it) },
                                 onCreateGroup = { viewModel.createGroup(it) },
                                 onRenameGroup = { id, name -> viewModel.renameGroup(id, name) },
                                 onCycleGroupColor = { viewModel.cycleGroupColor(it) },
@@ -225,7 +364,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 onDeleteGroup = { viewModel.deleteGroup(it) },
                                 isMonitoring = isMonitoring,
                                 onToggleMonitoring = { viewModel.toggleMonitoring() },
-                                onSelectStock = { viewModel.navigateTo(Screen.StockDetail(it)) },
+                                onSelectStock = onMarketStockTap,
                                 onToggleFavorite = { viewModel.toggleFavorite(it) },
                                 onQuickAddAlert = { stock ->
                                     viewModel.navigateTo(Screen.RuleBuilder(stock = stock))
@@ -245,11 +384,18 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 syncStatus = syncStatus,
                                 rules = allRules,
                                 histories = allHistories,
+                                holdings = holdings,
+                                displayCurrency = displayCurrency,
+                                usdKrwRate = usdKrwRate,
+                                onToggleDisplayCurrency = { viewModel.toggleDisplayCurrency() },
+                                onSaveHolding = { sym, qty, avg, memo -> viewModel.saveHolding(sym, qty, avg, memo) },
+                                onDeleteHolding = { sym -> viewModel.deleteHolding(sym) },
                                 onRefreshNow = { viewModel.refreshMarketData() },
                                 onClearCooldownNotice = { viewModel.clearCooldownNotice() },
                                 onSearchRemoteStock = { query -> viewModel.searchAndAddRemoteStock(query) }
                             )
                         }
+                    }
 
                         is Screen.Backtest -> {
                             BacktestScreen(
@@ -329,6 +475,8 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 onSaveGeminiApiKey = { viewModel.saveGeminiApiKey(it) },
                                 onClearGeminiApiKey = { viewModel.clearGeminiApiKey() },
                                 onBacktestCompleted = { viewModel.recordBacktestRun(it) },
+                                savedBacktestRuns = savedBacktestRuns,
+                                onClearSavedBacktestRuns = { viewModel.clearBacktestRuns() },
                                 initialTab = hubInitialTab,
                                 initialStockSymbol = hubInitialStock,
                                 onGenerateModuleWithAgent = { viewModel.generateModuleWithAgent(it) },
@@ -433,6 +581,9 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                         viewModel.downloadUpdateApk(release) { apkFile -> launchApkInstall(apkFile) }
                     },
                     onInstallReadyApk = { apkFile -> launchApkInstall(apkFile) },
+                    backupStatusMessage = backupStatus,
+                    onExportBackup = { exportBackupLauncher.launch("stocky_backup.json") },
+                    onImportBackup = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                     unreadCount = unreadCount,
                     activeRuleCount = activeRuleCount,
                     stockCount = stocks.size,

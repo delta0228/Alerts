@@ -11,6 +11,7 @@ import com.example.data.local.entities.AlertRuleEntity
 import com.example.data.local.entities.BacktestRunEntity
 import com.example.data.local.entities.CachedCandleEntity
 import com.example.data.local.entities.FavoriteGroupEntity
+import com.example.data.local.entities.HoldingEntity
 import com.example.data.local.entities.RecentSearchEntity
 import com.example.data.local.entities.StockEntity
 import kotlinx.coroutines.flow.Flow
@@ -135,5 +136,26 @@ interface FavoriteGroupDao {
     suspend fun upsertAll(groups: List<FavoriteGroupEntity>)
 
     @Query("DELETE FROM favorite_groups")
+    suspend fun clearAll()
+}
+
+@Dao
+interface HoldingDao {
+    @Query("SELECT * FROM holdings ORDER BY updatedAtMillis DESC")
+    fun getAllHoldings(): Flow<List<HoldingEntity>>
+
+    @Query("SELECT * FROM holdings")
+    suspend fun getAllHoldingsSnapshot(): List<HoldingEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(holding: HoldingEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(holdings: List<HoldingEntity>)
+
+    @Query("DELETE FROM holdings WHERE symbol = :symbol")
+    suspend fun deleteBySymbol(symbol: String)
+
+    @Query("DELETE FROM holdings")
     suspend fun clearAll()
 }

@@ -311,6 +311,13 @@ class MarketDataRemoteSource {
         return QuoteSnapshot(stock = updatedStock, sparkline = sparkline)
     }
 
+    suspend fun fetchUsdKrwRate(): Double? {
+        val result = getChartWithFailover("KRW=X", interval = "1d", range = "5d") ?: return null
+        val metaPrice = result.meta?.regularMarketPrice?.takeIf { it > 500.0 }
+        if (metaPrice != null) return metaPrice
+        return parseCandles(result).lastOrNull()?.close?.takeIf { it > 500.0 }
+    }
+
     suspend fun fetchMarketIndex(yahooSymbol: String, title: String): MarketIndex? {
         val result = getChartWithFailover(yahooSymbol, interval = "1d", range = "1mo") ?: return null
         val meta = result.meta ?: return null

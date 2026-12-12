@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ai.AgentGenerationState
 import com.example.data.ModularStrategyStore
 import com.example.data.StockDataManager
+import com.example.data.local.entities.BacktestRunEntity
 import com.example.engine.AttachedModulePipeline
 import com.example.engine.BacktestConfig
 import com.example.engine.BacktestEngine
@@ -141,6 +142,8 @@ fun RulesBacktestHubScreen(
     onSaveGeminiApiKey: (String) -> Unit = {},
     onClearGeminiApiKey: () -> Unit = {},
     onBacktestCompleted: (BacktestResult) -> Unit = {},
+    savedBacktestRuns: List<BacktestRunEntity> = emptyList(),
+    onClearSavedBacktestRuns: () -> Unit = {},
     initialTab: Int = 0,
     initialStockSymbol: String? = null,
     onGenerateModuleWithAgent: (String) -> Unit,
@@ -1179,6 +1182,79 @@ fun RulesBacktestHubScreen(
                                     }
                                 }
                                 if (idx < comboComparisons.lastIndex) HorizontalDivider(color = ClayBorder.copy(alpha = 0.6f))
+                            }
+                        }
+                    }
+
+                    // Saved Backtest History Ranking (persisted in Room DB)
+                    if (savedBacktestRuns.isNotEmpty()) {
+                        val hTokens = LocalAppTokens.current
+                        val runFmt = remember { SimpleDateFormat("MM/dd HH:mm", Locale.KOREA) }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .themedSurfaceCard()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "저장된 백테스트 이력 (${savedBacktestRuns.size})",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = hTokens.accent
+                                )
+                                Text(
+                                    text = "이력 비우기",
+                                    fontSize = 10.sp,
+                                    color = hTokens.textMuted,
+                                    modifier = Modifier.clickable { onClearSavedBacktestRuns() }
+                                )
+                            }
+                            HorizontalDivider(color = hTokens.border)
+                            savedBacktestRuns.take(8).forEachIndexed { idx, run ->
+                                val rCol = if (run.totalReturnPct >= 0.0) hTokens.signalUp else hTokens.signalDown
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { selectedBtSymbol = run.symbol }
+                                        .padding(vertical = 3.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${run.stockName.substringBefore(" (")} · ${run.strategyLabel}",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = hTokens.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${runFmt.format(Date(run.executedAtMillis))} · 승률 %.0f%% · 샤프 %.2f · MDD -%.1f%%".format(
+                                                run.winRatePct,
+                                                run.sharpeRatio,
+                                                run.maxDrawdownPct
+                                            ),
+                                            fontSize = 9.5.sp,
+                                            color = hTokens.textSecondary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "%+.1f%%".format(run.totalReturnPct),
+                                        style = TabularRateBadge.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold),
+                                        color = rCol
+                                    )
+                                }
+                                if (idx < savedBacktestRuns.take(8).lastIndex) {
+                                    HorizontalDivider(color = hTokens.border.copy(alpha = 0.45f))
+                                }
                             }
                         }
                     }

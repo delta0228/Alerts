@@ -443,6 +443,9 @@ fun DrawingHubOverlay(
     onCheckAppUpdate: () -> Unit = {},
     onDownloadAndInstallUpdate: (UpdateReleaseInfo) -> Unit = {},
     onInstallReadyApk: (java.io.File) -> Unit = {},
+    backupStatusMessage: String? = null,
+    onExportBackup: () -> Unit = {},
+    onImportBackup: () -> Unit = {},
     marketIndices: List<MarketIndex>,
     stockCount: Int,
     activeRuleCount: Int,
@@ -737,6 +740,67 @@ fun DrawingHubOverlay(
                                         is AppUpdateState.UpdateAvailable, is AppUpdateState.ReadyToInstall -> tokens.accentInk
                                         else -> tokens.textPrimary
                                     }
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = tokens.border.copy(alpha = 0.5f))
+
+                    // JSON Backup & Restore Strip (Groups · Holdings · Rules · Custom Modules)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "DATA BACKUP (JSON)",
+                                style = GlacialMicroMono.copy(fontSize = 8.sp),
+                                color = tokens.textMuted
+                            )
+                            Text(
+                                text = backupStatusMessage ?: "관심그룹 · 보유종목 · 알림규칙 백업/복원",
+                                fontSize = 9.5.sp,
+                                color = if (backupStatusMessage != null) tokens.signalUp else tokens.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Surface(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onExportBackup()
+                                },
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                color = tokens.surfaceElevated,
+                                border = BorderStroke(tokens.borderWidth, tokens.border),
+                                modifier = Modifier.testTag("hub_backup_export_btn")
+                            ) {
+                                Text(
+                                    text = "내보내기",
+                                    style = GlacialMicroMono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                    color = tokens.textPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onImportBackup()
+                                },
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                color = tokens.surfaceElevated,
+                                border = BorderStroke(tokens.borderWidth, tokens.borderHighlight),
+                                modifier = Modifier.testTag("hub_backup_import_btn")
+                            ) {
+                                Text(
+                                    text = "복원",
+                                    style = GlacialMicroMono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                    color = tokens.accent,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }

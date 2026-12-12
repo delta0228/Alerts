@@ -137,3 +137,15 @@ data class FavoriteGroupEntity(
     val symbolsCsv: String,
     val sortOrder: Int = 0
 )
+
+/**
+ * User's real portfolio holding (quantity & average buy price in stock's native currency).
+ */
+@Entity(tableName = "holdings")
+data class HoldingEntity(
+    @PrimaryKey val symbol: String,
+    val quantity: Double,
+    val avgBuyPrice: Double,
+    val memo: String = "",
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)

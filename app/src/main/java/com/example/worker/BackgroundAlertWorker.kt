@@ -13,6 +13,7 @@ import androidx.work.WorkerParameters
 import com.example.data.StockRepository
 import com.example.data.local.StockDatabase
 import com.example.data.remote.MarketDataRemoteSource
+import com.example.engine.MarketSessionHelper
 import com.example.engine.RuleEvaluationEngine
 import com.example.engine.TechnicalAnalysisEngine
 import com.example.model.ChartTimeframe
@@ -22,9 +23,10 @@ import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
 /**
- * WorkManager CoroutineWorker that evaluates active user alert rules in the background
- * even when STOCKY is closed, persisting live quotes/candles to Room and firing
- * deep-linked Android system notifications upon trigger.
+ * WorkManager CoroutineWorker:
+ * - Market-hours aware: skips closed equity markets to conserve battery & mobile data
+ * - Multi-timeframe aware: fetches/caches the exact ChartTimeframe required by each active AlertRule
+ * - Persists quotes/candles to Room & fires deep-linked notifications on genuine triggers
  */
 class BackgroundAlertWorker(
     appContext: Context,
@@ -41,7 +43,8 @@ class BackgroundAlertWorker(
                 cachedCandleDao = db.cachedCandleDao(),
                 recentSearchDao = db.recentSearchDao(),
                 backtestRunDao = db.backtestRunDao(),
-                favoriteGroupDao = db.favoriteGroupDao()
+                favoriteGroupDao = db.favoriteGroupDao(),
+                holdingDao = db.holdingDao()
             )
             val activeRules = repository.getActiveRules()
             if (activeRules.isEmpty()) return Result.success()
@@ -53,39 +56,43 @@ class BackgroundAlertWorker(
             val notifier = NotificationHelper(applicationContext)
             val now = System.currentTimeMillis()
 
-            // Collect symbols referenced by active rules
+            // Only evaluate stocks whose market is currently active (KR/US live or Crypto 24H)
             val targetStocks = stocks.filter { stock ->
-                activeRules.any { rule ->
-                    when (rule.scope) {
-                        RuleScope.SPECIFIC -> rule.targetSymbol.isBlank() || rule.targetSymbol == stock.symbol
-                        RuleScope.ALL_KOSPI -> stock.market.name == "KOSPI"
-                        RuleScope.ALL_KOSDAQ -> stock.market.name == "KOSDAQ"
-                        RuleScope.ALL_US -> stock.market.name == "US"
-                        RuleScope.ALL_CRYPTO -> stock.market.name == "CRYPTO"
-                        RuleScope.FAVORITES -> stock.isFavorite
-                    }
-                }
+                MarketSessionHelper.isMarketOpenForPolling(stock.market, now) &&
+                    activeRules.any { rule -> matchesRuleScope(rule.scope, rule.targetSymbol, stock) }
             }.take(16)
 
-            val triggeredRuleIdsThisPass = mutableSetOf<Long>()
+            if (targetStocks.isEmpty()) return Result.success()
+
+            val triggeredPairsThisPass = mutableSetOf<String>()
             val updatedStocks = mutableListOf<com.example.model.Stock>()
             for (stock in targetStocks) {
+                val matchingRules = activeRules.filter { matchesRuleScope(it.scope, it.targetSymbol, stock) }
+                if (matchingRules.isEmpty()) continue
+
                 val snapshot = remote.fetchLiveQuote(stock)
                 val effectiveStock = snapshot?.stock?.copy(isFavorite = stock.isFavorite) ?: stock
                 if (snapshot != null) {
                     updatedStocks.add(effectiveStock)
                 }
 
-                val rawCandles = remote.fetchCandles(effectiveStock, ChartTimeframe.DAILY)
-                    .ifEmpty {
-                        repository.loadCachedCandles(effectiveStock.symbol, ChartTimeframe.DAILY.name)?.first.orEmpty()
+                // Fetch each distinct timeframe needed by rules matching this stock
+                val candlesByTf = mutableMapOf<ChartTimeframe, List<com.example.model.CalculatedCandle>>()
+                matchingRules.map { it.timeframe }.distinct().forEach { tf ->
+                    val raw = remote.fetchCandles(effectiveStock, tf)
+                        .ifEmpty { repository.loadCachedCandles(effectiveStock.symbol, tf.name)?.first.orEmpty() }
+                    if (raw.isNotEmpty()) {
+                        repository.saveCachedCandles(effectiveStock.symbol, tf.name, raw)
+                        candlesByTf[tf] = TechnicalAnalysisEngine.calculateIndicators(raw)
                     }
-                if (rawCandles.isEmpty()) continue
-                repository.saveCachedCandles(effectiveStock.symbol, ChartTimeframe.DAILY.name, rawCandles)
-                val calculated = TechnicalAnalysisEngine.calculateIndicators(rawCandles)
+                }
 
-                for (rule in activeRules) {
-                    if (rule.id in triggeredRuleIdsThisPass && rule.cooldownMinutes > 0) continue
+                for (rule in matchingRules) {
+                    val pairKey = "${rule.id}:${effectiveStock.symbol}"
+                    if (pairKey in triggeredPairsThisPass) continue
+                    val calculated = candlesByTf[rule.timeframe].orEmpty()
+                    if (calculated.isEmpty()) continue
+
                     val triggered = RuleEvaluationEngine.evaluateRule(
                         rule = rule,
                         stock = effectiveStock,
@@ -93,7 +100,7 @@ class BackgroundAlertWorker(
                         currentTime = now
                     )
                     if (triggered != null) {
-                        triggeredRuleIdsThisPass.add(rule.id)
+                        triggeredPairsThisPass.add(pairKey)
                         val rowId = repository.insertHistory(triggered)
                         repository.updateRuleLastTriggered(rule.id, now)
                         notifier.sendStockAlertNotification(triggered.copy(id = rowId))
@@ -107,6 +114,17 @@ class BackgroundAlertWorker(
             Result.success()
         } catch (_: Exception) {
             Result.retry()
+        }
+    }
+
+    private fun matchesRuleScope(scope: RuleScope, targetSymbol: String, stock: com.example.model.Stock): Boolean {
+        return when (scope) {
+            RuleScope.SPECIFIC -> targetSymbol.isBlank() || targetSymbol == stock.symbol
+            RuleScope.ALL_KOSPI -> stock.market.name == "KOSPI"
+            RuleScope.ALL_KOSDAQ -> stock.market.name == "KOSDAQ"
+            RuleScope.ALL_US -> stock.market.name == "US"
+            RuleScope.ALL_CRYPTO -> stock.market.name == "CRYPTO"
+            RuleScope.FAVORITES -> stock.isFavorite
         }
     }
 }

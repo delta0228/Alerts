@@ -10,15 +10,18 @@ import com.example.ai.LongShortAgentState
 import com.example.ai.LongShortRecommendation
 import com.example.ai.LongShortStrategyAgent
 import com.example.ai.StrategyContextOption
-import com.example.data.local.entities.BacktestRunEntity
-import com.example.engine.BacktestResult
+import com.example.data.AppDataBackupManager
 import com.example.data.FavoriteGroup
 import com.example.data.FavoriteGroupStore
 import com.example.data.ModularStrategyStore
 import com.example.data.StockDataManager
 import com.example.data.StockRepository
 import com.example.data.local.StockDatabase
+import com.example.data.local.entities.BacktestRunEntity
+import com.example.data.local.entities.HoldingEntity
+import com.example.engine.BacktestResult
 import com.example.engine.BuiltInConditionModules
+import com.example.engine.DisplayCurrency
 import com.example.engine.LogicalCombinator
 import com.example.engine.ModularConditionSpec
 import com.example.engine.ModuleSourceTag
@@ -88,7 +91,8 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
         cachedCandleDao = db.cachedCandleDao(),
         recentSearchDao = db.recentSearchDao(),
         backtestRunDao = db.backtestRunDao(),
-        favoriteGroupDao = db.favoriteGroupDao()
+        favoriteGroupDao = db.favoriteGroupDao(),
+        holdingDao = db.holdingDao()
     )
     val dataManager = StockDataManager(application, repository)
     private val modularStrategyStore = ModularStrategyStore(application)
@@ -225,10 +229,106 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     val stocks: StateFlow<List<Stock>> = dataManager.stocks
     val marketIndices: StateFlow<List<MarketIndex>> = dataManager.marketIndices
     val sparklines: StateFlow<Map<String, List<Double>>> = dataManager.sparklines
+    val usdKrwRate: StateFlow<Double> = dataManager.usdKrwRate
     val syncStatus: StateFlow<MarketSyncStatus> = dataManager.syncStatus
     val refreshCooldownSeconds: StateFlow<Int> = dataManager.refreshCooldownSeconds
     val isMonitoring: StateFlow<Boolean> = dataManager.isMonitoring
     val latestAlert: StateFlow<AlertHistory?> = dataManager.latestAlertEvent
+
+    private val _displayCurrency = MutableStateFlow(
+        runCatching {
+            DisplayCurrency.valueOf(v3Prefs.getString("display_currency", DisplayCurrency.KRW.name) ?: DisplayCurrency.KRW.name)
+        }.getOrDefault(DisplayCurrency.KRW)
+    )
+    val displayCurrency: StateFlow<DisplayCurrency> = _displayCurrency.asStateFlow()
+
+    val holdings: StateFlow<List<HoldingEntity>> = repository.allHoldings.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    val recentBacktestRuns: StateFlow<List<BacktestRunEntity>> = repository.recentBacktestRuns.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    private val _backupStatus = MutableStateFlow<String?>(null)
+    val backupStatus: StateFlow<String?> = _backupStatus.asStateFlow()
+
+    fun toggleDisplayCurrency() {
+        val next = if (_displayCurrency.value == DisplayCurrency.KRW) DisplayCurrency.USD else DisplayCurrency.KRW
+        _displayCurrency.value = next
+        v3Prefs.edit().putString("display_currency", next.name).apply()
+    }
+
+    fun saveHolding(symbol: String, quantity: Double, avgBuyPrice: Double, memo: String = "") {
+        viewModelScope.launch {
+            if (quantity <= 0.0) {
+                repository.deleteHolding(symbol.uppercase())
+            } else {
+                repository.upsertHolding(
+                    HoldingEntity(
+                        symbol = symbol.uppercase(),
+                        quantity = quantity,
+                        avgBuyPrice = avgBuyPrice.coerceAtLeast(0.0),
+                        memo = memo.trim(),
+                        updatedAtMillis = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
+    fun deleteHolding(symbol: String) {
+        viewModelScope.launch {
+            repository.deleteHolding(symbol.uppercase())
+        }
+    }
+
+    fun clearBacktestRuns() {
+        viewModelScope.launch {
+            repository.clearBacktestRuns()
+        }
+    }
+
+    fun exportBackupJson(): String {
+        val customMods = _availableModules.value.filter { it.sourceTag != ModuleSourceTag.BUILTIN }
+        return AppDataBackupManager.exportToJson(
+            groups = _favoriteGroups.value,
+            holdings = holdings.value,
+            rules = allRules.value,
+            customModules = customMods
+        )
+    }
+
+    fun importBackupJson(json: String) {
+        viewModelScope.launch {
+            val result = AppDataBackupManager.importFromJson(json)
+            result.fold(
+                onSuccess = { data ->
+                    if (data.favoriteGroups.isNotEmpty()) {
+                        persistGroups(data.favoriteGroups)
+                    }
+                    repository.replaceAllHoldings(data.holdings)
+                    data.alertRules.forEach { repository.insertRule(it) }
+                    if (data.customModules.isNotEmpty()) {
+                        modularStrategyStore.saveCustomModules(data.customModules)
+                        _availableModules.value = BuiltInConditionModules.ALL + data.customModules
+                    }
+                    _backupStatus.value = "복원 완료: 그룹 ${data.favoriteGroups.size} · 보유 ${data.holdings.size} · 규칙 ${data.alertRules.size}"
+                },
+                onFailure = { err ->
+                    _backupStatus.value = "복원 실패: ${err.localizedMessage ?: "형식 오류"}"
+                }
+            )
+        }
+    }
+
+    fun setBackupStatusMessage(message: String?) {
+        _backupStatus.value = message
+    }
 
     private val _favoriteGroups = MutableStateFlow(favoriteGroupStore.loadGroups())
     val favoriteGroups: StateFlow<List<FavoriteGroup>> = _favoriteGroups.asStateFlow()

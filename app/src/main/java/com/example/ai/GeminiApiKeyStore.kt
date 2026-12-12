@@ -3,17 +3,30 @@ package com.example.ai
 import android.content.Context
 
 /**
- * Local preference store for user-supplied Gemini API Key.
- * When present, ConditionModuleAgent calls Gemini REST API directly;
- * when empty or offline, it falls back seamlessly to the on-device parser.
+ * Local preference store for user-supplied Gemini API Key encrypted via AndroidKeyStore (AES-256-GCM).
+ * Automatically upgrades any legacy plaintext key on read.
  */
 class GeminiApiKeyStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun loadApiKey(): String = prefs.getString(KEY_API, "").orEmpty().trim()
+    fun loadApiKey(): String {
+        val raw = prefs.getString(KEY_API, "").orEmpty().trim()
+        if (raw.isEmpty()) return ""
+        val plain = AndroidKeyStoreCipher.decrypt(raw).trim()
+        if (plain.isNotEmpty() && !AndroidKeyStoreCipher.isEncryptedPayload(raw)) {
+            saveApiKey(plain)
+        }
+        return plain
+    }
 
     fun saveApiKey(key: String) {
-        prefs.edit().putString(KEY_API, key.trim()).apply()
+        val clean = key.trim()
+        if (clean.isEmpty()) {
+            clearApiKey()
+            return
+        }
+        val encrypted = AndroidKeyStoreCipher.encrypt(clean)
+        prefs.edit().putString(KEY_API, encrypted).apply()
     }
 
     fun clearApiKey() {

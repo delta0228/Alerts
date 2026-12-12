@@ -9,6 +9,7 @@ import com.example.data.local.entities.AlertRuleEntity
 import com.example.data.local.entities.BacktestRunEntity
 import com.example.data.local.entities.CachedCandleEntity
 import com.example.data.local.entities.FavoriteGroupEntity
+import com.example.data.local.entities.HoldingEntity
 import com.example.data.local.entities.RecentSearchEntity
 import com.example.data.local.entities.StockEntity
 
@@ -20,9 +21,10 @@ import com.example.data.local.entities.StockEntity
         CachedCandleEntity::class,
         RecentSearchEntity::class,
         BacktestRunEntity::class,
-        FavoriteGroupEntity::class
+        FavoriteGroupEntity::class,
+        HoldingEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -33,6 +35,7 @@ abstract class StockDatabase : RoomDatabase() {
     abstract fun recentSearchDao(): RecentSearchDao
     abstract fun backtestRunDao(): BacktestRunDao
     abstract fun favoriteGroupDao(): FavoriteGroupDao
+    abstract fun holdingDao(): HoldingDao
 
     companion object {
         @Volatile
