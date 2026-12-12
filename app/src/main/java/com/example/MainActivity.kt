@@ -60,6 +60,7 @@ import com.example.ui.screens.ConditionScannerScreen
 import com.example.ui.screens.MarketWatchScreen
 import com.example.ui.screens.RuleBuilderScreen
 import com.example.ui.screens.RulesBacktestHubScreen
+import com.example.ui.screens.SmartMoneyInsightsScreen
 import com.example.ui.screens.StockDetailScreen
 import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.MyApplicationTheme
@@ -186,6 +187,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val savedBacktestRuns by viewModel.recentBacktestRuns.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val stockNewsState by viewModel.stockNewsState.collectAsStateWithLifecycle()
+    val smartMoneyState by viewModel.smartMoneyState.collectAsStateWithLifecycle()
 
     // Active right-pane stock for Foldable / Tablet 2-Pane Trading Desk (600dp+)
     var deskFocusedSymbol by remember { mutableStateOf("005930") }
@@ -235,6 +237,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
         is Screen.ConditionScanner -> "scanner"
         is Screen.AlertHistoryList, is Screen.RulesList, is Screen.Backtest -> "alerts"
         is Screen.StockDetail -> "chart"
+        is Screen.SmartMoney -> "smart_money"
         is Screen.RuleBuilder -> "alerts"
     }
 
@@ -243,7 +246,8 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
         is Screen.ConditionScanner -> 1
         is Screen.AlertHistoryList, is Screen.RulesList, is Screen.Backtest -> 2
         is Screen.StockDetail -> 3
-        is Screen.RuleBuilder -> 4
+        is Screen.SmartMoney -> 4
+        is Screen.RuleBuilder -> 5
     }
     var previousOrder by remember { mutableStateOf(0) }
     val currentOrder = screenOrder(currentScreen)
@@ -307,6 +311,8 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                     onToggleDisplayCurrency = { viewModel.toggleDisplayCurrency() },
                                     onSaveHolding = { sym, qty, avg, memo -> viewModel.saveHolding(sym, qty, avg, memo) },
                                     onDeleteHolding = { sym -> viewModel.deleteHolding(sym) },
+                                    nasdaqPositioning = smartMoneyState.positioning,
+                                    onOpenSmartMoney = { tab -> viewModel.navigateTo(Screen.SmartMoney(initialTab = tab)) },
                                     onRefreshNow = { viewModel.refreshMarketData() },
                                     onClearCooldownNotice = { viewModel.clearCooldownNotice() },
                                     onSearchRemoteStock = { query -> viewModel.searchAndAddRemoteStock(query) },
@@ -393,6 +399,8 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 onToggleDisplayCurrency = { viewModel.toggleDisplayCurrency() },
                                 onSaveHolding = { sym, qty, avg, memo -> viewModel.saveHolding(sym, qty, avg, memo) },
                                 onDeleteHolding = { sym -> viewModel.deleteHolding(sym) },
+                                nasdaqPositioning = smartMoneyState.positioning,
+                                onOpenSmartMoney = { tab -> viewModel.navigateTo(Screen.SmartMoney(initialTab = tab)) },
                                 onRefreshNow = { viewModel.refreshMarketData() },
                                 onClearCooldownNotice = { viewModel.clearCooldownNotice() },
                                 onSearchRemoteStock = { query -> viewModel.searchAndAddRemoteStock(query) }
@@ -563,6 +571,18 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 onNavigateBack = { viewModel.navigateTo(Screen.AlertHistoryList(initialTab = 0)) }
                             )
                         }
+
+                        is Screen.SmartMoney -> {
+                            SmartMoneyInsightsScreen(
+                                state = smartMoneyState,
+                                initialTab = screen.initialTab,
+                                onSelectGuru = { guruId -> viewModel.selectGuru(guruId) },
+                                onRefreshAll = { viewModel.refreshSmartMoneyData() },
+                                onOpenStockChart = { symbol -> viewModel.openStockBySymbol(symbol) },
+                                onCopyGuruToGroup = { guru -> viewModel.copyGuruToFavoriteGroup(guru) },
+                                onNavigateBack = { viewModel.navigateTo(Screen.MarketWatch) }
+                            )
+                        }
                     }
                 }
 
@@ -607,6 +627,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                             viewModel.navigateTo(Screen.StockDetail(defaultChartStock))
                         }
                     },
+                    onOpenSmartMoney = { tab -> viewModel.navigateTo(Screen.SmartMoney(initialTab = tab)) },
                     onRefreshChartAndMarket = {
                         val activeSym = (currentScreen as? Screen.StockDetail)?.stock?.symbol
                         viewModel.refreshMarketData(activeSymbol = activeSym)

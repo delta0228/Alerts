@@ -21,6 +21,8 @@ import com.example.data.StockRepository
 import com.example.data.local.StockDatabase
 import com.example.data.local.entities.BacktestRunEntity
 import com.example.data.local.entities.HoldingEntity
+import com.example.data.remote.CuratedGuruPortfolios
+import com.example.data.remote.SmartMoneyRemoteSource
 import com.example.engine.BacktestResult
 import com.example.engine.BuiltInConditionModules
 import com.example.engine.DisplayCurrency
@@ -32,9 +34,12 @@ import com.example.model.AlertHistory
 import com.example.model.AlertRule
 import com.example.model.CalculatedCandle
 import com.example.model.ChartTimeframe
+import com.example.model.GuruPortfolio
 import com.example.model.MarketIndex
 import com.example.model.MarketSyncStatus
+import com.example.model.MarketType
 import com.example.model.RuleType
+import com.example.model.SmartMoneyUiState
 import android.content.Context
 import com.example.BuildConfig
 import com.example.ui.theme.AppThemeMode
@@ -81,6 +86,7 @@ sealed class Screen {
     data object RulesList : Screen()
     data class AlertHistoryList(val initialTab: Int = 0, val initialStockId: String? = null) : Screen()
     data object ConditionScanner : Screen()
+    data class SmartMoney(val initialTab: Int = 0) : Screen()
 }
 
 class StockAlertViewModel(application: Application) : AndroidViewModel(application) {
@@ -263,6 +269,97 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     val stockNewsState: StateFlow<StockNewsUiState> = _stockNewsState.asStateFlow()
     private val newsCache = java.util.concurrent.ConcurrentHashMap<String, StockNewsUiState.Success>()
 
+    private val smartMoneyRemote = SmartMoneyRemoteSource()
+    private val _smartMoneyState = MutableStateFlow(
+        SmartMoneyUiState(
+            isLoading = true,
+            positioning = SmartMoneyRemoteSource.fallbackNasdaqPositioning(),
+            gurus = CuratedGuruPortfolios.ALL,
+            selectedGuruId = CuratedGuruPortfolios.ALL.first().id
+        )
+    )
+    val smartMoneyState: StateFlow<SmartMoneyUiState> = _smartMoneyState.asStateFlow()
+
+    fun refreshSmartMoneyData() {
+        viewModelScope.launch {
+            _smartMoneyState.value = _smartMoneyState.value.copy(isLoading = true, errorMessage = null)
+            val cot = smartMoneyRemote.fetchNasdaqFuturesPositioning()
+            _smartMoneyState.value = _smartMoneyState.value.copy(
+                isLoading = false,
+                positioning = cot
+            )
+            val currentGuru = _smartMoneyState.value.selectedGuru
+            if (currentGuru != null) {
+                hydrateSelectedGuruQuotes(currentGuru.id)
+            }
+        }
+    }
+
+    fun selectGuru(guruId: String) {
+        _smartMoneyState.value = _smartMoneyState.value.copy(selectedGuruId = guruId)
+        hydrateSelectedGuruQuotes(guruId)
+    }
+
+    private fun hydrateSelectedGuruQuotes(guruId: String) {
+        val target = _smartMoneyState.value.gurus.find { it.id == guruId } ?: return
+        viewModelScope.launch {
+            _smartMoneyState.value = _smartMoneyState.value.copy(isRefreshingQuotes = true)
+            val hydrated = smartMoneyRemote.hydrateGuruPortfolioLiveQuotes(target)
+            val updatedList = _smartMoneyState.value.gurus.map {
+                if (it.id == guruId) hydrated else it
+            }
+            _smartMoneyState.value = _smartMoneyState.value.copy(
+                isRefreshingQuotes = false,
+                gurus = updatedList
+            )
+        }
+    }
+
+    fun copyGuruToFavoriteGroup(guru: GuruPortfolio) {
+        val groupName = "${guru.investorName} 13F"
+        val symbols = guru.holdings.map { it.symbol }
+        val existing = _favoriteGroups.value.find { it.name == groupName }
+        val updatedGroups = if (existing != null) {
+            _favoriteGroups.value.map {
+                if (it.id == existing.id) it.copy(symbols = symbols) else it
+            }
+        } else {
+            val palette = FavoriteGroupStore.GROUP_COLOR_PALETTE
+            _favoriteGroups.value + FavoriteGroup(
+                id = "g_guru_${guru.id}",
+                name = groupName,
+                colorHex = palette[_favoriteGroups.value.size % palette.size],
+                symbols = symbols
+            )
+        }
+        persistGroups(updatedGroups)
+
+        // Ensure guru stocks exist in local Room watchlist so Treemap/Donut can render them immediately
+        viewModelScope.launch {
+            val knownSymbols = stocks.value.map { it.symbol.uppercase() }.toSet()
+            val missing = guru.holdings.filter { it.symbol.uppercase() !in knownSymbols }.map { h ->
+                Stock(
+                    symbol = h.symbol,
+                    name = h.name,
+                    market = MarketType.US,
+                    currentPrice = h.livePrice,
+                    changePrice = h.livePrice * (h.liveChangeRate / 100.0),
+                    changeRate = h.liveChangeRate,
+                    openPrice = h.livePrice,
+                    highPrice = h.livePrice,
+                    lowPrice = h.livePrice,
+                    prevClosePrice = if (h.livePrice > 0.0) h.livePrice / (1.0 + h.liveChangeRate / 100.0) else 0.0,
+                    volume = 1_000_000L,
+                    tradingValue = (h.livePrice * 1_000_000L).toLong()
+                )
+            }
+            if (missing.isNotEmpty()) {
+                repository.insertStocks(missing)
+                dataManager.refreshAllMarketData()
+            }
+        }
+    }
+
     fun loadStockNews(stock: Stock, forceRefresh: Boolean = false) {
         val key = stock.symbol.uppercase()
         val cached = newsCache[key]
@@ -376,6 +473,7 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
 
     init {
         BackgroundAlertScheduler.schedulePeriodicScan(application)
+        refreshSmartMoneyData()
         viewModelScope.launch {
             val dbGroups = repository.loadFavoriteGroupsFromDb()
             if (dbGroups.isNotEmpty()) {

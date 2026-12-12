@@ -457,6 +457,7 @@ fun DrawingHubOverlay(
     onOpenScanner: () -> Unit,
     onOpenAlertsHub: () -> Unit,
     onOpenChart: () -> Unit,
+    onOpenSmartMoney: (Int) -> Unit = {},
     onRefreshChartAndMarket: () -> Unit
 ) {
     val pal = LocalExpressivePalette.current
@@ -847,6 +848,67 @@ fun DrawingHubOverlay(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                        }
+                    }
+                }
+
+                // 2.5 Smart Money (Nasdaq Futures COT Long/Short + Famous Investor 13F) Quick Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onDismiss()
+                            onOpenSmartMoney(0)
+                        },
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        color = tokens.sheetBg,
+                        border = BorderStroke(tokens.borderWidth, tokens.borderHighlight),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("hub_open_nasdaq_cot_btn")
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp)) {
+                            Text(
+                                text = "NQ=F 선물 롱/숏",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = tokens.signalUp
+                            )
+                            Text(
+                                text = "CFTC COT 공식 포지션",
+                                fontSize = 9.sp,
+                                color = tokens.textSecondary
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onDismiss()
+                            onOpenSmartMoney(1)
+                        },
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        color = tokens.sheetBg,
+                        border = BorderStroke(tokens.borderWidth, tokens.border),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("hub_open_guru_13f_btn")
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp)) {
+                            Text(
+                                text = "유명 투자자 13F",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = tokens.accent
+                            )
+                            Text(
+                                text = "버핏 · 우드 · 버리 · 애크먼",
+                                fontSize = 9.sp,
+                                color = tokens.textSecondary
+                            )
                         }
                     }
                 }

@@ -69,6 +69,7 @@ import com.example.model.AlertHistory
 import com.example.model.AlertRule
 import com.example.model.MarketIndex
 import com.example.model.MarketSyncStatus
+import com.example.model.NasdaqFuturesPositioning
 import com.example.model.Stock
 import com.example.ui.components.AssetReturnHistoryCard
 import com.example.ui.components.DrawingBranchConnector
@@ -135,6 +136,8 @@ fun MarketWatchScreen(
     onToggleDisplayCurrency: () -> Unit = {},
     onSaveHolding: (symbol: String, quantity: Double, avgBuyPrice: Double, memo: String) -> Unit = { _, _, _, _ -> },
     onDeleteHolding: (symbol: String) -> Unit = {},
+    nasdaqPositioning: NasdaqFuturesPositioning? = null,
+    onOpenSmartMoney: (initialTab: Int) -> Unit = {},
     onRefreshNow: () -> Unit = {},
     onClearCooldownNotice: () -> Unit = {},
     onSearchRemoteStock: suspend (String) -> List<Stock> = { emptyList() },
@@ -229,6 +232,14 @@ fun MarketWatchScreen(
                     usdKrwRate = usdKrwRate,
                     displayCurrency = displayCurrency,
                     onToggleCurrency = onToggleDisplayCurrency,
+                    modifier = Modifier.ambitiousEntrance(order = 1)
+                )
+
+                // 1.6 Nasdaq-100 Futures (NQ=F) CFTC Long/Short Preview + Guru 13F Entry
+                SmartMoneyHomeStrip(
+                    positioning = nasdaqPositioning,
+                    onOpenFuturesTab = { onOpenSmartMoney(0) },
+                    onOpenGurusTab = { onOpenSmartMoney(1) },
                     modifier = Modifier.ambitiousEntrance(order = 1)
                 )
 
