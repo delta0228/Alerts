@@ -62,6 +62,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.FavoriteGroup
 import com.example.data.FavoriteGroupStore
+import com.example.engine.HoldingValuation
+import com.example.engine.PortfolioValuationEngine
+import com.example.engine.PortfolioValuationSummary
 import com.example.model.Stock
 import com.example.model.formatAssetPrice
 import com.example.ui.theme.AccentGold
@@ -100,9 +103,50 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 enum class TreemapSizeMetric(val label: String) {
+    HOLDING_VALUE("실보유 평가금"),
     WEIGHT("비중·시총"),
     VOLUME("거래량 급증"),
     ABS_CHANGE("변동폭(|%|)")
+}
+
+data class TreemapWeightedItem(
+    val stock: Stock,
+    val weight: Float,
+    val displayRatePct: Double,
+    val holdingValuation: HoldingValuation? = null
+)
+
+/**
+ * Pure helper mapping stocks + optional real PortfolioValuationSummary into weighted treemap items.
+ */
+fun resolveTreemapWeightedItems(
+    stocks: List<Stock>,
+    metric: TreemapSizeMetric,
+    portfolioSummary: PortfolioValuationSummary?
+): List<TreemapWeightedItem> {
+    if (metric == TreemapSizeMetric.HOLDING_VALUE) {
+        val allHoldings = portfolioSummary?.items.orEmpty()
+        if (allHoldings.isEmpty()) return emptyList()
+        val allowedSymbols = stocks.map { it.symbol.uppercase() }.toSet()
+        val scoped = allHoldings.filter { it.symbol.uppercase() in allowedSymbols }
+            .ifEmpty { allHoldings }
+        return scoped.map { h ->
+            TreemapWeightedItem(
+                stock = h.stock,
+                weight = h.marketValueDisplay.toFloat().coerceAtLeast(1f),
+                displayRatePct = h.unrealizedPnlPct,
+                holdingValuation = h
+            )
+        }
+    }
+    return stocks.map { st ->
+        TreemapWeightedItem(
+            stock = st,
+            weight = stockTreemapWeight(st, metric),
+            displayRatePct = st.changeRate,
+            holdingValuation = portfolioSummary?.items?.find { it.symbol.equals(st.symbol, ignoreCase = true) }
+        )
+    }
 }
 
 enum class ReturnHistoryPeriod(val label: String) {
@@ -161,7 +205,7 @@ private fun stockBaseWeight(stock: Stock): Double {
 private fun stockTreemapWeight(stock: Stock, metric: TreemapSizeMetric): Float {
     val baseRank = stockBaseWeight(stock).toFloat()
     return when (metric) {
-        TreemapSizeMetric.WEIGHT -> baseRank
+        TreemapSizeMetric.HOLDING_VALUE, TreemapSizeMetric.WEIGHT -> baseRank
         TreemapSizeMetric.VOLUME -> {
             val vBoost = if (stock.volume > 0L) (kotlin.math.ln(stock.volume.toDouble() + 10.0)).toFloat() else 5f
             (vBoost.pow(1.4f)).coerceAtLeast(12f)
@@ -250,6 +294,7 @@ fun SquarifiedTreemapView(
     stocks: List<Stock>,
     favoriteSymbols: Set<String>,
     sizeMetric: TreemapSizeMetric,
+    portfolioSummary: PortfolioValuationSummary? = null,
     onSelectStock: (Stock) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -264,7 +309,14 @@ fun SquarifiedTreemapView(
             .border(tokens.borderWidth, tokens.border, RoundedCornerShape(tokens.controlRadius + 2.dp))
             .testTag("market_treemap_box")
     ) {
-        if (stocks.isEmpty()) {
+        val weightedItems = remember(stocks, sizeMetric, portfolioSummary) {
+            resolveTreemapWeightedItems(stocks, sizeMetric, portfolioSummary)
+        }
+        val itemBySymbol = remember(weightedItems) {
+            weightedItems.associateBy { it.stock.symbol.uppercase() }
+        }
+
+        if (weightedItems.isEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -272,9 +324,26 @@ fun SquarifiedTreemapView(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("이 그룹에 등록된 종목이 없습니다.", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                Text(
+                    text = if (sizeMetric == TreemapSizeMetric.HOLDING_VALUE) {
+                        "등록된 실보유 종목이 없습니다."
+                    } else {
+                        "이 그룹에 등록된 종목이 없습니다."
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.textPrimary
+                )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("차트 페이지 상단 ★ 버튼이나 그룹 관리에서 추가해 보세요.", fontSize = 10.5.sp, color = TextMuted)
+                Text(
+                    text = if (sizeMetric == TreemapSizeMetric.HOLDING_VALUE) {
+                        "상단 '보유 입력'에서 수량과 평단가를 등록하면 계좌 비중 맵이 자동 생성됩니다."
+                    } else {
+                        "차트 페이지 상단 ★ 버튼이나 그룹 관리에서 추가해 보세요."
+                    },
+                    fontSize = 10.5.sp,
+                    color = tokens.textMuted
+                )
             }
             return@BoxWithConstraints
         }
@@ -283,14 +352,14 @@ fun SquarifiedTreemapView(
         val heightPx = with(density) { maxHeight.toPx() }
         val gapPx = with(density) { 2.dp.toPx() }
 
-        val rects = remember(stocks, sizeMetric, widthPx, heightPx) {
-            val weighted = stocks.map { it to stockTreemapWeight(it, sizeMetric) }
+        val rects = remember(weightedItems, widthPx, heightPx) {
+            val weighted = weightedItems.map { it.stock to it.weight }
             computeSquarifiedRects(weighted, widthPx, heightPx)
         }
 
         // Ambitious Diagonal Cascade Wave for Treemap Tiles
-        val cascadeProgress = remember(stocks.size, sizeMetric) { Animatable(0f) }
-        LaunchedEffect(stocks.size, sizeMetric) {
+        val cascadeProgress = remember(weightedItems.size, sizeMetric) { Animatable(0f) }
+        LaunchedEffect(weightedItems.size, sizeMetric) {
             cascadeProgress.snapTo(0f)
             cascadeProgress.animateTo(1f, tween(durationMillis = 680, easing = KineticWhipEasing))
         }
@@ -302,9 +371,20 @@ fun SquarifiedTreemapView(
             val twDp = with(density) { twPx.toDp() }
             val thDp = with(density) { thPx.toDp() }
             val areaDp = twDp.value * thDp.value
-            val pal = resolveTreemapPalette(tile.stock.changeRate, tokens)
+            val meta = itemBySymbol[tile.stock.symbol.uppercase()]
+            val holdingVal = meta?.holdingValuation
+            val isHoldingMode = sizeMetric == TreemapSizeMetric.HOLDING_VALUE && holdingVal != null && portfolioSummary != null
+            val effectiveRate = if (isHoldingMode) holdingVal!!.unrealizedPnlPct else tile.stock.changeRate
+            val pal = resolveTreemapPalette(effectiveRate, tokens)
             val isFav = tile.stock.symbol in favoriteSymbols || tile.stock.isFavorite
-            val pctText = "%+.2f%%".format(tile.stock.changeRate)
+            val pctText = "%+.2f%%".format(effectiveRate)
+            val subText = if (isHoldingMode && portfolioSummary != null && holdingVal != null) {
+                "${PortfolioValuationEngine.formatMoney(holdingVal.marketValueDisplay, portfolioSummary.currency)} · %.1f%%".format(holdingVal.weightPct)
+            } else if (tile.stock.currentPrice > 0.0) {
+                formatAssetPrice(tile.stock.currentPrice, tile.stock.market)
+            } else {
+                ""
+            }
             val tileCorner = if (tokens.isGlassStyle) 8.dp else 3.dp
             val diagNorm = ((tile.x + tile.y) / maxDiag).coerceIn(0f, 1f)
             val localP = ((cascadeProgress.value - diagNorm * 0.36f) / 0.64f).coerceIn(0f, 1f)
@@ -376,9 +456,9 @@ fun SquarifiedTreemapView(
                                     color = pal.pct,
                                     maxLines = 1
                                 )
-                                if (tile.stock.currentPrice > 0.0) {
+                                if (subText.isNotEmpty()) {
                                     Text(
-                                        text = formatAssetPrice(tile.stock.currentPrice, tile.stock.market),
+                                        text = subText,
                                         fontSize = 9.5.sp,
                                         color = pal.text.copy(alpha = 0.8f),
                                         maxLines = 1,
@@ -438,7 +518,7 @@ fun SquarifiedTreemapView(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "%+.1f%%".format(tile.stock.changeRate),
+                                text = "%+.1f%%".format(effectiveRate),
                                 fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = pal.pct,
@@ -459,6 +539,7 @@ fun SquarifiedTreemapView(
 fun PortfolioDonutCard(
     title: String,
     stocks: List<Stock>,
+    portfolioSummary: PortfolioValuationSummary? = null,
     isExtraInfoOpen: Boolean,
     onToggleExtraInfo: () -> Unit,
     onSelectStock: (Stock) -> Unit,
@@ -466,8 +547,12 @@ fun PortfolioDonutCard(
 ) {
     val pal = LocalExpressivePalette.current
     val tokens = LocalAppTokens.current
+    val hasRealHoldings = portfolioSummary?.hasHoldings == true
+    var useRealHoldingsMode by remember(hasRealHoldings) { mutableStateOf(hasRealHoldings) }
+    val activeRealMode = useRealHoldingsMode && hasRealHoldings && portfolioSummary != null
+
     val sweepAnim = remember { Animatable(0f) }
-    LaunchedEffect(title, stocks.size) {
+    LaunchedEffect(title, stocks.size, activeRealMode, portfolioSummary?.items?.size) {
         sweepAnim.snapTo(0f)
         sweepAnim.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
     }
@@ -488,14 +573,14 @@ fun PortfolioDonutCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "PORTFOLIO DONUT",
+                    text = if (activeRealMode) "REAL HOLDINGS DONUT" else "PORTFOLIO DONUT",
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.0.sp,
                     color = tokens.accentSecondary
                 )
                 Text(
-                    text = title,
+                    text = if (activeRealMode) "실보유 계좌 비중 (${portfolioSummary!!.items.size}종목)" else title,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = tokens.textPrimary,
@@ -520,33 +605,88 @@ fun PortfolioDonutCard(
             }
         }
 
-        if (stocks.isEmpty()) {
+        if (hasRealHoldings) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(true to "실보유 평가금", false to "관심 종목").forEach { (isReal, label) ->
+                    val picked = useRealHoldingsMode == isReal
+                    Surface(
+                        onClick = { useRealHoldingsMode = isReal },
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        color = if (picked) tokens.accent else tokens.surfaceRecessed,
+                        border = BorderStroke(tokens.borderWidth, if (picked) tokens.accent else tokens.border),
+                        modifier = Modifier.testTag(if (isReal) "donut_mode_real" else "donut_mode_watch")
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 9.5.sp,
+                            fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium,
+                            color = if (picked) tokens.accentInk else tokens.textSecondary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!activeRealMode && stocks.isEmpty()) {
             Text(
                 text = "선택된 그룹에 종목이 없어 도넛 비중을 계산할 수 없습니다.",
                 fontSize = 11.sp,
-                color = TextMuted
+                color = tokens.textMuted
             )
             return
         }
 
-        val sorted = remember(stocks) { stocks.sortedByDescending { stockBaseWeight(it) } }
-        val totalW = sorted.sumOf { stockBaseWeight(it) }.coerceAtLeast(1.0)
-        val weightedAvgChange = sorted.sumOf { it.changeRate * (stockBaseWeight(it) / totalW) }
+        val centerLabel: String
+        val centerPct: Double
+        val centerSubValue: String?
+        val slices: List<Triple<Stock?, Double, Color>>
+        val sliceRateBySymbol: Map<String, Double>
+        val restCount: Int
 
-        val topFive = sorted.take(5)
-        val restWeight = sorted.drop(5).sumOf { stockBaseWeight(it) }
-        val slices = buildList {
-            topFive.forEachIndexed { i, s ->
-                add(
-                    Triple(
-                        s as Stock?,
-                        (stockBaseWeight(s) / totalW * 100.0),
-                        palette[i % palette.size]
-                    )
-                )
+        if (activeRealMode && portfolioSummary != null) {
+            val held = portfolioSummary.items
+            centerLabel = "평가 손익"
+            centerPct = portfolioSummary.totalUnrealizedPnlPct
+            centerSubValue = PortfolioValuationEngine.formatMoney(portfolioSummary.totalMarketValue, portfolioSummary.currency)
+            val topFive = held.take(5)
+            val restPct = held.drop(5).sumOf { it.weightPct }
+            restCount = (held.size - 5).coerceAtLeast(0)
+            sliceRateBySymbol = held.associate { it.symbol.uppercase() to it.unrealizedPnlPct }
+            slices = buildList {
+                topFive.forEachIndexed { i, h ->
+                    add(Triple(h.stock as Stock?, h.weightPct, palette[i % palette.size]))
+                }
+                if (restPct > 0.0) {
+                    add(Triple(null, restPct, tokens.surfaceElevated))
+                }
             }
-            if (restWeight > 0.0) {
-                add(Triple(null, (restWeight / totalW * 100.0), tokens.surfaceElevated))
+        } else {
+            val sorted = remember(stocks) { stocks.sortedByDescending { stockBaseWeight(it) } }
+            val totalW = sorted.sumOf { stockBaseWeight(it) }.coerceAtLeast(1.0)
+            centerLabel = "가중 수익"
+            centerPct = sorted.sumOf { it.changeRate * (stockBaseWeight(it) / totalW) }
+            centerSubValue = null
+            val topFive = sorted.take(5)
+            val restWeight = sorted.drop(5).sumOf { stockBaseWeight(it) }
+            restCount = (sorted.size - 5).coerceAtLeast(0)
+            sliceRateBySymbol = sorted.associate { it.symbol.uppercase() to it.changeRate }
+            slices = buildList {
+                topFive.forEachIndexed { i, s ->
+                    add(
+                        Triple(
+                            s as Stock?,
+                            (stockBaseWeight(s) / totalW * 100.0),
+                            palette[i % palette.size]
+                        )
+                    )
+                }
+                if (restWeight > 0.0) {
+                    add(Triple(null, (restWeight / totalW * 100.0), tokens.surfaceElevated))
+                }
             }
         }
 
@@ -625,12 +765,20 @@ fun PortfolioDonutCard(
                     }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("가중 수익", fontSize = 8.5.sp, color = pal.textMuted, fontWeight = FontWeight.Medium)
+                    Text(centerLabel, fontSize = 8.5.sp, color = tokens.textMuted, fontWeight = FontWeight.Medium)
                     Text(
-                        text = "%+.2f%%".format(weightedAvgChange),
-                        style = TabularRateBadge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (weightedAvgChange >= 0.0) pal.positive else pal.negative
+                        text = "%+.2f%%".format(centerPct),
+                        style = TabularRateBadge.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                        color = if (centerPct >= 0.0) tokens.signalUp else tokens.signalDown
                     )
+                    if (!centerSubValue.isNullOrBlank()) {
+                        Text(
+                            text = centerSubValue,
+                            fontSize = 8.sp,
+                            color = tokens.textSecondary,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
@@ -639,8 +787,8 @@ fun PortfolioDonutCard(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 slices.forEach { (stockOpt, pct, col) ->
-                    val name = stockOpt?.name?.substringBefore(" (") ?: "외 ${sorted.size - 5}종목"
-                    val chg = stockOpt?.changeRate ?: weightedAvgChange
+                    val name = stockOpt?.name?.substringBefore(" (") ?: "외 ${restCount}종목"
+                    val chg = stockOpt?.let { sliceRateBySymbol[it.symbol.uppercase()] } ?: centerPct
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

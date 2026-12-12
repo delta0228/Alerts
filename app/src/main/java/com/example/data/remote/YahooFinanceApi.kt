@@ -56,7 +56,16 @@ data class YahooQuoteSeries(
 )
 
 data class YahooSearchResponse(
-    val quotes: List<YahooSearchQuote>? = null
+    val quotes: List<YahooSearchQuote>? = null,
+    val news: List<YahooNewsItem>? = null
+)
+
+data class YahooNewsItem(
+    val uuid: String? = null,
+    val title: String? = null,
+    val publisher: String? = null,
+    val link: String? = null,
+    val providerPublishTime: Long? = null
 )
 
 data class YahooSearchQuote(

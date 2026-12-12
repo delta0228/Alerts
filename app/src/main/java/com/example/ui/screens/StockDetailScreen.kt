@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ai.LongShortAgentState
 import com.example.ai.LongShortRecommendation
 import com.example.ai.RecommendedPosition
+import com.example.ai.StockNewsUiState
 import com.example.ai.StrategyContextOption
 import com.example.data.FavoriteGroup
 import com.example.data.StockDataManager
@@ -102,6 +103,7 @@ import com.example.ui.components.glacialCard
 import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.themedSurfaceCard
 import com.example.ui.theme.LocalExpressivePalette
+import com.example.ui.components.StockNewsSummaryCard
 import com.example.ui.theme.AccentGold
 import com.example.ui.theme.BrandPrimary
 import com.example.ui.theme.ClayBorder
@@ -163,6 +165,8 @@ fun StockDetailScreen(
     longShortAgentState: LongShortAgentState = LongShortAgentState.Idle,
     onRecommendLongShort: (Stock, ChartTimeframe, List<CalculatedCandle>, Set<StrategyContextOption>) -> Unit = { _, _, _, _ -> },
     onApplyLongShortToBacktest: (LongShortRecommendation) -> Unit = {},
+    stockNewsState: StockNewsUiState = StockNewsUiState.Idle,
+    onLoadStockNews: (Stock, Boolean) -> Unit = { _, _ -> },
     onToggleFavorite: () -> Unit,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -749,6 +753,17 @@ fun StockDetailScreen(
                         modifier = Modifier.testTag("cta_long_backtest_btn")
                     )
                 }
+
+                // 5. Latest Yahoo Finance News + Gemini 3-Line AI Summary Card
+                LaunchedEffect(stock.symbol) {
+                    onLoadStockNews(stock, false)
+                }
+                StockNewsSummaryCard(
+                    symbol = stock.symbol,
+                    newsState = stockNewsState,
+                    onRefreshNews = { onLoadStockNews(stock, true) },
+                    modifier = Modifier.ambitiousEntrance(order = 3, triggerKey = stock.symbol)
+                )
 
                 Spacer(modifier = Modifier.height(96.dp))
             }

@@ -9,6 +9,8 @@ import com.example.ai.GeminiApiKeyStore
 import com.example.ai.LongShortAgentState
 import com.example.ai.LongShortRecommendation
 import com.example.ai.LongShortStrategyAgent
+import com.example.ai.StockNewsSummaryAgent
+import com.example.ai.StockNewsUiState
 import com.example.ai.StrategyContextOption
 import com.example.data.AppDataBackupManager
 import com.example.data.FavoriteGroup
@@ -256,6 +258,45 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _backupStatus = MutableStateFlow<String?>(null)
     val backupStatus: StateFlow<String?> = _backupStatus.asStateFlow()
+
+    private val _stockNewsState = MutableStateFlow<StockNewsUiState>(StockNewsUiState.Idle)
+    val stockNewsState: StateFlow<StockNewsUiState> = _stockNewsState.asStateFlow()
+    private val newsCache = java.util.concurrent.ConcurrentHashMap<String, StockNewsUiState.Success>()
+
+    fun loadStockNews(stock: Stock, forceRefresh: Boolean = false) {
+        val key = stock.symbol.uppercase()
+        val cached = newsCache[key]
+        val now = System.currentTimeMillis()
+        if (!forceRefresh && cached != null && (now - cached.summary.analyzedAtMillis) < 5 * 60_000L) {
+            _stockNewsState.value = cached
+            return
+        }
+        viewModelScope.launch {
+            _stockNewsState.value = StockNewsUiState.Loading
+            try {
+                val articles = dataManager.fetchStockNews(stock, limit = 8)
+                val summary = StockNewsSummaryAgent.summarizeNews(
+                    stock = stock,
+                    articles = articles,
+                    apiKey = _geminiApiKey.value
+                )
+                val success = StockNewsUiState.Success(
+                    symbol = stock.symbol,
+                    articles = articles,
+                    summary = summary
+                )
+                newsCache[key] = success
+                _stockNewsState.value = success
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _stockNewsState.value = StockNewsUiState.Error(
+                    symbol = stock.symbol,
+                    message = "뉴스를 불러오지 못했습니다: ${e.localizedMessage ?: "네트워크 오류"}"
+                )
+            }
+        }
+    }
 
     fun toggleDisplayCurrency() {
         val next = if (_displayCurrency.value == DisplayCurrency.KRW) DisplayCurrency.USD else DisplayCurrency.KRW

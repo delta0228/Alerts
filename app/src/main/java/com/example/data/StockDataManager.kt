@@ -596,6 +596,10 @@ class StockDataManager(
         return remoteMatches
     }
 
+    suspend fun fetchStockNews(stock: Stock, limit: Int = 8): List<com.example.data.remote.StockNewsArticle> {
+        return remoteSource.fetchStockNews(stock, limit)
+    }
+
     /**
      * 2-hour periodic auto-refresh loop when monitoring is active
      */

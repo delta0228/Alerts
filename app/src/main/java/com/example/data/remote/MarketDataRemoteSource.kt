@@ -22,6 +22,14 @@ data class QuoteSnapshot(
     val sparkline: List<Double>
 )
 
+data class StockNewsArticle(
+    val id: String,
+    val title: String,
+    val publisher: String,
+    val link: String,
+    val publishedAtMillis: Long
+)
+
 data class ResolvedTickerAlias(
     val domainSymbol: String,
     val displayName: String,
@@ -316,6 +324,43 @@ class MarketDataRemoteSource {
         val metaPrice = result.meta?.regularMarketPrice?.takeIf { it > 500.0 }
         if (metaPrice != null) return metaPrice
         return parseCandles(result).lastOrNull()?.close?.takeIf { it > 500.0 }
+    }
+
+    suspend fun fetchStockNews(stock: Stock, limit: Int = 8): List<StockNewsArticle> = withContext(Dispatchers.IO) {
+        val ticker = toYahooTicker(stock.symbol, stock.market)
+        val queries = buildList {
+            add(ticker)
+            if (stock.symbol != ticker) add(stock.symbol)
+            val cleanName = stock.name.substringBefore(" (").trim()
+            if (cleanName.isNotEmpty() && !cleanName.equals(stock.symbol, ignoreCase = true)) {
+                add(cleanName)
+            }
+        }
+        for (q in queries) {
+            val resp = runCatching {
+                primaryApi.searchSymbols(query = q, quotesCount = 0, newsCount = limit)
+            }.getOrNull() ?: runCatching {
+                fallbackApi.searchSymbols(query = q, quotesCount = 0, newsCount = limit)
+            }.getOrNull()
+
+            val items = resp?.news.orEmpty()
+                .mapNotNull { n ->
+                    val title = n.title?.trim().orEmpty()
+                    if (title.isEmpty()) return@mapNotNull null
+                    StockNewsArticle(
+                        id = n.uuid?.takeIf { it.isNotBlank() } ?: "${q}_${title.hashCode()}",
+                        title = title,
+                        publisher = n.publisher?.trim().takeIf { !it.isNullOrEmpty() } ?: "Yahoo Finance",
+                        link = n.link?.trim().orEmpty(),
+                        publishedAtMillis = (n.providerPublishTime ?: 0L) * 1000L
+                    )
+                }
+                .distinctBy { it.title }
+                .take(limit)
+
+            if (items.isNotEmpty()) return@withContext items
+        }
+        emptyList()
     }
 
     suspend fun fetchMarketIndex(yahooSymbol: String, title: String): MarketIndex? {

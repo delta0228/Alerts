@@ -185,6 +185,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val usdKrwRate by viewModel.usdKrwRate.collectAsStateWithLifecycle()
     val savedBacktestRuns by viewModel.recentBacktestRuns.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
+    val stockNewsState by viewModel.stockNewsState.collectAsStateWithLifecycle()
 
     // Active right-pane stock for Foldable / Tablet 2-Pane Trading Desk (600dp+)
     var deskFocusedSymbol by remember { mutableStateOf("005930") }
@@ -341,6 +342,8 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                     longShortAgentState = longShortState,
                                     onRecommendLongShort = { st, tf, candles, opts -> viewModel.recommendLongShortStrategy(st, tf, candles, opts) },
                                     onApplyLongShortToBacktest = { rec -> viewModel.applyRecommendationToBacktest(rec) },
+                                    stockNewsState = stockNewsState,
+                                    onLoadStockNews = { st, force -> viewModel.loadStockNews(st, force) },
                                     onToggleFavorite = { viewModel.toggleFavorite(deskFocusedStock.symbol) },
                                     onNavigateBack = { viewModel.navigateTo(Screen.StockDetail(deskFocusedStock)) },
                                     modifier = Modifier.weight(0.54f).fillMaxHeight()
@@ -526,6 +529,8 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 onApplyLongShortToBacktest = { rec ->
                                     viewModel.applyRecommendationToBacktest(rec)
                                 },
+                                stockNewsState = stockNewsState,
+                                onLoadStockNews = { st, force -> viewModel.loadStockNews(st, force) },
                                 onToggleFavorite = { viewModel.toggleFavorite(liveStock.symbol) },
                                 onNavigateBack = {
                                     if (screen.returnToScanner) {

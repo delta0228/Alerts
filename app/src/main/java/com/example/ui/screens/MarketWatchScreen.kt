@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -528,7 +529,12 @@ fun MarketWatchScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
                             TreemapSizeMetric.entries.forEach { m ->
                                 val selected = sizeMetric == m
                                 Surface(
@@ -538,18 +544,21 @@ fun MarketWatchScreen(
                                     border = BorderStroke(
                                         0.75.dp,
                                         if (selected) pal.accentPrimary else GlacialFrostLine.copy(alpha = 0.18f)
-                                    )
+                                    ),
+                                    modifier = Modifier.testTag("treemap_metric_${m.name}")
                                 ) {
                                     Text(
                                         text = m.label,
                                         fontSize = 10.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) pal.accentPrimaryInk else pal.textSub,
+                                        maxLines = 1,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.size(6.dp))
                         Text(
                             text = "타일 탭 → 차트",
                             style = GlacialMicroMono.copy(fontSize = 8.5.sp),
@@ -561,15 +570,17 @@ fun MarketWatchScreen(
                         stocks = displayedStocks,
                         favoriteSymbols = allGroupedSymbols,
                         sizeMetric = sizeMetric,
+                        portfolioSummary = portfolioSummary,
                         onSelectStock = onSelectStock,
                         modifier = Modifier.height(294.dp)
                     )
                 }
 
-                // 5. Glacial Orbital-Wireframe Donut Portfolio Card
+                // 5. Glacial Orbital-Wireframe Donut Portfolio Card (Synced with Real Holdings Valuation)
                 PortfolioDonutCard(
                     title = if (activeGroup != null) "${activeGroup.name} 포트폴리오 비중" else "전체 포트폴리오 비중",
                     stocks = displayedStocks,
+                    portfolioSummary = portfolioSummary,
                     isExtraInfoOpen = extraInfoOpen,
                     onToggleExtraInfo = {
                         extraInfoOpen = !extraInfoOpen
