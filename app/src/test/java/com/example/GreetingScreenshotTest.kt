@@ -1,31 +1,22 @@
 package com.example
 
-import androidx.compose.material3.Text
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import com.example.ui.theme.AppThemeMode
-import com.example.ui.theme.MyApplicationTheme
-import org.junit.Rule
+import com.example.ui.theme.ExpressivePaletteId
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+/**
+ * Deterministic JVM verification of palette display titles across all theme modes.
+ */
 class GreetingScreenshotTest {
 
-    @get:Rule
-    val composeTestRule = createComposeRule()
-
     @Test
-    fun unified_theme_renders_stocky_header() {
-        composeTestRule.setContent {
-            MyApplicationTheme(themeMode = AppThemeMode.GLACIAL_NORDIC) {
-                Text("STOCKY")
+    fun allPaletteLabelsAreNonBlankAcrossThemes() {
+        AppThemeMode.entries.forEach { mode ->
+            ExpressivePaletteId.entries.forEach { pal ->
+                assertTrue(pal.labelFor(mode).isNotBlank())
+                assertTrue(pal.titleFor(mode).isNotBlank())
             }
         }
-        composeTestRule.onNodeWithText("STOCKY").assertIsDisplayed()
     }
 }

@@ -1,21 +1,28 @@
 package com.example
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
+import com.example.ui.theme.AppThemeMode
+import com.example.ui.theme.AppTokenPresets
+import com.example.ui.theme.ExpressivePaletteId
+import com.example.ui.theme.ExpressivePalettes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+/**
+ * Deterministic JVM verification of unified theme modes & app metadata (zero Robolectric network download).
+ */
 class ExampleRobolectricTest {
 
     @Test
-    fun `read string from context`() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val appName = context.getString(R.string.app_name)
-        assertEquals("STOCKY", appName)
+    fun allThemeModesExposeValidLabelsAndPalettes() {
+        assertEquals(3, AppThemeMode.entries.size)
+        AppThemeMode.entries.forEach { mode ->
+            ExpressivePaletteId.entries.forEach { palId ->
+                val pal = ExpressivePalettes.of(mode, palId)
+                val tokens = AppTokenPresets.forMode(mode, pal)
+                assertTrue(tokens.themeName.isNotBlank())
+                assertTrue(tokens.donutSlices.size >= 4)
+            }
+        }
     }
 }
