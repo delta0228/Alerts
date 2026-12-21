@@ -27,10 +27,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -49,8 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -58,11 +62,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.factcheck.EvaluatedClaim
+import com.example.factcheck.EvidenceOrigin
 import com.example.factcheck.FactCheckExecutionResult
+import com.example.factcheck.FactCheckMode
 import com.example.factcheck.FactCheckPreset
 import com.example.factcheck.FactCheckSampleCatalog
 import com.example.factcheck.SourceTier
 import com.example.factcheck.SourceWhitelistRegistry
+import com.example.factcheck.UnverifiedAuditLogger
 import com.example.ui.theme.GlacialMicroMono
 import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.themedSurfaceCard
@@ -84,12 +91,12 @@ sealed interface FactCheckUiState {
 fun FactCheckScreen(
     uiState: FactCheckUiState,
     inputText: String,
-    useLiveOfficialFeeds: Boolean,
+    factCheckMode: FactCheckMode,
     includeTier2CrossCheck: Boolean,
     includeWhiteHouseConfirm: Boolean,
     onInputTextChange: (String) -> Unit,
     onSelectPreset: (FactCheckPreset) -> Unit,
-    onToggleLiveFeeds: (Boolean) -> Unit,
+    onSelectMode: (FactCheckMode) -> Unit,
     onToggleTier2CrossCheck: (Boolean) -> Unit,
     onToggleWhiteHouseConfirm: (Boolean) -> Unit,
     onRunFactCheck: () -> Unit,
@@ -99,9 +106,11 @@ fun FactCheckScreen(
 ) {
     val tokens = LocalAppTokens.current
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var isDiscrepancyExpanded by remember { mutableStateOf(true) }
     var isOptionsExpanded by remember { mutableStateOf(false) }
+    var copyFeedback by remember { mutableStateOf<String?>(null) }
     val whitelist = remember { runCatching { SourceWhitelistRegistry.loadDefault() }.getOrNull() }
 
     Column(
@@ -181,6 +190,58 @@ fun FactCheckScreen(
             }
         }
 
+        // 1.5 Mode Switcher (DEMO Sample DB vs LIVE Official Feeds Only — strictly isolated)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .themedSurfaceCard()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FactCheckMode.entries.forEach { mode ->
+                    val active = mode == factCheckMode
+                    Surface(
+                        onClick = { onSelectMode(mode) },
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        color = if (active) tokens.accent else tokens.surfaceRecessed,
+                        border = BorderStroke(
+                            tokens.borderWidth,
+                            if (active) tokens.accent else tokens.border
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("fact_check_mode_${mode.name.lowercase()}")
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = mode.labelKo,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = if (active) tokens.accentInk else tokens.textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                text = if (factCheckMode == FactCheckMode.LIVE_ONLY) {
+                    "실시간 전용: Fed · NY Fed · Cboe · FRED · Treasury · White House · State · SEC EDGAR · BOJ · Reuters/AP/Bloomberg 실시간 조회 (샘플 DB 미혼입)"
+                } else {
+                    "데모 샘플 DB: 오프라인 검증·가드레일 시뮬레이션용 내장 공식 문서 사용 ([DEMO 샘플] 배지 표시)"
+                },
+                fontSize = 9.5.sp,
+                lineHeight = 13.5.sp,
+                color = tokens.textSecondary
+            )
+        }
+
         // 2. Input & Preset Card
         Column(
             modifier = Modifier
@@ -252,7 +313,7 @@ fun FactCheckScreen(
                 }
             }
 
-            // Collapsible Verification Options
+            // Collapsible Verification Options (Demo Simulation Toggles)
             if (isOptionsExpanded) {
                 Column(
                     modifier = Modifier
@@ -263,23 +324,26 @@ fun FactCheckScreen(
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    FactCheckToggleRow(
-                        title = "공식 기관 실시간 피드 조회 (Fed/NY Fed/Cboe/FRED)",
-                        checked = useLiveOfficialFeeds,
-                        onCheckedChange = onToggleLiveFeeds
-                    )
-                    HorizontalDivider(color = tokens.border.copy(alpha = 0.4f))
-                    FactCheckToggleRow(
-                        title = "Tier 2 복수 통신사 교차 확인 (Reuters + AP)",
-                        checked = includeTier2CrossCheck,
-                        onCheckedChange = onToggleTier2CrossCheck
-                    )
-                    HorizontalDivider(color = tokens.border.copy(alpha = 0.4f))
-                    FactCheckToggleRow(
-                        title = "당사자(백악관) 공식 발표 확인 포함",
-                        checked = includeWhiteHouseConfirm,
-                        onCheckedChange = onToggleWhiteHouseConfirm
-                    )
+                    if (factCheckMode == FactCheckMode.LIVE_ONLY) {
+                        Text(
+                            text = "실시간 공식 전용 모드에서는 샘플 시뮬레이션 토글이 비활성화되며 화이트리스트 실시간 피드만 대조합니다.",
+                            fontSize = 9.5.sp,
+                            color = tokens.textSecondary,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    } else {
+                        FactCheckToggleRow(
+                            title = "Tier 2 복수 통신사 교차 확인 (Reuters + AP)",
+                            checked = includeTier2CrossCheck,
+                            onCheckedChange = onToggleTier2CrossCheck
+                        )
+                        HorizontalDivider(color = tokens.border.copy(alpha = 0.4f))
+                        FactCheckToggleRow(
+                            title = "당사자(백악관) 공식 발표 확인 포함",
+                            checked = includeWhiteHouseConfirm,
+                            onCheckedChange = onToggleWhiteHouseConfirm
+                        )
+                    }
                 }
             }
 
@@ -678,7 +742,7 @@ fun FactCheckScreen(
                             )
                             if (artifacts?.excludedLogFile != null) {
                                 Text(
-                                    text = "저장 경로: ${artifacts.excludedLogFile.name}",
+                                    text = "저장 경로: ${artifacts.excludedLogFile.name} (최근 ${UnverifiedAuditLogger.DEFAULT_MAX_RETAINED_RUNS}건 자동 유지)",
                                     style = GlacialMicroMono.copy(fontSize = 8.5.sp),
                                     color = tokens.textMuted
                                 )
@@ -749,12 +813,94 @@ fun FactCheckScreen(
                                 )
                                 HorizontalDivider(color = tokens.border.copy(alpha = 0.5f))
                             }
-                            Text(
-                                text = "출력 JSON (Section 5 스키마)",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = tokens.textPrimary
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "출력 JSON (Section 5 스키마)",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tokens.textPrimary
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Surface(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(alert.reportJson))
+                                            copyFeedback = "JSON 복사 완료"
+                                        },
+                                        shape = RoundedCornerShape(tokens.controlRadius),
+                                        color = tokens.surfaceElevated,
+                                        border = BorderStroke(tokens.borderWidth, tokens.border),
+                                        modifier = Modifier.testTag("fact_check_copy_json_btn")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.ContentCopy,
+                                                contentDescription = "복사",
+                                                tint = tokens.accentSecondary,
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                            Text(
+                                                text = "복사",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = tokens.textPrimary
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            runCatching {
+                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "application/json"
+                                                    putExtra(Intent.EXTRA_SUBJECT, alert.mainAlertTitle)
+                                                    putExtra(Intent.EXTRA_TEXT, alert.reportJson)
+                                                }
+                                                context.startActivity(
+                                                    Intent.createChooser(shareIntent, "팩트체크 JSON 공유")
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                )
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(tokens.controlRadius),
+                                        color = tokens.surfaceElevated,
+                                        border = BorderStroke(tokens.borderWidth, tokens.borderHighlight),
+                                        modifier = Modifier.testTag("fact_check_share_json_btn")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Share,
+                                                contentDescription = "공유",
+                                                tint = tokens.accent,
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                            Text(
+                                                text = "공유",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = tokens.textPrimary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (copyFeedback != null) {
+                                Text(
+                                    text = copyFeedback!!,
+                                    fontSize = 9.5.sp,
+                                    color = tokens.signalUp
+                                )
+                            }
                             Text(
                                 text = alert.reportJson,
                                 fontFamily = FontFamily.Monospace,
@@ -863,14 +1009,34 @@ private fun VerifiedClaimRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "0$index · $tierText · ${item.referenceSourceName ?: "공식"}",
-                style = GlacialMicroMono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
-                color = tokens.signalUp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier.weight(1f)
-            )
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    color = if (item.evidenceOrigin == EvidenceOrigin.LIVE) tokens.signalUpTint else tokens.surfaceElevated,
+                    border = BorderStroke(
+                        tokens.borderWidth,
+                        if (item.evidenceOrigin == EvidenceOrigin.LIVE) tokens.signalUp else tokens.border
+                    )
+                ) {
+                    Text(
+                        text = item.evidenceOrigin.badgeLabel,
+                        style = GlacialMicroMono.copy(fontSize = 7.5.sp, fontWeight = FontWeight.ExtraBold),
+                        color = if (item.evidenceOrigin == EvidenceOrigin.LIVE) tokens.signalUp else tokens.textSecondary,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                    )
+                }
+                Text(
+                    text = "0$index · $tierText · ${item.referenceSourceName ?: "공식"}",
+                    style = GlacialMicroMono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                    color = tokens.signalUp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (!item.referenceDate.isNullOrBlank()) {
                 Text(
                     text = item.referenceDate,
@@ -946,11 +1112,28 @@ private fun DiscrepancyClaimRow(
             .padding(9.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            text = "DISCREPANCY #$index · ${item.referenceSourceName ?: item.result.evidenceTier}",
-            style = GlacialMicroMono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
-            color = tokens.accentSecondary
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(tokens.controlRadius),
+                color = if (item.evidenceOrigin == EvidenceOrigin.LIVE) tokens.signalUpTint else tokens.surfaceElevated,
+                border = BorderStroke(tokens.borderWidth, tokens.border)
+            ) {
+                Text(
+                    text = item.evidenceOrigin.badgeLabel,
+                    style = GlacialMicroMono.copy(fontSize = 7.5.sp, fontWeight = FontWeight.ExtraBold),
+                    color = if (item.evidenceOrigin == EvidenceOrigin.LIVE) tokens.signalUp else tokens.textSecondary,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                )
+            }
+            Text(
+                text = "DISCREPANCY #$index · ${item.referenceSourceName ?: item.result.evidenceTier}",
+                style = GlacialMicroMono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                color = tokens.accentSecondary
+            )
+        }
         Text(
             text = item.result.claimText,
             fontSize = 11.sp,

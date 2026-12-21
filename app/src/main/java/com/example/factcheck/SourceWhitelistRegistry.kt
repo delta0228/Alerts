@@ -130,6 +130,107 @@ class SourceWhitelistRegistry(val config: SourcesWhitelistConfig) {
 
     fun isWhitelisted(url: String?): Boolean = classifyUrl(url).isWhitelisted
 
+    /**
+     * Classifies a news item by URL first, then falls back to publisher name matching
+     * (helpful when aggregators like Google News RSS wrap the article URL under news.google.com).
+     */
+    fun classifyUrlOrPublisher(url: String?, publisherName: String?): SourceClassification {
+        val byUrl = classifyUrl(url)
+        if (byUrl.isWhitelisted || byUrl.isStateMedia ||
+            (byUrl.matchedSourceName != null && byUrl.isExcluded)
+        ) {
+            return byUrl
+        }
+        val pub = publisherName?.trim().orEmpty()
+        if (pub.isEmpty()) return byUrl
+        val lower = pub.lowercase()
+
+        if (hasStateMediaAttribution(pub)) {
+            return SourceClassification(
+                host = byUrl.host,
+                tier = SourceTier.NONE,
+                isWhitelisted = false,
+                isExcluded = true,
+                isStateMedia = true,
+                isOfficialPartyAuthority = false,
+                matchedSourceName = "STATE_MEDIA",
+                exclusionReason = "상대국 관영매체 단독 보도(당사자 공식 확인 없음)"
+            )
+        }
+        val excludedPublisherHints = listOf(
+            "youtube", "유튜브", "substack", "medium", "tistory", "블로그", "blog",
+            "reddit", "디시", "커뮤니티", "seeking alpha", "seekingalpha", "x.com"
+        )
+        if (excludedPublisherHints.any { lower.contains(it) }) {
+            return SourceClassification(
+                host = byUrl.host,
+                tier = SourceTier.NONE,
+                isWhitelisted = false,
+                isExcluded = true,
+                isStateMedia = false,
+                isOfficialPartyAuthority = false,
+                matchedSourceName = "EXCLUDED_COMMENTARY",
+                exclusionReason = "블로그·영상 해설·커뮤니티 출처는 단독 근거 불가"
+            )
+        }
+
+        val tier1PublisherAliases = mapOf(
+            "federal reserve" to "Board of Governors of the Federal Reserve System (FOMC)",
+            "연준" to "Board of Governors of the Federal Reserve System (FOMC)",
+            "new york fed" to "Federal Reserve Bank of New York",
+            "뉴욕 연은" to "Federal Reserve Bank of New York",
+            "treasury" to "U.S. Department of the Treasury",
+            "white house" to "The White House",
+            "백악관" to "The White House",
+            "sec" to "U.S. Securities and Exchange Commission (SEC EDGAR)",
+            "cboe" to "Cboe Global Markets",
+            "bank of japan" to "Bank of Japan (BOJ)",
+            "일본은행" to "Bank of Japan (BOJ)",
+            "fred" to "Federal Reserve Economic Data (FRED / St. Louis Fed)",
+            "한국은행" to "Bank of Korea / FSC / FSS DART"
+        )
+        tier1PublisherAliases.entries.firstOrNull { lower.contains(it.key) }?.let { (_, name) ->
+            return SourceClassification(
+                host = byUrl.host,
+                tier = SourceTier.TIER_1,
+                isWhitelisted = true,
+                isExcluded = false,
+                isStateMedia = false,
+                isOfficialPartyAuthority = true,
+                matchedSourceName = name,
+                exclusionReason = null
+            )
+        }
+
+        val tier2PublisherAliases = mapOf(
+            "reuters" to "Reuters",
+            "로이터" to "Reuters",
+            "ap news" to "Associated Press (AP News)",
+            "associated press" to "Associated Press (AP News)",
+            "ap통신" to "Associated Press (AP News)",
+            "bloomberg" to "Bloomberg",
+            "블룸버그" to "Bloomberg",
+            "afp" to "Agence France-Presse (AFP)",
+            "financial times" to "Financial Times",
+            "wall street journal" to "The Wall Street Journal",
+            "wsj" to "The Wall Street Journal"
+        )
+        tier2PublisherAliases.entries.firstOrNull { lower.contains(it.key) }?.let { (_, name) ->
+            return SourceClassification(
+                host = byUrl.host,
+                tier = SourceTier.TIER_2,
+                isWhitelisted = true,
+                isExcluded = false,
+                isStateMedia = false,
+                isOfficialPartyAuthority = false,
+                matchedSourceName = name,
+                exclusionReason = null
+            )
+        }
+
+        return byUrl
+    }
+
     fun canonicalSourceKey(url: String?): String {
         val classification = classifyUrl(url)
         return (classification.matchedSourceName ?: classification.host).lowercase()

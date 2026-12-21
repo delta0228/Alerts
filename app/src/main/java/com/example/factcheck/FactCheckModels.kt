@@ -10,6 +10,16 @@ enum class SourceTier {
     NONE
 }
 
+enum class EvidenceOrigin(val badgeLabel: String) {
+    LIVE("LIVE 공식"),
+    DEMO("DEMO 샘플")
+}
+
+enum class FactCheckMode(val labelKo: String) {
+    DEMO_SAMPLE("데모 샘플 DB"),
+    LIVE_ONLY("실시간 공식 전용")
+}
+
 enum class ClaimType(val wireValue: String) {
     FACT("fact"),
     POLICY("policy"),
@@ -82,7 +92,8 @@ data class EvidenceDocument(
     val isEnactedLaw: Boolean? = null,
     val isOfficialPartyConfirmation: Boolean = false,
     val coversFullPortfolioStrategy: Boolean? = null,
-    val keywords: List<String> = emptyList()
+    val keywords: List<String> = emptyList(),
+    val origin: EvidenceOrigin = EvidenceOrigin.DEMO
 )
 
 /**
@@ -120,7 +131,8 @@ data class EvaluatedClaim(
     val referenceSourceName: String?,
     val marketDataBasisNote: String?,
     val corroboratingUrls: List<String> = emptyList(),
-    val triggeredGuardrails: Set<GuardrailFlag> = emptySet()
+    val triggeredGuardrails: Set<GuardrailFlag> = emptySet(),
+    val evidenceOrigin: EvidenceOrigin = EvidenceOrigin.DEMO
 )
 
 /**

@@ -55,11 +55,67 @@ class DeterministicClaimExtractor(
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
             for (part in parts) {
-                val restored = if (part.endsWith(".") || part.endsWith("!") || part.endsWith("?")) part else "$part."
-                result.add(restored)
+                val subClauses = splitCompoundClauses(part)
+                for (clause in subClauses) {
+                    val restored = if (clause.endsWith(".") || clause.endsWith("!") || clause.endsWith("?")) clause else "$clause."
+                    result.add(restored)
+                }
             }
         }
         return result
+    }
+
+    /**
+     * Splits compound sentences into atomic clauses ONLY when distinct fact/forecast or
+     * contrasting attributions are mixed inside a single sentence, while preserving unified
+     * single-event statements (e.g., FOMC rate cut + FOMC dot plot in one sentence).
+     */
+    internal fun splitCompoundClauses(sentence: String): List<String> {
+        val clauseDelimiters = listOf(
+            Regex(",\\s*(?:이에\\s*따라|반면|그러나|한편)\\s+"),
+            Regex("\\s+(?:이에\\s*따라|반면|그러나|한편)\\s+"),
+            Regex("(?<=했고|했으며|했으나|했지만|하지만|지만),\\s+"),
+            Regex(",\\s*(?:while|whereas|and\\s+analysts\\s+expect|which\\s+is\\s+expected\\s+to)\\s+", RegexOption.IGNORE_CASE)
+        )
+
+        var current = listOf(sentence.trim())
+        for (delimiter in clauseDelimiters) {
+            val next = mutableListOf<String>()
+            for (segment in current) {
+                val split = segment.split(delimiter).map { it.trim().trimEnd(',') }.filter { it.isNotEmpty() }
+                if (split.size >= 2 && shouldAcceptClauseSplit(split)) {
+                    next.addAll(split)
+                } else {
+                    next.add(segment)
+                }
+            }
+            current = next
+        }
+        return current
+    }
+
+    private fun shouldAcceptClauseSplit(parts: List<String>): Boolean {
+        if (parts.any { it.length < 8 }) return false
+        val forecastCue = listOf(
+            "전망", "예상", "랠리", "급등할", "상승할", "하락할", "본격화될", "불가피",
+            "forecast", "expected", "rally", "will surge", "likely to"
+        )
+        val hasForecastPart = parts.any { p ->
+            val l = p.lowercase()
+            forecastCue.any { l.contains(it) } && !l.contains("점도표") && !l.contains("dot plot")
+        }
+        val hasNonForecastPart = parts.any { p ->
+            val l = p.lowercase()
+            forecastCue.none { l.contains(it) } || l.contains("점도표") || l.contains("dot plot")
+        }
+        if (hasForecastPart && hasNonForecastPart) return true
+
+        val distinctEntities = parts.map { p -> extractEntity(p, p.lowercase()) }.distinct()
+        if (distinctEntities.size >= 2) return true
+
+        val hasStateMediaSplit = parts.any { whitelist.hasStateMediaAttribution(it) } &&
+            parts.any { !whitelist.hasStateMediaAttribution(it) }
+        return hasStateMediaSplit
     }
 
     private fun cleanBulletPrefix(sentence: String): String {

@@ -191,7 +191,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val smartMoneyState by viewModel.smartMoneyState.collectAsStateWithLifecycle()
     val factCheckState by viewModel.factCheckState.collectAsStateWithLifecycle()
     val factCheckInputText by viewModel.factCheckInputText.collectAsStateWithLifecycle()
-    val factCheckUseLiveFeeds by viewModel.factCheckUseLiveFeeds.collectAsStateWithLifecycle()
+    val factCheckMode by viewModel.factCheckMode.collectAsStateWithLifecycle()
     val factCheckTier2CrossCheck by viewModel.factCheckTier2CrossCheck.collectAsStateWithLifecycle()
     val factCheckWhiteHouseConfirm by viewModel.factCheckWhiteHouseConfirm.collectAsStateWithLifecycle()
 
@@ -240,6 +240,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
             hasGeminiKey = hasGeminiKey,
             onLoadStockNews = { st, force -> viewModel.loadStockNews(st, force) },
             onRequestGeminiNewsSummary = { st -> viewModel.summarizeStockNewsWithGemini(st) },
+            onOpenFactCheckWithNews = { compiled -> viewModel.openFactCheckWithNews(compiled) },
             allHoldings = holdings,
             onSaveHolding = { sym, qty, avg, memo -> viewModel.saveHolding(sym, qty, avg, memo) },
             onDeleteHolding = { sym -> viewModel.deleteHolding(sym) },
@@ -609,6 +610,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 hasGeminiKey = hasGeminiKey,
                                 onLoadStockNews = { st, force -> viewModel.loadStockNews(st, force) },
                                 onRequestGeminiNewsSummary = { st -> viewModel.summarizeStockNewsWithGemini(st) },
+                                onOpenFactCheckWithNews = { compiled -> viewModel.openFactCheckWithNews(compiled) },
                                 allHoldings = holdings,
                                 onSaveHolding = { sym, qty, avg, memo -> viewModel.saveHolding(sym, qty, avg, memo) },
                                 onDeleteHolding = { sym -> viewModel.deleteHolding(sym) },
@@ -681,12 +683,12 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 FactCheckScreen(
                                     uiState = factCheckState,
                                     inputText = factCheckInputText,
-                                    useLiveOfficialFeeds = factCheckUseLiveFeeds,
+                                    factCheckMode = factCheckMode,
                                     includeTier2CrossCheck = factCheckTier2CrossCheck,
                                     includeWhiteHouseConfirm = factCheckWhiteHouseConfirm,
                                     onInputTextChange = { viewModel.updateFactCheckInput(it) },
                                     onSelectPreset = { viewModel.selectFactCheckPreset(it) },
-                                    onToggleLiveFeeds = { viewModel.setFactCheckUseLiveFeeds(it) },
+                                    onSelectMode = { viewModel.setFactCheckMode(it) },
                                     onToggleTier2CrossCheck = { viewModel.setFactCheckTier2CrossCheck(it) },
                                     onToggleWhiteHouseConfirm = { viewModel.setFactCheckWhiteHouseConfirm(it) },
                                     onRunFactCheck = { viewModel.runFactCheck() },

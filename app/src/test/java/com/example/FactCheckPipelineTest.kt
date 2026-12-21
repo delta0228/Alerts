@@ -4,11 +4,13 @@ import com.example.factcheck.ClaimType
 import com.example.factcheck.ClaimVerificationEngine
 import com.example.factcheck.DeterministicClaimExtractor
 import com.example.factcheck.EvidenceDocument
+import com.example.factcheck.EvidenceOrigin
 import com.example.factcheck.FactCheckJsonCodec
 import com.example.factcheck.FactCheckPipeline
 import com.example.factcheck.FactCheckSampleCatalog
 import com.example.factcheck.GuardrailFlag
 import com.example.factcheck.InMemoryEvidenceProvider
+import com.example.factcheck.LiveOfficialEvidenceProvider
 import com.example.factcheck.MarketDataBasis
 import com.example.factcheck.SourceTier
 import com.example.factcheck.SourceWhitelistRegistry
@@ -422,7 +424,7 @@ class FactCheckPipelineTest {
     @Test
     fun geminiHubBuiltInPresetsRunCleanlyEndToEnd() = runTest {
         val registry = SourceWhitelistRegistry.loadDefault()
-        assertEquals(3, FactCheckSampleCatalog.presets.size)
+        assertEquals(4, FactCheckSampleCatalog.presets.size)
 
         for (preset in FactCheckSampleCatalog.presets) {
             val docs = FactCheckSampleCatalog.buildReferenceDocuments(
@@ -439,5 +441,110 @@ class FactCheckPipelineTest {
             assertTrue("Preset ${preset.id} should extract at least 2 claims", run.alert.report.results.size >= 2)
             assertTrue("Preset ${preset.id} should produce at least 1 VERIFIED item", run.alert.verifiedItems.isNotEmpty())
         }
+    }
+
+    @Test
+    fun compoundSentenceSplitsMixedFactAndForecastIntoDistinctAtomicClaims() = runTest {
+        val registry = SourceWhitelistRegistry.loadDefault()
+        val compound = "연준이 12월 FOMC에서 기준금리를 3.50%~3.75%로 25bp 인하했고, 이에 따라 연말 산타 랠리가 본격화될 전망이다."
+        val docs = FactCheckSampleCatalog.buildReferenceDocuments()
+        val pipeline = FactCheckPipeline(
+            whitelist = registry,
+            claimExtractor = DeterministicClaimExtractor(registry),
+            evidenceRetriever = WhitelistedEvidenceRetriever(registry, listOf(InMemoryEvidenceProvider(docs))),
+            verificationEngine = ClaimVerificationEngine(registry)
+        )
+        val run = pipeline.run(compound)
+        assertEquals(2, run.alert.report.results.size)
+        assertEquals("policy", run.alert.report.results[0].claimType)
+        assertEquals("VERIFIED", run.alert.report.results[0].status)
+        assertEquals("forecast", run.alert.report.results[1].claimType)
+        assertEquals("UNVERIFIED_OR_OPINION", run.alert.report.results[1].status)
+    }
+
+    @Test
+    fun liveOfficialParsersHandleFredCsvSecEdgarAtomAndTier2ScopedRss() {
+        val registry = SourceWhitelistRegistry.loadDefault()
+        val liveProvider = LiveOfficialEvidenceProvider()
+
+        val fredCsv = """
+            observation_date,DFEDTARU
+            2025-12-09,4.00
+            2025-12-10,3.75
+        """.trimIndent()
+        val fredDoc = liveProvider.parseFredCsvLatest(fredCsv, "DFEDTARU", "FRED Target Upper", "FOMC / Federal Reserve")
+        assertNotNull(fredDoc)
+        assertEquals(EvidenceOrigin.LIVE, fredDoc!!.origin)
+        assertEquals("3.75%", fredDoc.metricOrValue)
+        assertEquals("https://fred.stlouisfed.org/series/DFEDTARU", fredDoc.url)
+
+        val secAtom = """
+            <?xml version="1.0" encoding="ISO-8859-1"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <title>13F-HR - SCION ASSET MANAGEMENT, LLC (0001649339)</title>
+                <link rel="alternate" type="text/html" href="https://www.sec.gov/Archives/edgar/data/1649339/000164933925000012/index.htm"/>
+                <summary type="html">Form 13F-HR quarterly holdings filing</summary>
+                <updated>2025-12-16T16:05:00-05:00</updated>
+              </entry>
+            </feed>
+        """.trimIndent()
+        val secDocs = liveProvider.parseAtomItems(secAtom, "SEC EDGAR", "Institutional Position / Strategy")
+        assertEquals(1, secDocs.size)
+        assertEquals(EvidenceOrigin.LIVE, secDocs[0].origin)
+        assertEquals(false, secDocs[0].coversFullPortfolioStrategy)
+        assertTrue(registry.isWhitelisted(secDocs[0].url))
+
+        val tier2Rss = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rss version="2.0"><channel>
+              <item>
+                <title>BOJ holds rate at 0.50% - Reuters</title>
+                <pubDate>Fri, 19 Dec 2025 04:00:00 GMT</pubDate>
+                <source url="https://www.reuters.com">Reuters</source>
+              </item>
+              <item>
+                <title>Random blog claims BOJ shock - MacroBlog</title>
+                <pubDate>Fri, 19 Dec 2025 04:10:00 GMT</pubDate>
+                <source url="https://macroblog.substack.com">MacroBlog</source>
+              </item>
+            </channel></rss>
+        """.trimIndent()
+        val wireDocs = liveProvider.parseTier2ScopedRssItems(tier2Rss, "Bank of Japan", registry)
+        assertEquals(1, wireDocs.size)
+        assertEquals("Reuters", wireDocs[0].sourceName)
+        assertEquals(EvidenceOrigin.LIVE, wireDocs[0].origin)
+    }
+
+    @Test
+    fun classifyUrlOrPublisherIdentifiesTierBadgesForNewsSummaryCard() {
+        val registry = SourceWhitelistRegistry.loadDefault()
+        assertEquals(SourceTier.TIER_1, registry.classifyUrlOrPublisher("https://news.google.com/rss/1", "Federal Reserve").tier)
+        assertEquals(SourceTier.TIER_2, registry.classifyUrlOrPublisher("https://news.google.com/rss/2", "Reuters").tier)
+        assertEquals(SourceTier.TIER_2, registry.classifyUrlOrPublisher("https://news.google.com/rss/3", "Bloomberg").tier)
+        assertTrue(registry.classifyUrlOrPublisher("https://news.google.com/rss/4", "신화통신").isStateMedia)
+        assertFalse(registry.classifyUrlOrPublisher("https://news.google.com/rss/5", "YouTube").isWhitelisted)
+    }
+
+    @Test
+    fun unverifiedAuditLoggerPrunesOldArtifactsBeyondRetentionLimit() = runTest {
+        val registry = SourceWhitelistRegistry.loadDefault()
+        val logDir = tempFolder.newFolder("retention_logs")
+        val logger = UnverifiedAuditLogger(logDir, maxRetainedRuns = 2)
+        val pipeline = FactCheckPipeline(
+            whitelist = registry,
+            claimExtractor = DeterministicClaimExtractor(registry),
+            evidenceRetriever = WhitelistedEvidenceRetriever(registry, emptyList()),
+            verificationEngine = ClaimVerificationEngine(registry),
+            auditLogger = logger
+        )
+        repeat(4) { i ->
+            Thread.sleep(5)
+            pipeline.run("연말 산타 랠리 전망 테스트 #$i.")
+        }
+        val reportFiles = logDir.listFiles { _, name -> name.startsWith("factcheck-report-") }.orEmpty()
+        val excludedFiles = logDir.listFiles { _, name -> name.startsWith("excluded-unverified-") }.orEmpty()
+        assertEquals(2, reportFiles.size)
+        assertEquals(2, excludedFiles.size)
     }
 }

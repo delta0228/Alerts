@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
@@ -38,26 +39,39 @@ class InMemoryEvidenceProvider(
 }
 
 /**
- * Live Tier 1 official source provider (Federal Reserve RSS, NY Fed RSS, Cboe VIX CSV, FRED CSV, BOJ RSS).
- * Strictly fetches only from whitelisted Tier 1 URLs and gracefully returns empty on network failure.
+ * Live Tier 1 & Tier 2 official source provider:
+ * - Tier 1: Federal Reserve RSS, NY Fed RSS, Cboe VIX CSV, FRED CSV (VIXCLS/DFEDTARU/CPIAUCSL/DGS10),
+ *           U.S. Treasury RSS, White House & State Dept RSS, SEC EDGAR Atom (13F/8-K), BOJ RSS
+ * - Tier 2: Strictly domain-filtered wire feeds (Reuters, AP News, Bloomberg) verified against SourceWhitelistRegistry
+ * Every document is tagged EvidenceOrigin.LIVE and gracefully returns empty on network failure.
  */
 class LiveOfficialEvidenceProvider(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
-        .build()
+        .build(),
+    private val enableTier2WireFeeds: Boolean = true
 ) : EvidenceProvider {
+
+    companion object {
+        private const val OFFICIAL_USER_AGENT = "STOCKY-FactCheck/1.0.8 (contact@stocky.local)"
+    }
 
     override suspend fun search(claim: ExtractedClaim, whitelist: SourceWhitelistRegistry): List<EvidenceDocument> =
         withContext(Dispatchers.IO) {
             val lower = "${claim.entity} ${claim.claimText}".lowercase()
             val docs = mutableListOf<EvidenceDocument>()
 
+            // 1. Cboe VIX + FRED VIXCLS
             if (lower.contains("vix") || lower.contains("변동성")) {
                 fetchCboeVixLatest()?.let { docs.add(it) }
-                fetchFredLatest("VIXCLS", "FRED VIX Close (VIXCLS)")?.let { docs.add(it) }
+                fetchFredLatest("VIXCLS", "FRED VIX Close (VIXCLS)", "Cboe VIX")?.let { docs.add(it) }
             }
-            if (lower.contains("fomc") || lower.contains("연준") || lower.contains("federal reserve") || lower.contains("금리")) {
+
+            // 2. Federal Reserve (FOMC) + FRED Fed Funds Target Upper / Effective Rate
+            if (lower.contains("fomc") || lower.contains("연준") || lower.contains("federal reserve") ||
+                lower.contains("금리") || lower.contains("점도표")
+            ) {
                 docs.addAll(
                     fetchRssFeed(
                         feedUrl = "https://www.federalreserve.gov/feeds/press_monetary.xml",
@@ -65,8 +79,33 @@ class LiveOfficialEvidenceProvider(
                         defaultEntity = "FOMC / Federal Reserve"
                     )
                 )
+                fetchFredLatest("DFEDTARU", "FRED Federal Funds Target Range Upper Limit", "FOMC / Federal Reserve")
+                    ?.let { docs.add(it) }
+                fetchFredLatest("DFEDTARL", "FRED Federal Funds Target Range Lower Limit", "FOMC / Federal Reserve")
+                    ?.let { docs.add(it) }
             }
-            if (lower.contains("뉴욕 연은") || lower.contains("new york fed") || lower.contains("ny fed") || lower.contains("rmp")) {
+
+            // 3. CPI / Inflation / 10Y Treasury Yield via FRED
+            if (lower.contains("cpi") || lower.contains("물가") || lower.contains("인플레이션")) {
+                fetchFredLatest("CPIAUCSL", "FRED Consumer Price Index (CPIAUCSL)", "U.S. Macro / BLS")
+                    ?.let { docs.add(it) }
+            }
+            if (lower.contains("국채") || lower.contains("treasury") || lower.contains("재무부") || lower.contains("10년물")) {
+                fetchFredLatest("DGS10", "FRED 10-Year Treasury Yield (DGS10)", "U.S. Treasury")
+                    ?.let { docs.add(it) }
+                docs.addAll(
+                    fetchRssFeed(
+                        feedUrl = "https://home.treasury.gov/system/files/136/treasury-press-releases.xml",
+                        sourceName = "U.S. Department of the Treasury",
+                        defaultEntity = "U.S. Treasury"
+                    )
+                )
+            }
+
+            // 4. NY Fed (RMP / Markets)
+            if (lower.contains("뉴욕 연은") || lower.contains("뉴욕연은") || lower.contains("new york fed") ||
+                lower.contains("ny fed") || lower.contains("rmp")
+            ) {
                 docs.addAll(
                     fetchRssFeed(
                         feedUrl = "https://www.newyorkfed.org/rss/feeds/pressreleases.xml",
@@ -75,6 +114,40 @@ class LiveOfficialEvidenceProvider(
                     )
                 )
             }
+
+            // 5. White House & U.S. State Department (Official Diplomatic Confirmations)
+            if (lower.contains("백악관") || lower.contains("white house") || lower.contains("관세") ||
+                lower.contains("외교") || lower.contains("정상") || lower.contains("국무부")
+            ) {
+                docs.addAll(
+                    fetchRssFeed(
+                        feedUrl = "https://www.whitehouse.gov/feed/",
+                        sourceName = "The White House",
+                        defaultEntity = "White House / Diplomatic Statement"
+                    )
+                )
+                docs.addAll(
+                    fetchRssFeed(
+                        feedUrl = "https://www.state.gov/rss-feed/press-releases/feed/",
+                        sourceName = "U.S. Department of State",
+                        defaultEntity = "White House / Diplomatic Statement"
+                    )
+                )
+            }
+
+            // 6. SEC EDGAR Atom Feeds (13F & 8-K)
+            if (lower.contains("sec") || lower.contains("13f") || lower.contains("8-k") ||
+                lower.contains("헤지펀드") || lower.contains("포지션") || lower.contains("청산") || lower.contains("숏")
+            ) {
+                docs.addAll(
+                    fetchSecEdgarAtom(
+                        formType = if (lower.contains("8-k")) "8-K" else "13F-HR",
+                        defaultEntity = "Institutional Position / Strategy"
+                    )
+                )
+            }
+
+            // 7. Bank of Japan (BOJ)
             if (lower.contains("boj") || lower.contains("일본은행") || lower.contains("bank of japan")) {
                 docs.addAll(
                     fetchRssFeed(
@@ -85,12 +158,17 @@ class LiveOfficialEvidenceProvider(
                 )
             }
 
+            // 8. Tier 2 Wire Agencies (strictly filtered to reuters.com / apnews.com / bloomberg.com)
+            if (enableTier2WireFeeds) {
+                docs.addAll(fetchTier2WireEvidence(claim, whitelist))
+            }
+
             docs.filter { whitelist.isWhitelisted(it.url) }
         }
 
     private fun fetchCboeVixLatest(): EvidenceDocument? = runCatching {
         val url = "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"
-        val req = Request.Builder().url(url).header("User-Agent", "STOCKY-FactCheck/1.0").build()
+        val req = Request.Builder().url(url).header("User-Agent", OFFICIAL_USER_AGENT).build()
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
             val lines = resp.body?.string().orEmpty().lines().filter { it.isNotBlank() }
@@ -110,47 +188,86 @@ class LiveOfficialEvidenceProvider(
                 marketDataBasis = MarketDataBasis.CLOSE,
                 timezone = "EST",
                 isOfficialPartyConfirmation = true,
-                keywords = listOf("vix", "cboe", "volatility", "close")
+                keywords = listOf("vix", "cboe", "volatility", "close"),
+                origin = EvidenceOrigin.LIVE
             )
         }
     }.getOrNull()
 
-    private fun fetchFredLatest(seriesId: String, title: String): EvidenceDocument? = runCatching {
+    private fun fetchFredLatest(seriesId: String, title: String, entity: String): EvidenceDocument? = runCatching {
         val url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=$seriesId"
-        val req = Request.Builder().url(url).header("User-Agent", "STOCKY-FactCheck/1.0").build()
+        val req = Request.Builder().url(url).header("User-Agent", OFFICIAL_USER_AGENT).build()
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
-            val lines = resp.body?.string().orEmpty().lines().filter { it.isNotBlank() && !it.endsWith(",.") }
-            if (lines.size < 2) return null
-            val last = lines.last().split(",")
-            if (last.size < 2) return null
-            val dateRaw = last[0].trim()
-            val value = last[1].trim()
-            EvidenceDocument(
-                url = "https://fred.stlouisfed.org/series/$seriesId",
-                sourceName = "FRED (Federal Reserve Bank of St. Louis)",
-                title = title,
-                excerpt = "FRED $seriesId official closing value on $dateRaw (EST): $value",
-                publishedDate = "$dateRaw EST",
-                entity = if (seriesId == "VIXCLS") "Cboe VIX" else "FOMC / Federal Reserve",
-                metricOrValue = value,
-                marketDataBasis = MarketDataBasis.CLOSE,
-                timezone = "EST",
-                isOfficialPartyConfirmation = true,
-                keywords = listOf(seriesId.lowercase(), "vix", "fred", "close")
-            )
+            parseFredCsvLatest(resp.body?.string().orEmpty(), seriesId, title, entity)
         }
     }.getOrNull()
+
+    internal fun parseFredCsvLatest(csv: String, seriesId: String, title: String, entity: String): EvidenceDocument? {
+        val lines = csv.lines().map { it.trim() }.filter { it.isNotBlank() && !it.endsWith(",.") }
+        if (lines.size < 2) return null
+        val last = lines.last().split(",")
+        if (last.size < 2) return null
+        val dateRaw = last[0].trim()
+        val value = last[1].trim()
+        val unitSuffix = if (seriesId in setOf("DFEDTARU", "DFEDTARL", "DFF", "DGS10")) "%" else ""
+        return EvidenceDocument(
+            url = "https://fred.stlouisfed.org/series/$seriesId",
+            sourceName = "FRED (Federal Reserve Bank of St. Louis)",
+            title = title,
+            excerpt = "FRED $seriesId official closing value on $dateRaw (EST): $value$unitSuffix",
+            publishedDate = "$dateRaw EST",
+            entity = entity,
+            metricOrValue = "$value$unitSuffix",
+            marketDataBasis = MarketDataBasis.CLOSE,
+            timezone = "EST",
+            isOfficialPartyConfirmation = true,
+            keywords = listOf(seriesId.lowercase(), "fred", "close", entity.lowercase()),
+            origin = EvidenceOrigin.LIVE
+        )
+    }
+
+    private fun fetchSecEdgarAtom(formType: String, defaultEntity: String): List<EvidenceDocument> = runCatching {
+        val url = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=$formType&count=12&output=atom"
+        val req = Request.Builder().url(url).header("User-Agent", OFFICIAL_USER_AGENT).build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return emptyList()
+            parseAtomItems(resp.body?.string().orEmpty(), "SEC EDGAR", defaultEntity).take(10)
+        }
+    }.getOrDefault(emptyList())
 
     private fun fetchRssFeed(feedUrl: String, sourceName: String, defaultEntity: String): List<EvidenceDocument> =
         runCatching {
-            val req = Request.Builder().url(feedUrl).header("User-Agent", "STOCKY-FactCheck/1.0").build()
+            val req = Request.Builder().url(feedUrl).header("User-Agent", OFFICIAL_USER_AGENT).build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return emptyList()
                 val xml = resp.body?.string().orEmpty()
                 parseSimpleRssItems(xml, sourceName, defaultEntity).take(10)
             }
         }.getOrDefault(emptyList())
+
+    private fun fetchTier2WireEvidence(
+        claim: ExtractedClaim,
+        whitelist: SourceWhitelistRegistry
+    ): List<EvidenceDocument> = runCatching {
+        val querySeed = claim.entity.replace("/", " ").trim().take(40)
+        if (querySeed.isBlank()) return emptyList()
+        val domains = listOf("reuters.com", "apnews.com", "bloomberg.com")
+        val collected = mutableListOf<EvidenceDocument>()
+        for (domain in domains) {
+            val encoded = URLEncoder.encode("$querySeed site:$domain", "UTF-8")
+            val rssUrl = "https://news.google.com/rss/search?q=$encoded&hl=en-US&gl=US&ceid=US:en"
+            val req = Request.Builder().url(rssUrl).header("User-Agent", OFFICIAL_USER_AGENT).build()
+            runCatching {
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use
+                    val xml = resp.body?.string().orEmpty()
+                    collected.addAll(parseTier2ScopedRssItems(xml, claim.entity, whitelist).take(3))
+                }
+            }
+        }
+        collected
+    }.getOrDefault(emptyList())
 
     internal fun parseSimpleRssItems(xml: String, sourceName: String, defaultEntity: String): List<EvidenceDocument> {
         val itemRegex = Regex("<item>(.*?)</item>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
@@ -168,7 +285,62 @@ class LiveOfficialEvidenceProvider(
                 excerpt = desc.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim().take(360),
                 publishedDate = pubDate.ifBlank { "unknown" },
                 entity = defaultEntity,
-                isOfficialPartyConfirmation = true
+                isOfficialPartyConfirmation = true,
+                origin = EvidenceOrigin.LIVE
+            )
+        }.toList()
+    }
+
+    internal fun parseAtomItems(xml: String, sourceName: String, defaultEntity: String): List<EvidenceDocument> {
+        val entryRegex = Regex("<entry[^>]*>(.*?)</entry>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        val hrefRegex = Regex("<link[^>]*href=\"([^\"]+)\"[^>]*>", RegexOption.IGNORE_CASE)
+        return entryRegex.findAll(xml).mapNotNull { m ->
+            val block = m.groupValues[1]
+            val title = extractXmlTag(block, "title")
+            val link = hrefRegex.find(block)?.groupValues?.get(1)?.trim().orEmpty()
+            val summary = extractXmlTag(block, "summary").ifBlank { title }
+            val updated = extractXmlTag(block, "updated")
+            if (link.isBlank() || summary.isBlank()) return@mapNotNull null
+            EvidenceDocument(
+                url = link,
+                sourceName = sourceName,
+                title = title,
+                excerpt = summary.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim().take(360),
+                publishedDate = updated.ifBlank { "unknown" },
+                entity = defaultEntity,
+                isOfficialPartyConfirmation = true,
+                coversFullPortfolioStrategy = if (title.contains("13F", ignoreCase = true)) false else null,
+                origin = EvidenceOrigin.LIVE
+            )
+        }.toList()
+    }
+
+    internal fun parseTier2ScopedRssItems(
+        xml: String,
+        defaultEntity: String,
+        whitelist: SourceWhitelistRegistry
+    ): List<EvidenceDocument> {
+        val itemRegex = Regex("<item>(.*?)</item>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        val sourceTagRegex = Regex("<source[^>]*url=\"([^\"]+)\"[^>]*>(.*?)</source>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        return itemRegex.findAll(xml).mapNotNull { m ->
+            val block = m.groupValues[1]
+            val title = extractXmlTag(block, "title").substringBeforeLast(" - ").trim()
+            val pubDate = extractXmlTag(block, "pubDate")
+            val sourceMatch = sourceTagRegex.find(block) ?: return@mapNotNull null
+            val sourceUrl = sourceMatch.groupValues[1].trim()
+            val sourceName = sourceMatch.groupValues[2].trim().ifBlank { "Wire Agency" }
+            val cls = whitelist.classifyUrl(sourceUrl)
+            if (cls.tier != SourceTier.TIER_2 || !cls.isWhitelisted) return@mapNotNull null
+            if (title.isBlank()) return@mapNotNull null
+            EvidenceDocument(
+                url = sourceUrl,
+                sourceName = cls.matchedSourceName ?: sourceName,
+                title = title,
+                excerpt = title,
+                publishedDate = pubDate.ifBlank { "unknown" },
+                entity = defaultEntity,
+                isOfficialPartyConfirmation = false,
+                origin = EvidenceOrigin.LIVE
             )
         }.toList()
     }

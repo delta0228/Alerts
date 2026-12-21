@@ -23,12 +23,14 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ai.NewsSentimentTone
 import com.example.ai.StockNewsUiState
+import com.example.factcheck.SourceTier
+import com.example.factcheck.SourceWhitelistRegistry
 import com.example.ui.theme.GlacialMicroMono
 import com.example.ui.theme.LocalAppTokens
 import com.example.ui.theme.themedSurfaceCard
@@ -58,10 +62,12 @@ fun StockNewsSummaryCard(
     hasGeminiKey: Boolean = false,
     onRefreshNews: () -> Unit,
     onRequestGeminiSummary: () -> Unit = {},
+    onOpenFactCheckWithNews: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalAppTokens.current
     val context = LocalContext.current
+    val whitelist = remember { runCatching { SourceWhitelistRegistry.loadDefault() }.getOrNull() }
 
     Column(
         modifier = modifier
@@ -108,6 +114,39 @@ fun StockNewsSummaryCard(
                 val successState = newsState as? StockNewsUiState.Success
                 val alreadyGemini = successState?.summary?.sourceLabel == "GEMINI AI"
                 val isAiBusy = successState?.isSummarizingAi == true
+                if (onOpenFactCheckWithNews != null && successState != null && successState.articles.isNotEmpty()) {
+                    Surface(
+                        onClick = {
+                            val compiled = successState.articles.take(5).joinToString("\n") { a ->
+                                "${a.title} (${a.publisher})."
+                            }
+                            onOpenFactCheckWithNews(compiled)
+                        },
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        color = tokens.surfaceRecessed,
+                        border = BorderStroke(tokens.borderWidth, tokens.borderHighlight),
+                        modifier = Modifier.testTag("fact_check_stock_news_btn")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.VerifiedUser,
+                                contentDescription = "뉴스 팩트체크",
+                                tint = tokens.signalUp,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = "팩트체크",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.signalUp
+                            )
+                        }
+                    }
+                }
                 if (hasGeminiKey && successState != null && successState.articles.isNotEmpty() && !alreadyGemini) {
                     Surface(
                         onClick = { if (!isAiBusy) onRequestGeminiSummary() },
@@ -337,11 +376,45 @@ fun StockNewsSummaryCard(
                                     val timeStr = if (article.publishedAtMillis > 0L) {
                                         " · ${dateFmt.format(Date(article.publishedAtMillis))}"
                                     } else ""
-                                    Text(
-                                        text = "${article.publisher}$timeStr",
-                                        fontSize = 9.5.sp,
-                                        color = tokens.textMuted
-                                    )
+                                    val srcCls = whitelist?.classifyUrlOrPublisher(article.link, article.publisher)
+                                    val tierTag = when {
+                                        srcCls?.tier == SourceTier.TIER_1 -> "TIER 1"
+                                        srcCls?.tier == SourceTier.TIER_2 -> "TIER 2"
+                                        srcCls?.isStateMedia == true -> "관영매체"
+                                        srcCls?.matchedSourceName != null && srcCls.isExcluded -> "주의·비공식"
+                                        else -> "일반 매체"
+                                    }
+                                    val tierColor = when {
+                                        srcCls?.tier == SourceTier.TIER_1 -> tokens.signalUp
+                                        srcCls?.tier == SourceTier.TIER_2 -> tokens.accentSecondary
+                                        srcCls?.isStateMedia == true || (srcCls?.matchedSourceName != null && srcCls.isExcluded) -> tokens.signalDown
+                                        else -> tokens.textMuted
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(tokens.controlRadius),
+                                            color = tokens.surfaceRecessed,
+                                            border = BorderStroke(tokens.borderWidth, tierColor.copy(alpha = 0.65f))
+                                        ) {
+                                            Text(
+                                                text = tierTag,
+                                                style = GlacialMicroMono.copy(fontSize = 7.5.sp, fontWeight = FontWeight.Bold),
+                                                color = tierColor,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "${article.publisher}$timeStr",
+                                            fontSize = 9.5.sp,
+                                            color = tokens.textMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                                 if (article.link.isNotBlank()) {
                                     Spacer(modifier = Modifier.width(6.dp))

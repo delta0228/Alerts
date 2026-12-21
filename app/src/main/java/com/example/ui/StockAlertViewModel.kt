@@ -32,6 +32,7 @@ import com.example.engine.ModuleSourceTag
 import com.example.engine.TradeSide
 import com.example.factcheck.ClaimVerificationEngine
 import com.example.factcheck.DeterministicClaimExtractor
+import com.example.factcheck.FactCheckMode
 import com.example.factcheck.FactCheckPipeline
 import com.example.factcheck.FactCheckPreset
 import com.example.factcheck.FactCheckSampleCatalog
@@ -175,8 +176,8 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     private val _factCheckState = MutableStateFlow<FactCheckUiState>(FactCheckUiState.Idle)
     val factCheckState: StateFlow<FactCheckUiState> = _factCheckState.asStateFlow()
 
-    private val _factCheckUseLiveFeeds = MutableStateFlow(false)
-    val factCheckUseLiveFeeds: StateFlow<Boolean> = _factCheckUseLiveFeeds.asStateFlow()
+    private val _factCheckMode = MutableStateFlow(FactCheckMode.DEMO_SAMPLE)
+    val factCheckMode: StateFlow<FactCheckMode> = _factCheckMode.asStateFlow()
 
     private val _factCheckTier2CrossCheck = MutableStateFlow(false)
     val factCheckTier2CrossCheck: StateFlow<Boolean> = _factCheckTier2CrossCheck.asStateFlow()
@@ -189,14 +190,15 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun selectFactCheckPreset(preset: FactCheckPreset) {
+        _factCheckMode.value = FactCheckMode.DEMO_SAMPLE
         _factCheckInputText.value = preset.inputText
         _factCheckTier2CrossCheck.value = preset.defaultTier2CrossCheck
         _factCheckWhiteHouseConfirm.value = preset.defaultWhiteHouseConfirm
         runFactCheck()
     }
 
-    fun setFactCheckUseLiveFeeds(enabled: Boolean) {
-        _factCheckUseLiveFeeds.value = enabled
+    fun setFactCheckMode(mode: FactCheckMode) {
+        _factCheckMode.value = mode
     }
 
     fun setFactCheckTier2CrossCheck(enabled: Boolean) {
@@ -205,6 +207,13 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setFactCheckWhiteHouseConfirm(enabled: Boolean) {
         _factCheckWhiteHouseConfirm.value = enabled
+    }
+
+    fun openFactCheckWithNews(newsText: String) {
+        _factCheckMode.value = FactCheckMode.LIVE_ONLY
+        _factCheckInputText.value = newsText
+        _currentScreen.value = Screen.FactCheck
+        runFactCheck()
     }
 
     fun runFactCheck() {
@@ -218,15 +227,18 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
             try {
                 val app = getApplication<Application>()
                 val whitelist = SourceWhitelistRegistry.loadDefault()
-                val referenceDocs = FactCheckSampleCatalog.buildReferenceDocuments(
-                    includeTier2CrossCheck = _factCheckTier2CrossCheck.value,
-                    includeWhiteHouseConfirmation = _factCheckWhiteHouseConfirm.value
-                )
-                val providers = buildList {
-                    add(InMemoryEvidenceProvider(referenceDocs))
-                    if (_factCheckUseLiveFeeds.value) {
-                        add(LiveOfficialEvidenceProvider())
-                    }
+                val providers = when (_factCheckMode.value) {
+                    FactCheckMode.LIVE_ONLY -> listOf(
+                        LiveOfficialEvidenceProvider(enableTier2WireFeeds = true)
+                    )
+                    FactCheckMode.DEMO_SAMPLE -> listOf(
+                        InMemoryEvidenceProvider(
+                            FactCheckSampleCatalog.buildReferenceDocuments(
+                                includeTier2CrossCheck = _factCheckTier2CrossCheck.value,
+                                includeWhiteHouseConfirmation = _factCheckWhiteHouseConfirm.value
+                            )
+                        )
+                    )
                 }
                 val apiKey = _geminiApiKey.value.trim()
                 val extractor = if (apiKey.isNotEmpty()) {
@@ -244,7 +256,7 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
                     claimExtractor = extractor,
                     evidenceRetriever = WhitelistedEvidenceRetriever(whitelist, providers),
                     verificationEngine = ClaimVerificationEngine(whitelist),
-                    auditLogger = UnverifiedAuditLogger(logDir)
+                    auditLogger = UnverifiedAuditLogger(logDir, maxRetainedRuns = UnverifiedAuditLogger.DEFAULT_MAX_RETAINED_RUNS)
                 )
                 val execution = pipeline.run(raw)
                 _factCheckState.value = FactCheckUiState.Ready(execution = execution)

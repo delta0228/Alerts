@@ -219,7 +219,8 @@ class ClaimVerificationEngine(
             referenceSourceName = primary.document.sourceName,
             marketDataBasisNote = marketBasisNote,
             corroboratingUrls = corroboratingUrls,
-            triggeredGuardrails = guardrails
+            triggeredGuardrails = guardrails,
+            evidenceOrigin = primary.document.origin
         )
     }
 
@@ -248,7 +249,8 @@ class ClaimVerificationEngine(
             referenceSourceName = primary.document.sourceName,
             marketDataBasisNote = marketBasisNote,
             corroboratingUrls = listOf(primary.document.url),
-            triggeredGuardrails = guardrails
+            triggeredGuardrails = guardrails,
+            evidenceOrigin = primary.document.origin
         )
     }
 

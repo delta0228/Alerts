@@ -93,12 +93,14 @@ object FilteredAlertFormatter {
  * so unverified/opinion content is completely isolated from the main alert channel.
  */
 class UnverifiedAuditLogger(
-    private val logDirectory: File
+    private val logDirectory: File,
+    private val maxRetainedRuns: Int = DEFAULT_MAX_RETAINED_RUNS
 ) {
 
     data class SavedAuditArtifacts(
         val excludedLogFile: File?,
-        val fullReportFile: File
+        val fullReportFile: File,
+        val prunedFileCount: Int = 0
     )
 
     fun persist(alert: FilteredFactCheckAlert): SavedAuditArtifacts {
@@ -107,7 +109,7 @@ class UnverifiedAuditLogger(
         }
         val stamp = timestampSlug()
 
-        val fullReportFile = File(logDirectory, "factcheck-report-$stamp.json")
+        val fullReportFile = File(logDirectory, "$PREFIX_REPORT$stamp.json")
         fullReportFile.writeText(alert.reportJson, Charsets.UTF_8)
 
         val excludedLogFile = if (alert.excludedItems.isNotEmpty()) {
@@ -116,17 +118,34 @@ class UnverifiedAuditLogger(
                 checkedAt = alert.report.checkedAt,
                 results = alert.excludedItems.map { it.result }
             )
-            val file = File(logDirectory, "excluded-unverified-$stamp.json")
+            val file = File(logDirectory, "$PREFIX_EXCLUDED$stamp.json")
             file.writeText(FactCheckJsonCodec.toPrettyJson(excludedOnlyReport), Charsets.UTF_8)
             file
         } else {
             null
         }
 
+        val pruned = pruneOldFiles(PREFIX_REPORT) + pruneOldFiles(PREFIX_EXCLUDED)
+
         return SavedAuditArtifacts(
             excludedLogFile = excludedLogFile,
-            fullReportFile = fullReportFile
+            fullReportFile = fullReportFile,
+            prunedFileCount = pruned
         )
+    }
+
+    private fun pruneOldFiles(prefix: String): Int {
+        val limit = maxRetainedRuns.coerceAtLeast(1)
+        val matching = logDirectory.listFiles { _, name ->
+            name.startsWith(prefix) && name.endsWith(".json")
+        }?.sortedByDescending { it.name }.orEmpty()
+
+        if (matching.size <= limit) return 0
+        var deleted = 0
+        matching.drop(limit).forEach { oldFile ->
+            if (oldFile.delete()) deleted++
+        }
+        return deleted
     }
 
     private fun timestampSlug(): String {
@@ -134,5 +153,11 @@ class UnverifiedAuditLogger(
             timeZone = TimeZone.getTimeZone("UTC")
         }
         return fmt.format(Date())
+    }
+
+    companion object {
+        const val DEFAULT_MAX_RETAINED_RUNS = 50
+        private const val PREFIX_REPORT = "factcheck-report-"
+        private const val PREFIX_EXCLUDED = "excluded-unverified-"
     }
 }

@@ -193,18 +193,19 @@ adb shell am start -n com.aistudio.stockalert.kdqx/com.example.MainActivity
 - **Tier 2 (주요 1차 통신사)**: Reuters(`reuters.com`), AP News(`apnews.com`), Bloomberg(`bloomberg.com`) 등 (**2개 이상 독립 매체 교차 확인 시에만 `VERIFIED` 인정**)
 - **제외/주의 (단독 근거 불가)**: 개인 블로그·뉴스레터(`substack.com`, `medium.com`, `tistory.com` 등), 유튜브 해설(`youtube.com`), 익명 커뮤니티(`reddit.com`, `dcinside.com` 등), 당사자 공식 확인 없는 상대국 관영매체(`news.cn`, `xinhuanet.com`, `globaltimes.cn`, `tass.com` 등)
 
-### 2. 4단계 처리 및 필수 가드레일
-1. **Claim Extraction (`ClaimExtractor`)**: 뉴스·자막·리포트에서 원자 단위 주장과 `entity`, `metric_or_value`, `date_or_period`, `claim_type`(`fact | policy | market_data | forecast`) 추출
-2. **Evidence Retrieval & Matching (`WhitelistedEvidenceRetriever`)**: Tier 1 → Tier 2 순으로만 검색하며, 원문 URL과 발췌문(`excerpt`)이 확보되고 주체·수치·시점이 매칭될 때만 채택
+### 2. 4단계 처리 및 필수 가드레일 (`v1.0.8-alpha`)
+1. **Claim Extraction (`ClaimExtractor`)**: 뉴스·자막·리포트에서 원자 단위 주장(복합 문장 절 단위 분리 포함)과 `entity`, `metric_or_value`, `date_or_period`, `claim_type`(`fact | policy | market_data | forecast`) 추출
+2. **Evidence Retrieval & Matching (`WhitelistedEvidenceRetriever`, `LiveOfficialEvidenceProvider`)**: `데모 샘플 DB(DEMO)`와 `실시간 공식 전용(LIVE)` 모드를 완전 분리하며, 실시간 모드에서는 Fed/NY Fed/BOJ/Treasury/White House/State RSS, Cboe VIX CSV, FRED(`VIXCLS`/`DFEDTARU`/`DFEDTARL`/`CPIAUCSL`/`DGS10`), SEC EDGAR Atom(`13F-HR`/`8-K`), Tier 2 통신사(Reuters/AP/Bloomberg) 피드를 화이트리스트 검증 후 매칭
 3. **Status Classification (`ClaimVerificationEngine`)**:
-   - `VERIFIED`: Tier 1 또는 복수 Tier 2(2개 이상) 원문 일치
+   - `VERIFIED`: Tier 1 또는 복수 Tier 2(2개 이상) 원문 일치 (`[LIVE 공식]` / `[DEMO 샘플]` 배지 구분)
    - `DISCREPANCY`: 화이트리스트 출처는 있으나 수치·시점·종가/장중 기준·포지션 범위 등 차이 존재
    - `UNVERIFIED_OR_OPINION`: 공식 확인 없음, 관영매체 단독 보도, 입법 전 원칙·결의안의 확정 법률 과잉 해석, 시장 전망·주관적 해석
    - **4대 가드레일**: 법률/정책 원칙 구분, 당사자 공식 확인 vs 관영매체 구분, 시장 데이터 기준(종가/장중/선물·타임존) 명시, 일부 포지션 청산으로 전체 전략 단정 금지
-4. **Filtered Alert Output (`FilteredAlertFormatter`, `UnverifiedAuditLogger`, `NotificationHelper.sendFactCheckedAlertNotification`)**:
+4. **Filtered Alert Output & 종목 뉴스 연동 (`FilteredAlertFormatter`, `UnverifiedAuditLogger`, `StockNewsSummaryCard`)**:
    - **메인 알림**: `VERIFIED` 항목만 핵심 요약 + 원문 URL + 기준일(+ 시장 데이터 기준/타임존) 포함
    - **참고/접기 영역**: `DISCREPANCY` 항목과 원문 대비 차이점 1줄 병기
-   - **제외 로그**: `UNVERIFIED_OR_OPINION` 항목은 메인 알림에서 제외하고 `FACT_CHECK_LOG_DIR`에 별도 JSON 아티팩트로 저장
+   - **제외 로그**: `UNVERIFIED_OR_OPINION` 항목은 메인 알림에서 제외하고 `FACT_CHECK_LOG_DIR`에 별도 JSON 아티팩트로 저장(최근 50건 자동 로테이션 + 앱 내 JSON 복사/공유 지원)
+   - **종목 상세 뉴스 카드 연동**: 뉴스 헤드라인별 `TIER 1`/`TIER 2`/`관영매체`/`주의·비공식` 배지 표시 및 원탭 `팩트체크` 실행 버튼 제공
 
 ### 3. 단위 테스트 및 검증 실행 방법
 ```bash

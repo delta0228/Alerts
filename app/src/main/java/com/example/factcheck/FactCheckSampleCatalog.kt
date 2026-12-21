@@ -48,6 +48,13 @@ object FactCheckSampleCatalog {
             """.trimIndent(),
             defaultTier2CrossCheck = true,
             defaultWhiteHouseConfirm = false
+        ),
+        FactCheckPreset(
+            id = "compound_clause",
+            label = "복합 문장 절 분리",
+            inputText = "연준이 12월 FOMC에서 기준금리를 3.50%~3.75%로 25bp 인하했고, 이에 따라 연말 산타 랠리가 본격화될 전망이다.",
+            defaultTier2CrossCheck = false,
+            defaultWhiteHouseConfirm = false
         )
     )
 

@@ -173,6 +173,7 @@ fun StockDetailScreen(
     hasGeminiKey: Boolean = false,
     onLoadStockNews: (Stock, Boolean) -> Unit = { _, _ -> },
     onRequestGeminiNewsSummary: (Stock) -> Unit = {},
+    onOpenFactCheckWithNews: ((String) -> Unit)? = null,
     allHoldings: List<HoldingEntity> = emptyList(),
     onSaveHolding: (symbol: String, quantity: Double, avgBuyPrice: Double, memo: String) -> Unit = { _, _, _, _ -> },
     onDeleteHolding: (symbol: String) -> Unit = {},
@@ -845,6 +846,7 @@ fun StockDetailScreen(
                     hasGeminiKey = hasGeminiKey,
                     onRefreshNews = { onLoadStockNews(stock, true) },
                     onRequestGeminiSummary = { onRequestGeminiNewsSummary(stock) },
+                    onOpenFactCheckWithNews = onOpenFactCheckWithNews,
                     modifier = Modifier.ambitiousEntrance(order = 3, triggerKey = stock.symbol)
                 )
 
