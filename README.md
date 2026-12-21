@@ -130,8 +130,16 @@ app/src/main/java/com/example/
 │   ├── RuleEvaluationEngine.kt         # 실시간 알림 조건 평가기 (주식·코인 범위 지원)
 │   ├── BacktestEngine.kt               # LONG/SHORT 과거 시뮬레이션 및 성과 지표 계산
 │   └── BacktestModuleContract.kt       # 고정 입력 계약 및 AND/OR 복합 파이프라인
+├── factcheck/                          # 신뢰 출처 기반 4단계 팩트체크·근거 수집 파이프라인
+│   ├── FactCheckModels.kt              # 주장·근거 모델 및 엄격한 JSON 출력 스키마(Moshi)
+│   ├── SourceWhitelistRegistry.kt      # sources.json 기반 Tier 1/Tier 2 화이트리스트·제외 정책
+│   ├── ClaimExtractor.kt               # 1단계: 원자 단위 주장 추출(온디바이스 + 선택형 Gemini 폴백)
+│   ├── EvidenceRetriever.kt            # 2단계: Tier 1→Tier 2 근거 수집·수치/시점/주체 매칭
+│   ├── ClaimVerificationEngine.kt      # 3단계: 3단계 판정(VERIFIED/DISCREPANCY/UNVERIFIED) + 4대 가드레일
+│   ├── FilteredAlertFormatter.kt       # 4단계: VERIFIED 전용 메인 알림·DISCREPANCY 접기·제외 로그 저장
+│   └── FactCheckPipeline.kt            # 파이프라인 오케스트레이터 및 환경변수 설정 로더
 ├── model/                              # Stock(MarketType.CRYPTO 포함), Candle, AlertRule, AlertHistory, ElliottWave
-├── notification/                       # 로컬 푸시 알림 헬퍼
+├── notification/                       # 로컬 푸시 알림 헬퍼 (기존 주식 알림 + 팩트체크 전용 채널 분리)
 └── ui/
     ├── StockAlertViewModel.kt          # 단방향 상태 관리 (StateFlow)
     ├── theme/                          # Color, Type, Theme (STOCKY x Orderflow Execution Desk)
@@ -173,3 +181,40 @@ java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapp
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.aistudio.stockalert.kdqx/com.example.MainActivity
 ```
+
+---
+
+## 신뢰 출처 기반 팩트체크·근거 수집 파이프라인
+
+기존 주식 조건 알림(`stock_alerts_channel`, `BackgroundAlertWorker`, `NotificationHelper.sendStockAlertNotification`) 흐름을 변경하지 않고, 별도 모듈(`com.example.factcheck`)과 전용 알림 채널(`fact_check_alerts_channel`)로 **4단계 검증 파이프라인**을 제공하며, 앱 하단 우측 **`✦` 제미나이 허브 → `신뢰 출처 팩트체크 · 근거 검증`**([FactCheckScreen.kt](app/src/main/java/com/example/ui/screens/FactCheckScreen.kt))에서 바로 실행·확인할 수 있습니다.
+
+### 1. 출처 화이트리스트 설정 (`app/src/main/resources/factcheck/sources.json`)
+- **Tier 1 (공식 1차 기관)**: 연준(`federalreserve.gov`), 뉴욕 연은(`newyorkfed.org`), 미 재무부(`home.treasury.gov`), 백악관/국무부(`whitehouse.gov`, `state.gov`), SEC EDGAR(`sec.gov`), Cboe(`cboe.com`, `cdn.cboe.com`), 일본은행(`boj.or.jp`), FRED(`fred.stlouisfed.org`), CFTC(`cftc.gov`), 의회/통계청(`congress.gov`, `bls.gov`, `bea.gov`) 등
+- **Tier 2 (주요 1차 통신사)**: Reuters(`reuters.com`), AP News(`apnews.com`), Bloomberg(`bloomberg.com`) 등 (**2개 이상 독립 매체 교차 확인 시에만 `VERIFIED` 인정**)
+- **제외/주의 (단독 근거 불가)**: 개인 블로그·뉴스레터(`substack.com`, `medium.com`, `tistory.com` 등), 유튜브 해설(`youtube.com`), 익명 커뮤니티(`reddit.com`, `dcinside.com` 등), 당사자 공식 확인 없는 상대국 관영매체(`news.cn`, `xinhuanet.com`, `globaltimes.cn`, `tass.com` 등)
+
+### 2. 4단계 처리 및 필수 가드레일
+1. **Claim Extraction (`ClaimExtractor`)**: 뉴스·자막·리포트에서 원자 단위 주장과 `entity`, `metric_or_value`, `date_or_period`, `claim_type`(`fact | policy | market_data | forecast`) 추출
+2. **Evidence Retrieval & Matching (`WhitelistedEvidenceRetriever`)**: Tier 1 → Tier 2 순으로만 검색하며, 원문 URL과 발췌문(`excerpt`)이 확보되고 주체·수치·시점이 매칭될 때만 채택
+3. **Status Classification (`ClaimVerificationEngine`)**:
+   - `VERIFIED`: Tier 1 또는 복수 Tier 2(2개 이상) 원문 일치
+   - `DISCREPANCY`: 화이트리스트 출처는 있으나 수치·시점·종가/장중 기준·포지션 범위 등 차이 존재
+   - `UNVERIFIED_OR_OPINION`: 공식 확인 없음, 관영매체 단독 보도, 입법 전 원칙·결의안의 확정 법률 과잉 해석, 시장 전망·주관적 해석
+   - **4대 가드레일**: 법률/정책 원칙 구분, 당사자 공식 확인 vs 관영매체 구분, 시장 데이터 기준(종가/장중/선물·타임존) 명시, 일부 포지션 청산으로 전체 전략 단정 금지
+4. **Filtered Alert Output (`FilteredAlertFormatter`, `UnverifiedAuditLogger`, `NotificationHelper.sendFactCheckedAlertNotification`)**:
+   - **메인 알림**: `VERIFIED` 항목만 핵심 요약 + 원문 URL + 기준일(+ 시장 데이터 기준/타임존) 포함
+   - **참고/접기 영역**: `DISCREPANCY` 항목과 원문 대비 차이점 1줄 병기
+   - **제외 로그**: `UNVERIFIED_OR_OPINION` 항목은 메인 알림에서 제외하고 `FACT_CHECK_LOG_DIR`에 별도 JSON 아티팩트로 저장
+
+### 3. 단위 테스트 및 검증 실행 방법
+```bash
+# macOS / Linux — 팩트체크 파이프라인 단위 테스트 실행
+./gradlew :app:testDebugUnitTest --tests "com.example.FactCheckPipelineTest"
+
+# Windows (PowerShell / CMD) — 팩트체크 파이프라인 단위 테스트 실행
+java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:testDebugUnitTest --tests "com.example.FactCheckPipelineTest" --no-daemon
+
+# 전체 단위 테스트 실행
+java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:testDebugUnitTest --no-daemon
+```
+환경변수 설정 항목은 [.env.example](.env.example)을 참고하세요(`FACT_CHECK_ENABLED`, `FACT_CHECK_SOURCES_PATH`, `FACT_CHECK_LIVE_FETCH`, `FACT_CHECK_LOG_DIR`, `GEMINI_API_KEY`).

@@ -57,6 +57,7 @@ import com.example.update.AppUpdateManager
 import com.example.ui.screens.ArchitectureDocsDialog
 import com.example.ui.screens.BacktestScreen
 import com.example.ui.screens.ConditionScannerScreen
+import com.example.ui.screens.FactCheckScreen
 import com.example.ui.screens.MarketWatchScreen
 import com.example.ui.screens.RuleBuilderScreen
 import com.example.ui.screens.RulesBacktestHubScreen
@@ -188,6 +189,11 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val stockNewsState by viewModel.stockNewsState.collectAsStateWithLifecycle()
     val smartMoneyState by viewModel.smartMoneyState.collectAsStateWithLifecycle()
+    val factCheckState by viewModel.factCheckState.collectAsStateWithLifecycle()
+    val factCheckInputText by viewModel.factCheckInputText.collectAsStateWithLifecycle()
+    val factCheckUseLiveFeeds by viewModel.factCheckUseLiveFeeds.collectAsStateWithLifecycle()
+    val factCheckTier2CrossCheck by viewModel.factCheckTier2CrossCheck.collectAsStateWithLifecycle()
+    val factCheckWhiteHouseConfirm by viewModel.factCheckWhiteHouseConfirm.collectAsStateWithLifecycle()
 
     // Active right-pane stock for Foldable / Tablet 2-Pane Trading Desk (600dp+)
     var deskFocusedSymbol by remember { mutableStateOf("005930") }
@@ -284,6 +290,7 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
         is Screen.AlertHistoryList, is Screen.RulesList, is Screen.Backtest -> "alerts"
         is Screen.StockDetail -> "chart"
         is Screen.SmartMoney -> "smart_money"
+        is Screen.FactCheck -> "fact_check"
         is Screen.RuleBuilder -> "alerts"
     }
 
@@ -293,7 +300,8 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
         is Screen.AlertHistoryList, is Screen.RulesList, is Screen.Backtest -> 2
         is Screen.StockDetail -> 3
         is Screen.SmartMoney -> 4
-        is Screen.RuleBuilder -> 5
+        is Screen.FactCheck -> 5
+        is Screen.RuleBuilder -> 6
     }
     var previousOrder by remember { mutableStateOf(0) }
     val currentOrder = screenOrder(currentScreen)
@@ -667,6 +675,36 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                                 renderSmartMoney(Modifier.fillMaxSize())
                             }
                         }
+
+                        is Screen.FactCheck -> {
+                            val renderFactCheck: @Composable (Modifier) -> Unit = { mod ->
+                                FactCheckScreen(
+                                    uiState = factCheckState,
+                                    inputText = factCheckInputText,
+                                    useLiveOfficialFeeds = factCheckUseLiveFeeds,
+                                    includeTier2CrossCheck = factCheckTier2CrossCheck,
+                                    includeWhiteHouseConfirm = factCheckWhiteHouseConfirm,
+                                    onInputTextChange = { viewModel.updateFactCheckInput(it) },
+                                    onSelectPreset = { viewModel.selectFactCheckPreset(it) },
+                                    onToggleLiveFeeds = { viewModel.setFactCheckUseLiveFeeds(it) },
+                                    onToggleTier2CrossCheck = { viewModel.setFactCheckTier2CrossCheck(it) },
+                                    onToggleWhiteHouseConfirm = { viewModel.setFactCheckWhiteHouseConfirm(it) },
+                                    onRunFactCheck = { viewModel.runFactCheck() },
+                                    onDispatchVerifiedAlert = { viewModel.dispatchFactCheckNotification() },
+                                    onNavigateBack = { viewModel.navigateTo(Screen.MarketWatch) },
+                                    modifier = mod
+                                )
+                            }
+                            if (isExpandedDesk && deskFocusedStock != null) {
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    renderFactCheck(Modifier.weight(0.46f).fillMaxHeight())
+                                    Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(appTokens.border))
+                                    RightPaneLiveChart(modifier = Modifier.weight(0.54f).fillMaxHeight())
+                                }
+                            } else {
+                                renderFactCheck(Modifier.fillMaxSize())
+                            }
+                        }
                     }
                 }
 
@@ -712,6 +750,12 @@ fun StockAlertApp(viewModel: StockAlertViewModel) {
                         }
                     },
                     onOpenSmartMoney = { tab -> viewModel.navigateTo(Screen.SmartMoney(initialTab = tab)) },
+                    onOpenFactCheck = {
+                        viewModel.navigateTo(Screen.FactCheck)
+                        if (factCheckState is com.example.ui.screens.FactCheckUiState.Idle) {
+                            viewModel.runFactCheck()
+                        }
+                    },
                     onRefreshChartAndMarket = {
                         val activeSym = (currentScreen as? Screen.StockDetail)?.stock?.symbol
                         viewModel.refreshMarketData(activeSymbol = activeSym)

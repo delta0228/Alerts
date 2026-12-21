@@ -30,6 +30,17 @@ import com.example.engine.LogicalCombinator
 import com.example.engine.ModularConditionSpec
 import com.example.engine.ModuleSourceTag
 import com.example.engine.TradeSide
+import com.example.factcheck.ClaimVerificationEngine
+import com.example.factcheck.DeterministicClaimExtractor
+import com.example.factcheck.FactCheckPipeline
+import com.example.factcheck.FactCheckPreset
+import com.example.factcheck.FactCheckSampleCatalog
+import com.example.factcheck.GeminiClaimExtractor
+import com.example.factcheck.InMemoryEvidenceProvider
+import com.example.factcheck.LiveOfficialEvidenceProvider
+import com.example.factcheck.SourceWhitelistRegistry
+import com.example.factcheck.UnverifiedAuditLogger
+import com.example.factcheck.WhitelistedEvidenceRetriever
 import com.example.model.AlertHistory
 import com.example.model.AlertRule
 import com.example.model.CalculatedCandle
@@ -42,6 +53,8 @@ import com.example.model.RuleType
 import com.example.model.SmartMoneyUiState
 import android.content.Context
 import com.example.BuildConfig
+import com.example.notification.NotificationHelper
+import com.example.ui.screens.FactCheckUiState
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.ExpressivePaletteId
 import com.example.ui.theme.SpatialMaterialMode
@@ -87,6 +100,7 @@ sealed class Screen {
     data class AlertHistoryList(val initialTab: Int = 0, val initialStockId: String? = null) : Screen()
     data object ConditionScanner : Screen()
     data class SmartMoney(val initialTab: Int = 0) : Screen()
+    data object FactCheck : Screen()
 }
 
 class StockAlertViewModel(application: Application) : AndroidViewModel(application) {
@@ -153,6 +167,109 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _updateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
     val updateState: StateFlow<AppUpdateState> = _updateState.asStateFlow()
+
+    // --- Gemini Hub Integrated Fact-Check State ---
+    private val _factCheckInputText = MutableStateFlow(FactCheckSampleCatalog.presets.first().inputText)
+    val factCheckInputText: StateFlow<String> = _factCheckInputText.asStateFlow()
+
+    private val _factCheckState = MutableStateFlow<FactCheckUiState>(FactCheckUiState.Idle)
+    val factCheckState: StateFlow<FactCheckUiState> = _factCheckState.asStateFlow()
+
+    private val _factCheckUseLiveFeeds = MutableStateFlow(false)
+    val factCheckUseLiveFeeds: StateFlow<Boolean> = _factCheckUseLiveFeeds.asStateFlow()
+
+    private val _factCheckTier2CrossCheck = MutableStateFlow(false)
+    val factCheckTier2CrossCheck: StateFlow<Boolean> = _factCheckTier2CrossCheck.asStateFlow()
+
+    private val _factCheckWhiteHouseConfirm = MutableStateFlow(false)
+    val factCheckWhiteHouseConfirm: StateFlow<Boolean> = _factCheckWhiteHouseConfirm.asStateFlow()
+
+    fun updateFactCheckInput(text: String) {
+        _factCheckInputText.value = text
+    }
+
+    fun selectFactCheckPreset(preset: FactCheckPreset) {
+        _factCheckInputText.value = preset.inputText
+        _factCheckTier2CrossCheck.value = preset.defaultTier2CrossCheck
+        _factCheckWhiteHouseConfirm.value = preset.defaultWhiteHouseConfirm
+        runFactCheck()
+    }
+
+    fun setFactCheckUseLiveFeeds(enabled: Boolean) {
+        _factCheckUseLiveFeeds.value = enabled
+    }
+
+    fun setFactCheckTier2CrossCheck(enabled: Boolean) {
+        _factCheckTier2CrossCheck.value = enabled
+    }
+
+    fun setFactCheckWhiteHouseConfirm(enabled: Boolean) {
+        _factCheckWhiteHouseConfirm.value = enabled
+    }
+
+    fun runFactCheck() {
+        val raw = _factCheckInputText.value.trim()
+        if (raw.isEmpty()) {
+            _factCheckState.value = FactCheckUiState.Error("검증할 뉴스·자막·리포트 문장을 입력해 주세요.")
+            return
+        }
+        viewModelScope.launch {
+            _factCheckState.value = FactCheckUiState.Running
+            try {
+                val app = getApplication<Application>()
+                val whitelist = SourceWhitelistRegistry.loadDefault()
+                val referenceDocs = FactCheckSampleCatalog.buildReferenceDocuments(
+                    includeTier2CrossCheck = _factCheckTier2CrossCheck.value,
+                    includeWhiteHouseConfirmation = _factCheckWhiteHouseConfirm.value
+                )
+                val providers = buildList {
+                    add(InMemoryEvidenceProvider(referenceDocs))
+                    if (_factCheckUseLiveFeeds.value) {
+                        add(LiveOfficialEvidenceProvider())
+                    }
+                }
+                val apiKey = _geminiApiKey.value.trim()
+                val extractor = if (apiKey.isNotEmpty()) {
+                    GeminiClaimExtractor(
+                        apiKey = apiKey,
+                        fallback = DeterministicClaimExtractor(whitelist),
+                        whitelist = whitelist
+                    )
+                } else {
+                    DeterministicClaimExtractor(whitelist)
+                }
+                val logDir = java.io.File(app.filesDir, "factcheck_logs")
+                val pipeline = FactCheckPipeline(
+                    whitelist = whitelist,
+                    claimExtractor = extractor,
+                    evidenceRetriever = WhitelistedEvidenceRetriever(whitelist, providers),
+                    verificationEngine = ClaimVerificationEngine(whitelist),
+                    auditLogger = UnverifiedAuditLogger(logDir)
+                )
+                val execution = pipeline.run(raw)
+                _factCheckState.value = FactCheckUiState.Ready(execution = execution)
+            } catch (e: CancellationException) {
+                _factCheckState.value = FactCheckUiState.Idle
+                throw e
+            } catch (e: Exception) {
+                _factCheckState.value = FactCheckUiState.Error(
+                    e.localizedMessage?.takeIf { it.isNotBlank() } ?: "팩트체크 실행 중 오류가 발생했습니다."
+                )
+            }
+        }
+    }
+
+    fun dispatchFactCheckNotification() {
+        val ready = _factCheckState.value as? FactCheckUiState.Ready ?: return
+        val notifier = NotificationHelper(getApplication())
+        val sent = notifier.sendFactCheckedAlertNotification(ready.execution.alert)
+        val notice = if (sent) {
+            "VERIFIED ${ready.execution.alert.verifiedItems.size}건을 전용 채널(fact_check_alerts_channel)로 발송했습니다."
+        } else {
+            "확인된 사실(VERIFIED)이 없거나 알림 권한이 없어 발송하지 않았습니다."
+        }
+        _factCheckState.value = ready.copy(notificationNotice = notice)
+    }
 
     fun setThemeMode(mode: AppThemeMode) {
         _themeMode.value = mode

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -458,6 +459,7 @@ fun DrawingHubOverlay(
     onOpenAlertsHub: () -> Unit,
     onOpenChart: () -> Unit,
     onOpenSmartMoney: (Int) -> Unit = {},
+    onOpenFactCheck: () -> Unit = {},
     onRefreshChartAndMarket: () -> Unit
 ) {
     val pal = LocalExpressivePalette.current
@@ -548,8 +550,10 @@ fun DrawingHubOverlay(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .statusBarsPadding()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 14.dp, end = 14.dp, bottom = 84.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 84.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
@@ -908,6 +912,61 @@ fun DrawingHubOverlay(
                                 text = "버핏 · 우드 · 버리 · 애크먼",
                                 fontSize = 9.sp,
                                 color = tokens.textSecondary
+                            )
+                        }
+                    }
+                }
+
+                // 2.7 Trusted-Source Fact-Check Pipeline Quick Entry
+                Surface(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onDismiss()
+                        onOpenFactCheck()
+                    },
+                    shape = RoundedCornerShape(tokens.cardRadius),
+                    color = tokens.sheetBg,
+                    border = BorderStroke(
+                        tokens.borderWidth,
+                        if (activeRouteKey == "fact_check") tokens.accent else tokens.borderHighlight
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("hub_open_fact_check_btn")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "신뢰 출처 팩트체크 · 근거 검증",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = tokens.accentSecondary
+                            )
+                            Text(
+                                text = "Tier 1/2 공식 원문 대조 · VERIFIED 전용 알림",
+                                fontSize = 9.sp,
+                                color = tokens.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            color = tokens.surfaceElevated,
+                            border = BorderStroke(tokens.borderWidth, tokens.borderHighlight)
+                        ) {
+                            Text(
+                                text = "4-STAGE",
+                                style = GlacialMicroMono.copy(fontSize = 8.sp, fontWeight = FontWeight.ExtraBold),
+                                color = tokens.signalUp,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }

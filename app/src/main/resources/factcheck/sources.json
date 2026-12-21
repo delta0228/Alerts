@@ -1,0 +1,193 @@
+{
+  "version": "1.0.0",
+  "description": "Trusted source whitelist and tiering policy for STOCKY (Alerts) fact-checking pipeline.",
+  "tier2_min_distinct_sources": 2,
+  "tiers": {
+    "TIER_1": [
+      {
+        "name": "Board of Governors of the Federal Reserve System (FOMC)",
+        "domains": ["federalreserve.gov"],
+        "category": "CENTRAL_BANK",
+        "official_party_authority": true
+      },
+      {
+        "name": "Federal Reserve Bank of New York",
+        "domains": ["newyorkfed.org"],
+        "category": "CENTRAL_BANK",
+        "official_party_authority": true
+      },
+      {
+        "name": "Federal Reserve Economic Data (FRED / St. Louis Fed)",
+        "domains": ["fred.stlouisfed.org", "stlouisfed.org"],
+        "category": "OFFICIAL_DATA",
+        "official_party_authority": true
+      },
+      {
+        "name": "U.S. Department of the Treasury",
+        "domains": ["home.treasury.gov", "treasury.gov"],
+        "category": "GOVERNMENT",
+        "official_party_authority": true
+      },
+      {
+        "name": "The White House",
+        "domains": ["whitehouse.gov"],
+        "category": "GOVERNMENT",
+        "official_party_authority": true
+      },
+      {
+        "name": "U.S. Department of State",
+        "domains": ["state.gov"],
+        "category": "GOVERNMENT",
+        "official_party_authority": true
+      },
+      {
+        "name": "U.S. Securities and Exchange Commission (SEC EDGAR)",
+        "domains": ["sec.gov"],
+        "category": "REGULATOR",
+        "official_party_authority": true
+      },
+      {
+        "name": "Cboe Global Markets",
+        "domains": ["cboe.com", "cdn.cboe.com"],
+        "category": "EXCHANGE_DATA",
+        "official_party_authority": true
+      },
+      {
+        "name": "Bank of Japan (BOJ)",
+        "domains": ["boj.or.jp"],
+        "category": "CENTRAL_BANK",
+        "official_party_authority": true
+      },
+      {
+        "name": "Commodity Futures Trading Commission (CFTC)",
+        "domains": ["cftc.gov", "publicreporting.cftc.gov"],
+        "category": "REGULATOR",
+        "official_party_authority": true
+      },
+      {
+        "name": "U.S. Bureau of Labor Statistics / BEA / Congress",
+        "domains": ["bls.gov", "bea.gov", "congress.gov"],
+        "category": "GOVERNMENT",
+        "official_party_authority": true
+      },
+      {
+        "name": "Bank of Korea / FSC / FSS DART",
+        "domains": ["bok.or.kr", "fsc.go.kr", "dart.fss.or.kr"],
+        "category": "CENTRAL_BANK",
+        "official_party_authority": true
+      }
+    ],
+    "TIER_2": [
+      {
+        "name": "Reuters",
+        "domains": ["reuters.com"],
+        "category": "WIRE_AGENCY",
+        "official_party_authority": false
+      },
+      {
+        "name": "Associated Press (AP News)",
+        "domains": ["apnews.com"],
+        "category": "WIRE_AGENCY",
+        "official_party_authority": false
+      },
+      {
+        "name": "Bloomberg",
+        "domains": ["bloomberg.com"],
+        "category": "WIRE_AGENCY",
+        "official_party_authority": false
+      },
+      {
+        "name": "Agence France-Presse (AFP)",
+        "domains": ["afp.com"],
+        "category": "WIRE_AGENCY",
+        "official_party_authority": false
+      },
+      {
+        "name": "Financial Times",
+        "domains": ["ft.com"],
+        "category": "MAJOR_FINANCIAL_PRESS",
+        "official_party_authority": false
+      },
+      {
+        "name": "The Wall Street Journal",
+        "domains": ["wsj.com"],
+        "category": "MAJOR_FINANCIAL_PRESS",
+        "official_party_authority": false
+      }
+    ]
+  },
+  "excluded": [
+    {
+      "category": "PERSONAL_BLOG_OR_COMMENTARY",
+      "reason": "개인 블로그·해설 뉴스레터는 단독 근거로 채택 불가",
+      "domains": [
+        "blogspot.com",
+        "wordpress.com",
+        "medium.com",
+        "substack.com",
+        "tistory.com",
+        "blog.naver.com",
+        "brunch.co.kr",
+        "seekingalpha.com"
+      ]
+    },
+    {
+      "category": "YOUTUBE_OR_VIDEO_COMMENTARY",
+      "reason": "유튜브 및 영상 해설은 1차 공식 출처가 아니므로 단독 근거 불가",
+      "domains": [
+        "youtube.com",
+        "youtu.be",
+        "tiktok.com"
+      ]
+    },
+    {
+      "category": "ANONYMOUS_COMMUNITY_OR_SOCIAL",
+      "reason": "익명 커뮤니티·SNS 게시물은 검증 가능한 공신력 출처가 아님",
+      "domains": [
+        "reddit.com",
+        "dcinside.com",
+        "fmkorea.com",
+        "clien.net",
+        "teamblind.com",
+        "x.com",
+        "twitter.com",
+        "t.me",
+        "stocktwits.com"
+      ]
+    },
+    {
+      "category": "STATE_MEDIA",
+      "reason": "상대국 관영매체 단독 보도(당사자 공식 확인 없음)는 단독 근거 불가",
+      "domains": [
+        "xinhuanet.com",
+        "news.cn",
+        "globaltimes.cn",
+        "chinadaily.com.cn",
+        "cgtn.com",
+        "cctv.com",
+        "tass.com",
+        "ria.ru",
+        "rt.com",
+        "kcna.kp",
+        "presstv.ir"
+      ]
+    }
+  ],
+  "state_media_attribution_keywords": [
+    "신화통신",
+    "xinhua",
+    "환구시보",
+    "global times",
+    "cctv",
+    "cgtn",
+    "인민일보",
+    "people's daily",
+    "타스통신",
+    "tass",
+    "ria novosti",
+    "관영매체",
+    "관영 언론",
+    "state media",
+    "state-run media"
+  ]
+}
