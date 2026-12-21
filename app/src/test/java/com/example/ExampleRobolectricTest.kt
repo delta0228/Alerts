@@ -14,15 +14,13 @@ import org.junit.Test
 class ExampleRobolectricTest {
 
     @Test
-    fun allThemeModesExposeValidLabelsAndPalettes() {
-        assertEquals(3, AppThemeMode.entries.size)
-        AppThemeMode.entries.forEach { mode ->
-            ExpressivePaletteId.entries.forEach { palId ->
-                val pal = ExpressivePalettes.of(mode, palId)
-                val tokens = AppTokenPresets.forMode(mode, pal)
-                assertTrue(tokens.themeName.isNotBlank())
-                assertTrue(tokens.donutSlices.size >= 4)
-            }
+    fun glacialNordicIsSoleThemeModeAndExposesValidPalettes() {
+        assertEquals(listOf(AppThemeMode.GLACIAL_NORDIC), AppThemeMode.entries)
+        ExpressivePaletteId.entries.forEach { palId ->
+            val pal = ExpressivePalettes.of(AppThemeMode.GLACIAL_NORDIC, palId)
+            val tokens = AppTokenPresets.forMode(AppThemeMode.GLACIAL_NORDIC, pal)
+            assertEquals("GLACIAL_NORDIC", tokens.themeName)
+            assertTrue(tokens.donutSlices.size >= 4)
         }
     }
 }

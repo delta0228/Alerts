@@ -156,14 +156,7 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    private val _themeMode = MutableStateFlow(
-        runCatching {
-            AppThemeMode.valueOf(
-                v3Prefs.getString("theme_mode", AppThemeMode.GLACIAL_NORDIC.name)
-                    ?: AppThemeMode.GLACIAL_NORDIC.name
-            )
-        }.getOrDefault(AppThemeMode.GLACIAL_NORDIC)
-    )
+    private val _themeMode = MutableStateFlow(AppThemeMode.GLACIAL_NORDIC)
     val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
 
     private val _updateState = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)
@@ -283,9 +276,8 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
         _factCheckState.value = ready.copy(notificationNotice = notice)
     }
 
-    fun setThemeMode(mode: AppThemeMode) {
-        _themeMode.value = mode
-        v3Prefs.edit().putString("theme_mode", mode.name).apply()
+    fun setThemeMode(@Suppress("UNUSED_PARAMETER") mode: AppThemeMode) {
+        _themeMode.value = AppThemeMode.GLACIAL_NORDIC
     }
 
     fun checkForAppUpdate() {

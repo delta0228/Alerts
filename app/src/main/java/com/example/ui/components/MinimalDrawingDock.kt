@@ -557,7 +557,7 @@ fun DrawingHubOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                // 0. Unified Theme Mode Switcher (NORDIC · LUMINOUS · DESK) + Palette Strip
+                // 0. Glacial Nordic Palette Strip (MIST · DUSK · FROST) + App Update + JSON Backup
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -574,58 +574,12 @@ fun DrawingHubOverlay(
                     ) {
                         Column {
                             Text(
-                                text = "THEME ENGINE",
-                                style = GlacialMicroMono.copy(fontSize = 8.5.sp),
+                                text = "△  GLACIAL NORDIC PALETTE",
+                                style = GlacialMicroMono.copy(fontSize = 8.sp),
                                 color = tokens.accent
                             )
                             Text(
-                                text = selectedThemeMode.subtitle,
-                                fontSize = 10.sp,
-                                color = tokens.textSecondary
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            AppThemeMode.entries.forEach { mode ->
-                                val active = mode == selectedThemeMode
-                                Surface(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onSelectThemeMode(mode)
-                                    },
-                                    shape = RoundedCornerShape(tokens.controlRadius),
-                                    color = if (active) tokens.accent else tokens.surfaceElevated.copy(alpha = 0.65f),
-                                    border = BorderStroke(
-                                        tokens.borderWidth,
-                                        if (active) tokens.accent else tokens.border
-                                    ),
-                                    modifier = Modifier.testTag("theme_mode_${mode.shortLabel.lowercase()}")
-                                ) {
-                                    Text(
-                                        text = mode.shortLabel,
-                                        style = GlacialMicroMono.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
-                                        color = if (active) tokens.accentInk else tokens.textSecondary,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = tokens.border.copy(alpha = 0.5f))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "△  PALETTE",
-                                style = GlacialMicroMono.copy(fontSize = 8.sp),
-                                color = tokens.textMuted
-                            )
-                            Text(
-                                text = selectedPalette.titleFor(selectedThemeMode),
+                                text = selectedPalette.titleFor(AppThemeMode.GLACIAL_NORDIC),
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = tokens.textSecondary
@@ -644,7 +598,7 @@ fun DrawingHubOverlay(
                                     )
                                 ) {
                                     Text(
-                                        text = entry.labelFor(selectedThemeMode),
+                                        text = entry.labelFor(AppThemeMode.GLACIAL_NORDIC),
                                         style = GlacialMicroMono.copy(fontSize = 8.5.sp),
                                         color = if (active) tokens.accentInk else tokens.textSecondary,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)

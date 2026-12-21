@@ -57,16 +57,14 @@ class Phase4ThemeAndUpdateTest {
     }
 
     @Test
-    fun expressiveLuminousAndOrderflowModesPreserveDistinctGeometryAndGlassFlags() {
-        val lumPal = ExpressivePalettes.of(AppThemeMode.EXPRESSIVE_LUMINOUS, ExpressivePaletteId.ACID_COBALT)
-        val lumTokens = AppTokenPresets.forMode(AppThemeMode.EXPRESSIVE_LUMINOUS, lumPal)
-        assertTrue(lumTokens.isGlassStyle)
-        assertEquals("EXPRESSIVE_LUMINOUS", lumTokens.themeName)
-
-        val deskPal = ExpressivePalettes.of(AppThemeMode.ORDERFLOW_DESK, ExpressivePaletteId.ACID_COBALT)
-        val deskTokens = AppTokenPresets.forMode(AppThemeMode.ORDERFLOW_DESK, deskPal)
-        assertFalse(deskTokens.isGlassStyle)
-        assertEquals("ORDERFLOW_DESK", deskTokens.themeName)
+    fun themeSystemIsLockedToGlacialNordicOnly() {
+        assertEquals(listOf(AppThemeMode.GLACIAL_NORDIC), AppThemeMode.entries)
+        ExpressivePaletteId.entries.forEach { palId ->
+            val pal = ExpressivePalettes.of(palId)
+            val tokens = AppTokenPresets.forMode(AppThemeMode.GLACIAL_NORDIC, pal)
+            assertEquals("GLACIAL_NORDIC", tokens.themeName)
+            assertFalse(tokens.isGlassStyle)
+        }
     }
 
     @Test
