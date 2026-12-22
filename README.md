@@ -219,3 +219,25 @@ java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapp
 java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:testDebugUnitTest --no-daemon
 ```
 환경변수 설정 항목은 [.env.example](.env.example)을 참고하세요(`FACT_CHECK_ENABLED`, `FACT_CHECK_SOURCES_PATH`, `FACT_CHECK_LIVE_FETCH`, `FACT_CHECK_LOG_DIR`, `GEMINI_API_KEY`).
+
+---
+
+## 💻 PC 웹 대시보드 실행 방법 (Glacial Nordic)
+
+별도 패키지 설치 없이 Python 3 표준 라이브러리만으로 Windows · macOS · Linux 브라우저에서 바로 사용할 수 있습니다. Android 앱과 동일한 `sources.json` 화이트리스트와 **Glacial Nordic(무적색 현무암 · 빙하 아이스 블루)** 디자인을 공유합니다.
+
+```bash
+# Windows — 탐색기에서 더블클릭 또는 터미널 실행
+start_pc.bat
+
+# macOS / Linux / PowerShell 직접 실행 (기본 http://127.0.0.1:8765)
+python pc/server.py
+
+# PC 백엔드 단위 테스트 실행
+python -m unittest pc/test_server.py -v
+```
+
+### PC 대시보드 포함 기능
+1. **시세 · 캔들 차트 & 뉴스 (`△ 시세 · 차트`)**: 한국(KOSPI) · 미국(US) · 크립토 실시간 Yahoo Finance 시세, 한글/티커 검색, 캔들스틱·SMA5/20·거래량·RSI(14) 차트, `sources.json` 출처 등급 배지가 붙은 종목 뉴스 및 원탭 팩트체크 전환.
+2. **스마트머니 실시간 (`◇ 스마트머니 COT · 13F`)**: CFTC 나스닥 100 선물(`NQ=F`) 롱/숏 포지션 + 12주 추이 차트, **SEC EDGAR `13F-HR` 실시간 자동 갱신**(그렉 아벨 CEO 버크셔 해서웨이 · ARK · Scion · Pershing Square · Bridgewater · Duquesne 분기별 `신규/확대/축소/유지` 자동 비교).
+3. **4단계 팩트체크 (`✦ 팩트체크`)**: `데모 샘플 DB` / `실시간 공식 전용` 모드 분리, 복합 문장 절 단위 분리, 4대 가드레일, `VERIFIED` 전용 PC 데스크톱 알림, 제외 로그(`pc/logs/`) 50건 자동 정리, Section 5 JSON 복사·저장.

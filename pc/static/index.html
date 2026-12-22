@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="ko" data-palette="mist">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STOCKY PC · Glacial Nordic Execution &amp; Fact-Check Desk</title>
+  <style>
+    :root {
+      --bg-void: #0a0d0f;
+      --bg-deep: #06080a;
+      --surface: rgba(19, 25, 29, 0.90);
+      --surface-elev: #1b2329;
+      --surface-rec: #0c1013;
+      --border: rgba(234, 243, 247, 0.16);
+      --border-hi: rgba(165, 243, 252, 0.48);
+      --accent: #f2f7fa;
+      --accent-ink: #080b0d;
+      --ice: #a5f3fc;
+      --ice-soft: #67c8d9;
+      --basalt-down: #7b8e9a;
+      --text: #f1f6f8;
+      --text-sub: #b2c1c8;
+      --text-muted: #72848d;
+      --up-tint: rgba(165, 243, 252, 0.12);
+      --down-tint: rgba(123, 142, 154, 0.14);
+      --mono: "Consolas", "JetBrains Mono", ui-monospace, monospace;
+      --sans: "Pretendard", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    html[data-palette="dusk"] {
+      --bg-void: #090c0f;
+      --surface: rgba(20, 28, 33, 0.92);
+      --accent: #b7d4e0;
+      --border-hi: rgba(183, 212, 224, 0.52);
+    }
+    html[data-palette="frost"] {
+      --bg-void: #080c0e;
+      --surface: rgba(18, 27, 32, 0.92);
+      --accent: #c9e6f0;
+      --ice: #bdf7ff;
+      --border-hi: rgba(189, 247, 255, 0.55);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse 70% 45% at 15% 0%, rgba(146, 163, 171, 0.13), transparent 65%),
+        radial-gradient(ellipse 60% 40% at 88% 12%, rgba(165, 243, 252, 0.08), transparent 60%),
+        var(--bg-void);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      min-height: 100vh;
+    }
+    .app-shell { max-width: 1420px; margin: 0 auto; padding: 14px 18px 40px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 16px; border-radius: 10px; background: var(--surface);
+      border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 6px; background: var(--accent); color: var(--accent-ink);
+      display: grid; place-items: center; font-family: var(--mono); font-weight: 800; font-size: 14px;
+    }
+    .brand-title { font-weight: 800; font-size: 15px; letter-spacing: 0.14em; }
+    .brand-sub { font-family: var(--mono); font-size: 10px; color: var(--ice); letter-spacing: 0.12em; }
+    .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface-rec); color: var(--text-sub); font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .tab-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .palette-bar { display: flex; align-items: center; gap: 5px; }
+    .pal-btn {
+      padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted); font-family: var(--mono); font-size: 10px; cursor: pointer;
+    }
+    .pal-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+    .card {
+      background: linear-gradient(180deg, rgba(22, 30, 36, 0.88), rgba(14, 19, 23, 0.94));
+      border: 1px solid var(--border); border-radius: 8px; padding: 14px;
+    }
+    .card-hi { border-color: var(--border-hi); }
+    .micro { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; color: var(--text-muted); text-transform: uppercase; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .up { color: var(--ice); }
+    .down { color: var(--basalt-down); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 4px;
+      font-family: var(--mono); font-size: 10px; font-weight: 700; border: 1px solid var(--border);
+    }
+    .pill-up { color: var(--ice); border-color: var(--border-hi); background: var(--up-tint); }
+    .pill-down { color: var(--basalt-down); border-color: rgba(123, 142, 154, 0.45); background: var(--down-tint); }
+    .pill-accent { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn {
+      padding: 7px 12px; border-radius: 5px; border: 1px solid var(--border);
+      background: var(--surface-elev); color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--border-hi); }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn-ice { background: var(--up-tint); color: var(--ice); border-color: var(--border-hi); }
+    .grid-market { display: grid; grid-template-columns: 330px 1fr; gap: 14px; align-items: start; }
+    .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; align-items: start; }
+    @media (max-width: 980px) { .grid-market, .grid-2 { grid-template-columns: 1fr; } }
+    .stock-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 10px; border-radius: 6px; border: 1px solid transparent; cursor: pointer;
+    }
+    .stock-row:hover { background: var(--surface-rec); border-color: var(--border); }
+    .stock-row.active { background: var(--surface-rec); border-color: var(--border-hi); }
+    input[type="text"], textarea {
+      width: 100%; background: var(--surface-rec); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 9px 11px; font-family: inherit; font-size: 12.5px; outline: none;
+    }
+    input[type="text"]:focus, textarea:focus { border-color: var(--border-hi); }
+    canvas { width: 100%; display: block; border-radius: 6px; background: var(--surface-rec); border: 1px solid var(--border); }
+    .progress-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--surface-rec); gap: 2px; }
+    .hidden { display: none !important; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .divider { height: 1px; background: var(--border); margin: 4px 0; }
+    a { color: var(--ice); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    pre {
+      margin: 0; padding: 10px; border-radius: 6px; background: var(--surface-rec);
+      border: 1px solid var(--border); font-family: var(--mono); font-size: 11px;
+      color: var(--text-sub); overflow-x: auto; max-height: 320px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Glacial Nordic Command Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">△</div>
+        <div>
+          <div class="brand-title">STOCKY PC</div>
+          <div class="brand-sub">GLACIAL NORDIC · LIVE MARKET · SEC 13F · FACT-CHECK</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="tab-btn active" data-view="market">△ 시세 · 차트</button>
+        <button class="tab-btn" data-view="smartmoney">◇ 스마트머니 COT · 13F</button>
+        <button class="tab-btn" data-view="factcheck">✦ 팩트체크 (4-STAGE)</button>
+      </nav>
+
+      <div class="palette-bar">
+        <span class="micro" style="margin-right:4px;">PALETTE</span>
+        <button class="pal-btn active" data-pal="mist">MIST</button>
+        <button class="pal-btn" data-pal="dusk">DUSK</button>
+        <button class="pal-btn" data-pal="frost">FROST</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: MARKET & CANDLESTICK CHART + NEWS -->
+    <section id="view-market" class="grid-market">
+      <aside class="card stack">
+        <div class="row-between">
+          <div>
+            <div class="micro">WATCHLIST · LIVE YAHOO</div>
+            <div style="font-weight:800;font-size:14px;">관심 시세 (KR · US · CRYPTO)</div>
+          </div>
+          <button id="refreshMarketBtn" class="btn">갱신</button>
+        </div>
+
+        <div style="display:flex;gap:6px;">
+          <input id="stockSearchInput" type="text" placeholder="종목 검색 (예: 삼성전자, NVDA, 비트코인)..." />
+          <button id="stockSearchBtn" class="btn btn-primary" style="white-space:nowrap;">검색</button>
+        </div>
+        <div id="searchResults" class="stack hidden"></div>
+
+        <div style="display:flex;gap:4px;flex-wrap:wrap;" id="marketFilterBar">
+          <button class="pal-btn active" data-mkt="ALL">전체</button>
+          <button class="pal-btn" data-mkt="KOSPI">KR</button>
+          <button class="pal-btn" data-mkt="US">US</button>
+          <button class="pal-btn" data-mkt="CRYPTO">CRYPTO</button>
+        </div>
+
+        <div id="watchlistBody" class="stack" style="gap:4px;max-height:600px;overflow-y:auto;"></div>
+      </aside>
+
+      <main class="stack">
+        <div class="card card-hi stack">
+          <div class="row-between">
+            <div>
+              <div class="micro" id="chartMetaLabel">CANDLESTICK EXECUTION DESK</div>
+              <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:2px;">
+                <span id="chartTitle" style="font-size:19px;font-weight:900;">NVDA</span>
+                <span id="chartPrice" class="mono" style="font-size:19px;font-weight:800;">--</span>
+                <span id="chartRate" class="pill">--</span>
+                <span id="chartRsi" class="pill">RSI14 --</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:4px;" id="tfBar">
+              <button class="pal-btn" data-rng="1mo" data-iv="1d">1M</button>
+              <button class="pal-btn active" data-rng="3mo" data-iv="1d">3M</button>
+              <button class="pal-btn" data-rng="6mo" data-iv="1d">6M</button>
+              <button class="pal-btn" data-rng="1y" data-iv="1d">1Y</button>
+              <button class="pal-btn" data-rng="5y" data-iv="1wk">5Y</button>
+            </div>
+          </div>
+
+          <div id="chartHoverHud" class="micro" style="color:var(--text-sub);min-height:14px;">캔들 위에 마우스를 올리면 OHLCV · SMA5 · SMA20가 표시됩니다.</div>
+          <canvas id="candleCanvas" height="330"></canvas>
+        </div>
+
+        <!-- Stock News Card with Whitelist Badges & One-Tap Fact-Check -->
+        <div class="card stack">
+          <div class="row-between">
+            <div>
+              <div class="micro">TRUSTED SOURCE TAGGED NEWS</div>
+              <div style="font-weight:800;font-size:14px;">최신 종목 뉴스 &amp; 화이트리스트 출처 등급</div>
+            </div>
+            <button id="handoffStockNewsBtn" class="btn btn-ice">✓ 이 뉴스 팩트체크로 보내기 →</button>
+          </div>
+          <div id="stockNewsBody" class="stack" style="gap:6px;"></div>
+        </div>
+      </main>
+    </section>
+
+    <!-- VIEW 2: SMART MONEY (CFTC COT + LIVE SEC EDGAR 13F-HR) -->
+    <section id="view-smartmoney" class="stack hidden">
+      <div class="card card-hi stack">
+        <div class="row-between">
+          <div>
+            <div class="micro">CFTC COMMITMENTS OF TRADERS · CONTRACT 209742</div>
+            <div style="font-size:16px;font-weight:900;">나스닥 100 선물 (NQ=F) 기관 롱/숏 포지션</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="cotLiveBadge" class="pill">--</span>
+            <button id="refreshCotBtn" class="btn">실시간 갱신</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div id="cotSummaryBody" class="stack"></div>
+          <div class="stack">
+            <div class="micro">최근 12주 헤지펀드(Leveraged Funds) 순포지션 추이</div>
+            <canvas id="cotCanvas" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <div class="row-between">
+          <div>
+            <div class="micro">LIVE SEC EDGAR 13F-HR AUTO-REFRESH · QoQ DIFF</div>
+            <div style="font-size:16px;font-weight:900;">기관 · 투자자 13F 포트폴리오 (버크셔 그렉 아벨 CEO 포함)</div>
+          </div>
+          <button id="forceRefresh13fBtn" class="btn btn-ice">SEC EDGAR 최신 공시 강제 갱신</button>
+        </div>
+
+        <div id="guruChipBar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        <div id="guruDetailBody" class="stack"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: 4-STAGE FACT-CHECK PIPELINE -->
+    <section id="view-factcheck" class="grid-2 hidden">
+      <div class="stack">
+        <div class="card card-hi stack">
+          <div class="row-between">
+            <div>
+              <div class="micro">4-STAGE TRUSTED FACT-CHECK · SHARED sources.json</div>
+              <div style="font-size:16px;font-weight:900;">신뢰 출처 기반 팩트체크 · 근거 검증</div>
+            </div>
+            <div style="display:flex;gap:5px;">
+              <button id="fcModeDemoBtn" class="btn btn-primary">데모 샘플 DB (DEMO)</button>
+              <button id="fcModeLiveBtn" class="btn">실시간 공식 전용 (LIVE)</button>
+            </div>
+          </div>
+
+          <div id="fcModeDesc" class="micro" style="color:var(--text-sub);letter-spacing:0.03em;"></div>
+
+          <div style="display:flex;gap:5px;flex-wrap:wrap;" id="fcPresetBar"></div>
+
+          <textarea id="fcInput" rows="5" placeholder="검증할 뉴스·자막·리포트 문장을 입력하세요..."></textarea>
+
+          <div id="fcDemoToggles" style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-sub);">
+            <label style="cursor:pointer;"><input id="fcTier2Cross" type="checkbox" /> Tier 2 복수 통신사 교차 확인 (Reuters + AP)</label>
+            <label style="cursor:pointer;"><input id="fcWhiteHouse" type="checkbox" /> 당사자(백악관) 공식 발표 확인 포함</label>
+          </div>
+
+          <div class="row-between">
+            <button id="fcRunBtn" class="btn btn-primary">▶ 4단계 팩트체크 실행</button>
+            <button id="fcNotifyBtn" class="btn btn-ice">🔔 PC 데스크톱 알림 테스트 (VERIFIED 전용)</button>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="micro">3단계 판정 &amp; 4대 가드레일 상세</div>
+          <div id="fcEvaluatedList" class="stack"></div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card card-hi stack">
+          <div class="row-between">
+            <div>
+              <div class="micro">STAGE 4 · FILTERED ALERT OUTPUT</div>
+              <div style="font-size:15px;font-weight:900;" id="fcAlertTitle">메인 요약 알림 (VERIFIED 전용)</div>
+            </div>
+            <span id="fcDispatchPill" class="pill">--</span>
+          </div>
+          <div id="fcMainAlertBody" class="stack"></div>
+          <div id="fcDiscrepancyBody"></div>
+        </div>
+
+        <div class="card stack">
+          <div class="row-between">
+            <div class="micro">제외 로그 (UNVERIFIED_OR_OPINION · pc/logs 최근 50건 유지)</div>
+            <span id="fcLogMeta" class="micro"></span>
+          </div>
+          <div id="fcExcludedBody" class="stack"></div>
+        </div>
+
+        <div class="card stack">
+          <div class="row-between">
+            <div class="micro">출력 JSON (Section 5 엄격 스키마)</div>
+            <div style="display:flex;gap:6px;">
+              <button id="fcCopyJsonBtn" class="btn">복사</button>
+              <button id="fcDownloadJsonBtn" class="btn">저장(.json)</button>
+            </div>
+          </div>
+          <pre id="fcJsonPreview">{}</pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    // State
+    let watchlist = [];
+    let marketFilter = "ALL";
+    let selectedSymbol = "NVDA";
+    let selectedRange = "3mo";
+    let selectedInterval = "1d";
+    let lastCandles = [];
+    let lastNewsArticles = [];
+    let selectedGuruId = "berkshire";
+    let gurusMeta = [];
+    let fcMode = "DEMO_SAMPLE";
+    let lastFcResult = null;
+
+    const FC_PRESETS = [
+      {
+        id: "mixed", label: "① 혼합 샘플 (5건)", tier2: false, wh: false,
+        text: [
+          "12월 FOMC에서 연준이 기준금리를 3.50%~3.75%로 25bp 인하했고 점도표 중간값은 2026년 1회 인하를 시사했다.",
+          "뉴욕 연은이 2025년 12월 12일부터 월 400억 달러 규모의 단기국채 매입(RMP)을 개시했다.",
+          "장중 VIX는 18.20 수준을 기록했다.",
+          "신화통신 보도에 따르면 미·중 정상이 관세 전면 철폐에 합의했다고 전했다.",
+          "연말 산타 랠리로 S&P 500이 역대급 급등을 이어갈 전망이다."
+        ].join("\n")
+      },
+      {
+        id: "compound", label: "② 복합 문장 절 분리", tier2: false, wh: false,
+        text: "연준이 12월 FOMC에서 기준금리를 3.50%~3.75%로 25bp 인하했고, 이에 따라 연말 산타 랠리가 본격화될 전망이다."
+      },
+      {
+        id: "guardrails", label: "③ 법률/포지션 가드레일", tier2: false, wh: false,
+        text: [
+          "미 의회가 AI 규제 정책 원칙 결의안을 확정 법률로 법제화 완료했다.",
+          "특정 헤지펀드가 반도체 종목 일부 숏 포지션을 청산하면서 전체 전략을 강세장으로 전면 전환했다.",
+          "2025년 12월 18일 Cboe VIX 종가는 15.87(EST 기준)이었다."
+        ].join("\n")
+      },
+      {
+        id: "tier2", label: "④ Tier 2 교차확인 (BOJ)", tier2: true, wh: false,
+        text: "일본은행(BOJ)이 2025년 12월 기준금리를 0.50%로 유지했다.\n유튜브 해설에 따르면 엔화가 연말까지 급반등할 전망이다."
+      }
+    ];
+
+    // Top Navigation & Glacial Palette Switcher
+    function switchView(viewName) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.view === viewName));
+      ["market", "smartmoney", "factcheck"].forEach(v => $(`view-${v}`).classList.toggle("hidden", v !== viewName));
+      if (viewName === "smartmoney" && !gurusMeta.length) {
+        loadSmartMoney();
+      }
+    }
+    document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
+    document.querySelectorAll(".pal-btn[data-pal]").forEach(b => {
+      b.addEventListener("click", () => {
+        document.documentElement.dataset.palette = b.dataset.pal;
+        document.querySelectorAll(".pal-btn[data-pal]").forEach(x => x.classList.toggle("active", x === b));
+        if (lastCandles.length) drawCandles(lastCandles);
+      });
+    });
+
+    // =========================================================================
+    // VIEW 1: MARKET & CANDLESTICK CHART
+    // =========================================================================
+    function formatPrice(sym, price) {
+      if (!price) return "--";
+      return (sym.endsWith(".KS") || sym.endsWith(".KQ")) ? `${Math.round(price).toLocaleString()}원` : `$${Number(price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    async function loadWatchlist() {
+      $("watchlistBody").innerHTML = `<div class="micro" style="padding:12px;">실시간 시세 로딩 중...</div>`;
+      const res = await fetch("/api/market").then(r => r.json());
+      watchlist = res.stocks || [];
+      renderWatchlist();
+    }
+
+    function renderWatchlist() {
+      const items = marketFilter === "ALL" ? watchlist : watchlist.filter(s => s.market === marketFilter);
+      $("watchlistBody").innerHTML = items.map(s => {
+        const up = s.change_rate >= 0;
+        const active = s.symbol === selectedSymbol;
+        return `
+          <div class="stock-row ${active ? "active" : ""}" data-sym="${esc(s.symbol)}" data-name="${esc(s.name)}">
+            <div>
+              <div style="font-weight:700;font-size:12.5px;">${esc(s.name)}</div>
+              <div class="micro">${esc(s.display_symbol)} · ${esc(s.market)} ${s.is_live ? "· LIVE" : ""}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="mono" style="font-weight:700;">${formatPrice(s.symbol, s.price)}</div>
+              <div class="mono ${up ? "up" : "down"}" style="font-size:11px;">${up ? "+" : ""}${Number(s.change_rate).toFixed(2)}%</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      $("watchlistBody").querySelectorAll(".stock-row").forEach(row => {
+        row.addEventListener("click", () => selectStock(row.dataset.sym, row.dataset.name));
+      });
+    }
+
+    async function selectStock(symbol, name) {
+      selectedSymbol = symbol;
+      $("chartTitle").textContent = name ? `${name} (${symbol})` : symbol;
+      renderWatchlist();
+      await Promise.all([loadChart(symbol), loadStockNews(symbol)]);
+    }
+
+    async function loadChart(symbol) {
+      $("chartMetaLabel").textContent = `LOADING ${symbol} (${selectedRange.toUpperCase()})...`;
+      const data = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&range=${selectedRange}&interval=${selectedInterval}`).then(r => r.json());
+      lastCandles = data.candles || [];
+      $("chartMetaLabel").textContent = `${data.symbol} · ${selectedRange.toUpperCase()} · ${data.is_live ? "LIVE YAHOO FINANCE" : "OFFLINE FALLBACK"}`;
+      $("chartPrice").textContent = formatPrice(data.symbol, data.price);
+      const up = data.change_rate >= 0;
+      $("chartRate").textContent = `${up ? "+" : ""}${Number(data.change_rate).toFixed(2)}%`;
+      $("chartRate").className = `pill ${up ? "pill-up" : "pill-down"}`;
+      $("chartRsi").textContent = `RSI14 ${data.rsi14 ?? "--"}`;
+      drawCandles(lastCandles);
+    }
+
+    function drawCandles(candles, hoverIdx = -1) {
+      const canvas = $("candleCanvas");
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 720;
+      const h = 330;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+      if (!candles.length) return;
+
+      const styles = getComputedStyle(document.documentElement);
+      const ice = styles.getPropertyValue("--ice").trim() || "#a5f3fc";
+      const basalt = styles.getPropertyValue("--basalt-down").trim() || "#7b8e9a";
+      const grid = "rgba(234,243,247,0.08)";
+
+      const pad = { l: 12, r: 62, t: 16, b: 56 };
+      const cw = w - pad.l - pad.r;
+      const ch = h - pad.t - pad.b;
+      const maxP = Math.max(...candles.map(c => c.high));
+      const minP = Math.min(...candles.map(c => c.low));
+      const span = Math.max(0.0001, maxP - minP);
+      const maxVol = Math.max(1, ...candles.map(c => c.volume || 0));
+
+      const yOf = p => pad.t + ch * (1 - (p - minP) / span);
+      const step = cw / candles.length;
+      const bodyW = Math.max(2, Math.min(10, step * 0.65));
+
+      // Horizontal price grid
+      ctx.strokeStyle = grid;
+      ctx.fillStyle = "#72848d";
+      ctx.font = "10px Consolas, monospace";
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.t + (ch / 4) * i;
+        const p = maxP - (span / 4) * i;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillText(p >= 1000 ? Math.round(p).toLocaleString() : p.toFixed(2), w - pad.r + 6, y + 3);
+      }
+
+      // Volume + Candles
+      candles.forEach((c, i) => {
+        const x = pad.l + i * step + step / 2;
+        const isUp = c.close >= c.open;
+        const col = isUp ? ice : basalt;
+        const vh = ((c.volume || 0) / maxVol) * 38;
+        ctx.fillStyle = isUp ? "rgba(165,243,252,0.22)" : "rgba(123,142,154,0.22)";
+        ctx.fillRect(x - bodyW / 2, h - 10 - vh, bodyW, vh);
+
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, yOf(c.high)); ctx.lineTo(x, yOf(c.low)); ctx.stroke();
+
+        const top = yOf(Math.max(c.open, c.close));
+        const bot = yOf(Math.min(c.open, c.close));
+        ctx.fillStyle = col;
+        ctx.fillRect(x - bodyW / 2, top, bodyW, Math.max(1.5, bot - top));
+      });
+
+      // SMA5 & SMA20
+      const drawLine = (key, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        let started = false;
+        candles.forEach((c, i) => {
+          if (c[key] == null) return;
+          const x = pad.l + i * step + step / 2;
+          const y = yOf(c[key]);
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+      drawLine("sma5", "#f2f7fa");
+      drawLine("sma20", "#67c8d9");
+
+      if (hoverIdx >= 0 && hoverIdx < candles.length) {
+        const c = candles[hoverIdx];
+        const x = pad.l + hoverIdx * step + step / 2;
+        ctx.strokeStyle = "rgba(242,247,250,0.35)";
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - 10); ctx.stroke();
+        ctx.setLineDash([]);
+        const dStr = new Date(c.ts * 1000).toISOString().slice(0, 10);
+        $("chartHoverHud").textContent = `${dStr} · O:${c.open.toFixed(2)} H:${c.high.toFixed(2)} L:${c.low.toFixed(2)} C:${c.close.toFixed(2)} · SMA5:${c.sma5 ?? "-"} SMA20:${c.sma20 ?? "-"}`;
+      }
+    }
+
+    $("candleCanvas").addEventListener("mousemove", e => {
+      if (!lastCandles.length) return;
+      const rect = e.target.getBoundingClientRect();
+      const relX = e.clientX - rect.left - 12;
+      const cw = rect.width - 74;
+      const idx = Math.floor((relX / cw) * lastCandles.length);
+      if (idx >= 0 && idx < lastCandles.length) drawCandles(lastCandles, idx);
+    });
+
+    async function loadStockNews(symbol) {
+      $("stockNewsBody").innerHTML = `<div class="micro">뉴스 수집 및 화이트리스트 분류 중...</div>`;
+      const data = await fetch(`/api/news?symbol=${encodeURIComponent(symbol)}`).then(r => r.json());
+      lastNewsArticles = data.articles || [];
+      if (!lastNewsArticles.length) {
+        $("stockNewsBody").innerHTML = `<div class="micro">수집된 최신 뉴스가 없습니다.</div>`;
+        return;
+      }
+      $("stockNewsBody").innerHTML = lastNewsArticles.map(a => {
+        const cls = a.tier === "TIER_1" || a.tier === "TIER_2" ? "pill-up" : "pill-down";
+        return `
+          <div style="padding:8px 10px;border-radius:6px;background:var(--surface-rec);border:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;align-items:center;">
+            <div style="min-width:0;">
+              <a href="${esc(a.link)}" target="_blank" style="font-weight:600;color:var(--text);display:block;">${esc(a.title)}</a>
+              <div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap;">
+                <span class="pill ${cls}">${esc(a.tier_label)}</span>
+                <span class="micro">${esc(a.publisher)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    $("handoffStockNewsBtn").addEventListener("click", () => {
+      if (!lastNewsArticles.length) return;
+      fcMode = "LIVE_ONLY";
+      $("fcInput").value = lastNewsArticles.slice(0, 5).map(a => `${a.title} (${a.publisher}).`).join("\n");
+      renderFcModeBar();
+      switchView("factcheck");
+      runFactCheck();
+    });
+
+    $("refreshMarketBtn").addEventListener("click", loadWatchlist);
+    $("marketFilterBar").querySelectorAll("button").forEach(b => {
+      b.addEventListener("click", () => {
+        marketFilter = b.dataset.mkt;
+        $("marketFilterBar").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+        renderWatchlist();
+      });
+    });
+    $("tfBar").querySelectorAll("button").forEach(b => {
+      b.addEventListener("click", () => {
+        selectedRange = b.dataset.rng;
+        selectedInterval = b.dataset.iv;
+        $("tfBar").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+        loadChart(selectedSymbol);
+      });
+    });
+
+    async function doSearch() {
+      const q = $("stockSearchInput").value.trim();
+      if (!q) { $("searchResults").classList.add("hidden"); return; }
+      const data = await fetch(`/api/search?q=${encodeURIComponent(q)}`).then(r => r.json());
+      const list = data.results || [];
+      $("searchResults").classList.remove("hidden");
+      $("searchResults").innerHTML = list.map(r => `
+        <div class="stock-row" data-sym="${esc(r.symbol)}" data-name="${esc(r.name)}">
+          <span><strong>${esc(r.name)}</strong> <span class="micro">${esc(r.symbol)}</span></span>
+          <span class="pill">${esc(r.market)}</span>
+        </div>
+      `).join("") || `<div class="micro">검색 결과 없음</div>`;
+      $("searchResults").querySelectorAll(".stock-row").forEach(row => {
+        row.addEventListener("click", () => {
+          $("searchResults").classList.add("hidden");
+          selectStock(row.dataset.sym, row.dataset.name);
+        });
+      });
+    }
+    $("stockSearchBtn").addEventListener("click", doSearch);
+    $("stockSearchInput").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+
+    // =========================================================================
+    // VIEW 2: SMART MONEY (CFTC COT + LIVE SEC EDGAR 13F-HR)
+    // =========================================================================
+    async function loadSmartMoney(forceCot = false) {
+      loadCot(forceCot);
+      const gm = await fetch("/api/smartmoney/gurus").then(r => r.json());
+      gurusMeta = gm.gurus || [];
+      renderGuruChips();
+      loadGuru13f(selectedGuruId, false);
+    }
+
+    async function loadCot(force = false) {
+      $("cotSummaryBody").innerHTML = `<div class="micro">CFTC COT 실시간 조회 중...</div>`;
+      const cot = await fetch(`/api/smartmoney/cot?force=${force ? 1 : 0}`).then(r => r.json());
+      $("cotLiveBadge").textContent = cot.is_live_cftc ? `LIVE CFTC · ${cot.report_date}` : `오프라인 폴백`;
+      $("cotLiveBadge").className = `pill ${cot.is_live_cftc ? "pill-up" : "pill-down"}`;
+
+      $("cotSummaryBody").innerHTML = `
+        <div class="row-between">
+          <div>
+            <span class="mono" style="font-size:18px;font-weight:900;">$${Number(cot.futures_price).toLocaleString()}</span>
+            <span class="pill ${cot.futures_change_rate >= 0 ? "pill-up" : "pill-down"}" style="margin-left:6px;">${cot.futures_change_rate >= 0 ? "+" : ""}${cot.futures_change_rate}%</span>
+          </div>
+          <span class="micro">미결제약정 ${Number(cot.open_interest).toLocaleString()}</span>
+        </div>
+        <div>
+          <div class="row-between" style="margin-bottom:4px;">
+            <span class="up mono" style="font-weight:800;">기관 롱 ${cot.institutional_long_pct}%</span>
+            <span class="down mono" style="font-weight:800;">기관 숏 ${cot.institutional_short_pct}%</span>
+          </div>
+          <div class="progress-bar">
+            <div style="width:${cot.institutional_long_pct}%;background:var(--ice);"></div>
+            <div style="width:${cot.institutional_short_pct}%;background:var(--basalt-down);"></div>
+          </div>
+        </div>
+        ${(cot.groups || []).map(g => `
+          <div style="padding:8px 10px;border-radius:6px;background:var(--surface-rec);border:1px solid var(--border);">
+            <div class="row-between">
+              <div><strong>${esc(g.label)}</strong> <span class="micro">${esc(g.subtitle)}</span></div>
+              <div class="mono ${g.net >= 0 ? "up" : "down"}" style="font-weight:800;">순 ${g.net >= 0 ? "+" : ""}${g.net.toLocaleString()}계약</div>
+            </div>
+            <div class="progress-bar" style="margin-top:6px;">
+              <div style="width:${g.long_pct}%;background:var(--ice);"></div>
+              <div style="width:${g.short_pct}%;background:var(--basalt-down);"></div>
+            </div>
+            <div class="row-between micro" style="margin-top:4px;">
+              <span class="up">롱 ${g.long_pct}% (${g.long.toLocaleString()})</span>
+              <span class="down">숏 ${g.short_pct}% (${g.short.toLocaleString()})</span>
+            </div>
+          </div>
+        `).join("")}
+      `;
+      drawCotChart(cot.history_12w || []);
+    }
+
+    function drawCotChart(pts) {
+      const canvas = $("cotCanvas");
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 500;
+      const h = 200;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+      if (pts.length < 2) return;
+
+      const vals = pts.map(p => p.leveraged_net);
+      const minV = Math.min(0, ...vals);
+      const maxV = Math.max(0, ...vals);
+      const span = Math.max(1000, maxV - minV);
+      const pad = 22;
+      const yOf = v => pad + (h - pad * 2) * (1 - (v - minV) / span);
+      const stepX = (w - pad * 2) / (pts.length - 1);
+
+      ctx.strokeStyle = "rgba(234,243,247,0.22)";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(pad, yOf(0)); ctx.lineTo(w - pad, yOf(0)); ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = vals[vals.length - 1] >= 0 ? "#a5f3fc" : "#7b8e9a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const x = pad + i * stepX;
+        const y = yOf(p.leveraged_net);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#72848d";
+      ctx.font = "10px Consolas, monospace";
+      ctx.fillText(pts[0].date, pad, h - 6);
+      ctx.fillText(pts[pts.length - 1].date, w - pad - 62, h - 6);
+    }
+
+    function renderGuruChips() {
+      $("guruChipBar").innerHTML = gurusMeta.map(g => `
+        <button class="btn ${g.id === selectedGuruId ? "btn-primary" : ""}" data-gid="${esc(g.id)}">
+          ${esc(g.investor_name)} · <span style="opacity:0.75;font-weight:500;">${esc(g.fund_name.split(" ")[0])}</span>
+        </button>
+      `).join("");
+      $("guruChipBar").querySelectorAll("button").forEach(b => {
+        b.addEventListener("click", () => {
+          selectedGuruId = b.dataset.gid;
+          renderGuruChips();
+          loadGuru13f(selectedGuruId, false);
+        });
+      });
+    }
+
+    async function loadGuru13f(gid, force = false) {
+      $("guruDetailBody").innerHTML = `<div class="micro" style="padding:12px;">SEC EDGAR 13F-HR 최신 공시 &amp; 실시간 시세 불러오는 중...</div>`;
+      const g = await fetch(`/api/smartmoney/13f?id=${encodeURIComponent(gid)}&force=${force ? 1 : 0}`).then(r => r.json());
+      const tagStyle = t => (t === "NEW" || t === "ADD") ? "pill-up" : "pill-down";
+      const tagLabel = t => ({ NEW: "신규", ADD: "확대", TRIM: "축소", HOLD: "유지" }[t] || t);
+
+      $("guruDetailBody").innerHTML = `
+        <div class="card card-hi stack">
+          <div class="row-between">
+            <div>
+              <div style="font-size:15px;font-weight:900;">${esc(g.investor_name)} · ${esc(g.fund_name)}</div>
+              <div class="micro" style="color:var(--ice);margin-top:3px;">${esc(g.style_tag)} · 운용규모 ${esc(g.aum_label)}</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="pill ${g.is_live_sec_filing ? "pill-up" : "pill-down"}">${g.is_live_sec_filing ? "LIVE SEC EDGAR" : "오프라인 캐시"}</span>
+              <span class="micro">CIK ${esc(g.cik)}</span>
+            </div>
+          </div>
+          <div style="color:var(--text-sub);">${esc(g.philosophy)}</div>
+          <div class="micro">${esc(g.latest_filing_date)}</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;">
+          ${(g.holdings || []).map(h => `
+            <div class="card" style="cursor:pointer;" data-open-sym="${esc(h.symbol)}">
+              <div class="row-between">
+                <div>
+                  <strong>${esc(h.name)}</strong>
+                  <div class="micro">${esc(h.symbol)} · 비중 ${h.weight_pct}%</div>
+                </div>
+                <span class="pill ${tagStyle(h.action_tag)}">${tagLabel(h.action_tag)}</span>
+              </div>
+              <div class="row-between" style="margin-top:8px;">
+                <span class="micro">${esc(h.quarter_change)}</span>
+                <span class="mono ${h.live_change_rate >= 0 ? "up" : "down"}" style="font-weight:700;">
+                  ${h.live_price ? `$${Number(h.live_price).toFixed(2)} (${h.live_change_rate >= 0 ? "+" : ""}${h.live_change_rate}%)` : "--"}
+                </span>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      $("guruDetailBody").querySelectorAll("[data-open-sym]").forEach(el => {
+        el.addEventListener("click", () => {
+          switchView("market");
+          selectStock(el.dataset.openSym, el.dataset.openSym);
+        });
+      });
+    }
+
+    $("refreshCotBtn").addEventListener("click", () => loadCot(true));
+    $("forceRefresh13fBtn").addEventListener("click", () => loadGuru13f(selectedGuruId, true));
+
+    // =========================================================================
+    // VIEW 3: 4-STAGE FACT-CHECK PIPELINE
+    // =========================================================================
+    function renderFcModeBar() {
+      const isLive = fcMode === "LIVE_ONLY";
+      $("fcModeDemoBtn").className = `btn ${!isLive ? "btn-primary" : ""}`;
+      $("fcModeLiveBtn").className = `btn ${isLive ? "btn-primary" : ""}`;
+      $("fcModeDesc").textContent = isLive
+        ? "실시간 전용(LIVE): Fed · NY Fed · Cboe · FRED · Treasury · White House · State · SEC EDGAR · BOJ · Reuters/AP/Bloomberg 실시간 조회 (샘플 DB 미혼입)"
+        : "데모 샘플 DB(DEMO): 오프라인 가드레일·검증 시뮬레이션용 내장 공식 문서 사용 ([DEMO 샘플] 배지 표시)";
+      $("fcDemoToggles").classList.toggle("hidden", isLive);
+    }
+
+    function renderFcPresets() {
+      $("fcPresetBar").innerHTML = FC_PRESETS.map(p => `<button class="btn" data-fcp="${p.id}">${esc(p.label)}</button>`).join("");
+      $("fcPresetBar").querySelectorAll("button").forEach(b => {
+        b.addEventListener("click", () => {
+          const p = FC_PRESETS.find(x => x.id === b.dataset.fcp);
+          if (!p) return;
+          fcMode = "DEMO_SAMPLE";
+          $("fcInput").value = p.text;
+          $("fcTier2Cross").checked = p.tier2;
+          $("fcWhiteHouse").checked = p.wh;
+          renderFcModeBar();
+          runFactCheck();
+        });
+      });
+    }
+
+    async function runFactCheck() {
+      const text = $("fcInput").value.trim();
+      if (!text) return;
+      $("fcRunBtn").textContent = "검증 실행 중...";
+      $("fcRunBtn").disabled = true;
+      try {
+        const res = await fetch("/api/factcheck", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            source_input: text,
+            mode: fcMode,
+            tier2_cross: $("fcTier2Cross").checked,
+            white_house: $("fcWhiteHouse").checked
+          })
+        }).then(r => r.json());
+        lastFcResult = res;
+        renderFactCheckResult(res);
+      } finally {
+        $("fcRunBtn").textContent = "▶ 4단계 팩트체크 실행";
+        $("fcRunBtn").disabled = false;
+      }
+    }
+
+    function renderFactCheckResult(res) {
+      const evaluated = res.evaluated || [];
+      const verified = evaluated.filter(e => e.result.status === "VERIFIED");
+      const disc = evaluated.filter(e => e.result.status === "DISCREPANCY");
+      const excl = evaluated.filter(e => e.result.status === "UNVERIFIED_OR_OPINION");
+
+      $("fcAlertTitle").textContent = res.main_alert_title;
+      $("fcDispatchPill").textContent = res.should_dispatch_main_alert ? `발송 대상 (${verified.length}건)` : "발송 보류 (0건)";
+      $("fcDispatchPill").className = `pill ${res.should_dispatch_main_alert ? "pill-up" : "pill-down"}`;
+
+      $("fcMainAlertBody").innerHTML = verified.length ? verified.map((v, i) => `
+        <div style="padding:10px;border-radius:6px;background:var(--surface-rec);border:1px solid var(--border-hi);">
+          <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="pill pill-up">${v.origin === "LIVE" ? "LIVE 공식" : "DEMO 샘플"}</span>
+            <span class="pill pill-accent">${esc(v.result.evidence_tier)}</span>
+            <span class="micro">${esc(v.reference_source || "")} · ${esc(v.reference_date || "")}</span>
+          </div>
+          <div style="font-weight:700;">${i + 1}. ${esc(v.result.claim_text)}</div>
+          ${v.market_basis_note ? `<div class="micro up" style="margin-top:3px;">데이터 기준: ${esc(v.market_basis_note)}</div>` : ""}
+          <div style="margin-top:4px;font-size:11px;word-break:break-all;"><a href="${esc(v.result.evidence_url)}" target="_blank">${esc(v.result.evidence_url)}</a></div>
+        </div>
+      `).join("") : `<div class="micro">공신력 출처(Tier 1/복수 Tier 2)로 확인된 사실 항목이 없어 메인 알림을 발송하지 않습니다.</div>`;
+
+      $("fcDiscrepancyBody").innerHTML = disc.length ? `
+        <details open style="padding:10px;border-radius:6px;background:var(--surface-rec);border:1px solid var(--border);">
+          <summary style="cursor:pointer;font-weight:700;color:var(--ice);">참고/접기 영역: 원문 대비 차이 존재 (${disc.length}건)</summary>
+          <div class="stack" style="margin-top:8px;">
+            ${disc.map((d, i) => `
+              <div style="padding:8px;border-radius:5px;border:1px solid var(--border);">
+                <div style="font-weight:700;">${i + 1}. ${esc(d.result.claim_text)}</div>
+                <div style="color:var(--ice);font-size:12px;margin-top:3px;">원문 대비 차이점: ${esc(d.result.discrepancy_note)}</div>
+                <div style="font-size:11px;margin-top:3px;word-break:break-all;"><a href="${esc(d.result.evidence_url)}" target="_blank">${esc(d.result.evidence_url)}</a></div>
+              </div>
+            `).join("")}
+          </div>
+        </details>
+      ` : "";
+
+      $("fcLogMeta").textContent = res.saved_logs ? `저장: ${res.saved_logs.excluded_log_file || res.saved_logs.full_report_file} (${res.saved_logs.retained_reports}/${res.saved_logs.max_retained_runs})` : "";
+      $("fcExcludedBody").innerHTML = excl.length ? excl.map((ex, i) => `
+        <div style="padding:8px 10px;border-radius:6px;background:var(--surface-rec);border:1px solid var(--border);">
+          <div class="micro down">EXCLUDED #${i + 1} · ${esc(ex.result.claim_type)}</div>
+          <div style="font-weight:600;margin-top:2px;">${esc(ex.result.claim_text)}</div>
+          <div class="micro" style="margin-top:3px;color:var(--text-sub);">사유: ${esc(ex.result.discrepancy_note)}</div>
+        </div>
+      `).join("") : `<div class="micro">제외된 미확인/전망 항목이 없습니다.</div>`;
+
+      $("fcEvaluatedList").innerHTML = evaluated.map((e, i) => `
+        <div style="padding:10px;border-radius:6px;background:var(--surface-rec);border:1px solid var(--border);">
+          <div class="row-between">
+            <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+              <span class="micro">#${i + 1}</span>
+              <span class="pill ${e.result.status === "VERIFIED" ? "pill-up" : "pill-down"}">${esc(e.result.status)}</span>
+              <span class="pill">${esc(e.result.evidence_tier)}</span>
+              <span class="micro">${esc(e.result.claim_type)}</span>
+            </div>
+            <span class="micro">${esc(e.claim.entity)}</span>
+          </div>
+          <div style="font-weight:600;margin-top:5px;">${esc(e.result.claim_text)}</div>
+          ${(e.guardrails || []).length ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">${e.guardrails.map(g => `<span class="pill">🛡 ${esc(g)}</span>`).join("")}</div>` : ""}
+        </div>
+      `).join("");
+
+      $("fcJsonPreview").textContent = JSON.stringify(res.report, null, 2);
+    }
+
+    $("fcModeDemoBtn").addEventListener("click", () => { fcMode = "DEMO_SAMPLE"; renderFcModeBar(); runFactCheck(); });
+    $("fcModeLiveBtn").addEventListener("click", () => { fcMode = "LIVE_ONLY"; renderFcModeBar(); runFactCheck(); });
+    $("fcRunBtn").addEventListener("click", runFactCheck);
+    $("fcNotifyBtn").addEventListener("click", async () => {
+      if (!lastFcResult || !lastFcResult.should_dispatch_main_alert) {
+        alert("확인된 사실(VERIFIED)이 없어 데스크톱 알림을 발송하지 않습니다.");
+        return;
+      }
+      const verified = lastFcResult.evaluated.filter(e => e.result.status === "VERIFIED");
+      const body = verified.map((v, i) => `${i + 1}. ${v.result.claim_text} (${v.reference_date || ""})`).join("\n");
+      if ("Notification" in window) {
+        const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+        if (perm === "granted") {
+          new Notification(lastFcResult.main_alert_title, { body });
+          return;
+        }
+      }
+      alert(`${lastFcResult.main_alert_title}\n\n${body}`);
+    });
+    $("fcCopyJsonBtn").addEventListener("click", async () => {
+      if (!lastFcResult) return;
+      await navigator.clipboard.writeText(JSON.stringify(lastFcResult.report, null, 2));
+      $("fcCopyJsonBtn").textContent = "복사됨!";
+      setTimeout(() => { $("fcCopyJsonBtn").textContent = "복사"; }, 1200);
+    });
+    $("fcDownloadJsonBtn").addEventListener("click", () => {
+      if (!lastFcResult) return;
+      const blob = new Blob([JSON.stringify(lastFcResult.report, null, 2)], { type: "application/json" });
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = u;
+      a.download = `stocky-factcheck-${lastFcResult.checked_at.replace(/[:]/g, "-")}.json`;
+      a.click();
+      URL.revokeObjectURL(u);
+    });
+
+    // Boot
+    renderFcPresets();
+    renderFcModeBar();
+    $("fcInput").value = FC_PRESETS[0].text;
+    loadWatchlist();
+    selectStock("NVDA", "엔비디아 (NVIDIA)");
+    runFactCheck();
+  </script>
+</body>
+</html>
