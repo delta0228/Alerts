@@ -2,7 +2,9 @@ package com.example
 
 import com.example.data.remote.CuratedGuruPortfolios
 import com.example.data.remote.SmartMoneyRemoteSource
+import com.example.model.HoldingActionTag
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,12 +72,137 @@ class Phase7SmartMoneyCotTest {
             assertTrue(guru.holdings.all { it.weightPct > 0.0 && it.symbol.isNotBlank() })
         }
 
-        val buffett = CuratedGuruPortfolios.ALL.first { it.id == "buffett" }
-        val hydrated = buffett.copy(
-            holdings = buffett.holdings.mapIndexed { idx, h ->
+        val berkshire = CuratedGuruPortfolios.ALL.first { it.id == "berkshire" }
+        assertEquals("그렉 아벨", berkshire.investorName)
+        assertEquals("Berkshire Hathaway", berkshire.fundName)
+        assertFalse(CuratedGuruPortfolios.ALL.any { it.investorName.contains("워렌 버핏") })
+
+        val hydrated = berkshire.copy(
+            holdings = berkshire.holdings.mapIndexed { idx, h ->
                 h.copy(livePrice = 100.0 + idx, liveChangeRate = if (idx == 0) 4.0 else 0.0)
             }
         )
         assertTrue(hydrated.weightedDailyChangePct > 0.0)
+    }
+
+    @Test
+    fun parsesLiveSecEdgarSubmissionsIndexAnd13fInfoTableWithQoQDiffs() {
+        val sampleSubmissions = """
+            {
+              "cik": "0001067983",
+              "name": "BERKSHIRE HATHAWAY INC",
+              "filings": {
+                "recent": {
+                  "form": ["8-K", "13F-HR", "10-Q", "13F-HR"],
+                  "accessionNumber": [
+                    "0000950170-26-099999",
+                    "0000950123-26-011111",
+                    "0000950170-26-010000",
+                    "0000950123-26-008888"
+                  ],
+                  "filingDate": ["2026-12-01", "2026-11-14", "2026-11-02", "2026-08-14"],
+                  "reportDate": ["2026-12-01", "2026-09-30", "2026-09-30", "2026-06-30"]
+                }
+              }
+            }
+        """.trimIndent()
+
+        val filings = SmartMoneyRemoteSource.parseSecSubmissionsFor13f(sampleSubmissions)
+        assertEquals(2, filings.size)
+        assertEquals("0000950123-26-011111", filings[0].accessionNumber)
+        assertEquals("2026-11-14", filings[0].filingDate)
+        assertEquals("2026-09-30", filings[0].reportDate)
+        assertEquals("0000950123-26-008888", filings[1].accessionNumber)
+
+        val sampleIndex = """
+            {
+              "directory": {
+                "item": [
+                  {"name": "primary_doc.xml", "size": "4200"},
+                  {"name": "xslForm13F_X02/primary_doc.xml", "size": "4200"},
+                  {"name": "form13fInfoTable.xml", "size": "182400"}
+                ]
+              }
+            }
+        """.trimIndent()
+        assertEquals("form13fInfoTable.xml", SmartMoneyRemoteSource.parseSecFilingIndexForInfoTable(sampleIndex))
+
+        val latestXml = """
+            <informationTable xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">
+              <infoTable>
+                <nameOfIssuer>APPLE INC</nameOfIssuer>
+                <cusip>037833100</cusip>
+                <value>50000000000</value>
+                <shrsOrPrnAmt><sshPrnamt>200000000</sshPrnamt></shrsOrPrnAmt>
+              </infoTable>
+              <infoTable>
+                <nameOfIssuer>APPLE INC</nameOfIssuer>
+                <cusip>037833100</cusip>
+                <value>20000000000</value>
+                <shrsOrPrnAmt><sshPrnamt>80000000</sshPrnamt></shrsOrPrnAmt>
+              </infoTable>
+              <infoTable>
+                <nameOfIssuer>OCCIDENTAL PETE CORP</nameOfIssuer>
+                <cusip>674599105</cusip>
+                <value>15000000000</value>
+                <shrsOrPrnAmt><sshPrnamt>260000000</sshPrnamt></shrsOrPrnAmt>
+              </infoTable>
+              <infoTable>
+                <nameOfIssuer>CHUBB LIMITED</nameOfIssuer>
+                <cusip>H1467J104</cusip>
+                <value>15000000000</value>
+                <shrsOrPrnAmt><sshPrnamt>50000000</sshPrnamt></shrsOrPrnAmt>
+              </infoTable>
+              <infoTable>
+                <nameOfIssuer>NVIDIA CORP</nameOfIssuer>
+                <cusip>67066G104</cusip>
+                <value>5000000000</value>
+                <shrsOrPrnAmt><sshPrnamt>10000000</sshPrnamt></shrsOrPrnAmt>
+                <putCall>Put</putCall>
+              </infoTable>
+            </informationTable>
+        """.trimIndent()
+
+        val prevXml = """
+            <informationTable>
+              <infoTable>
+                <nameOfIssuer>APPLE INC</nameOfIssuer>
+                <cusip>037833100</cusip>
+                <value>75000000000</value>
+                <shrsOrPrnAmt><sshPrnamt>300000000</sshPrnamt></shrsOrPrnAmt>
+              </infoTable>
+              <infoTable>
+                <nameOfIssuer>OCCIDENTAL PETE CORP</nameOfIssuer>
+                <cusip>674599105</cusip>
+                <value>14000000000</value>
+                <shrsOrPrnAmt><sshPrnamt>240000000</sshPrnamt></shrsOrPrnAmt>
+              </infoTable>
+            </informationTable>
+        """.trimIndent()
+
+        val base = CuratedGuruPortfolios.ALL.first { it.id == "berkshire" }
+        val live = SmartMoneyRemoteSource.buildLivePortfolioFrom13fXml(
+            base = base,
+            latestMeta = filings[0],
+            latestXml = latestXml,
+            previousXml = prevXml
+        )
+        assertNotNull(live)
+        live!!
+        assertTrue(live.isLiveSecFiling)
+        assertEquals("$100.0B", live.aumLabel)
+        assertTrue(live.latestFilingDate.contains("2026-11-14"))
+        assertEquals(3, live.holdings.size) // Put option excluded; duplicate AAPL rows aggregated
+
+        val aapl = live.holdings[0]
+        assertEquals("AAPL", aapl.symbol)
+        assertEquals(70.0, aapl.weightPct, 0.2)
+        assertEquals(HoldingActionTag.TRIM, aapl.actionTag) // 280M vs 300M -> trimmed
+
+        val oxy = live.holdings.first { it.symbol == "OXY" }
+        assertEquals(HoldingActionTag.ADD, oxy.actionTag) // 260M vs 240M -> added
+
+        val chubb = live.holdings.first { it.symbol == "CB" }
+        assertEquals(HoldingActionTag.NEW, chubb.actionTag) // not in previous quarter -> NEW
     }
 }

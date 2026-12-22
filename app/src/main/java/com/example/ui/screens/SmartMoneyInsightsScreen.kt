@@ -760,7 +760,7 @@ private fun GuruPortfoliosSection(
                     color = dailyColor
                 )
                 Text(
-                    text = if (isRefreshingQuotes) "시세 갱신 중" else "가중 일일 수익",
+                    text = if (isRefreshingQuotes) "13F · 시세 갱신 중" else "가중 일일 수익",
                     fontSize = 8.5.sp,
                     color = tokens.textMuted
                 )
@@ -779,11 +779,44 @@ private fun GuruPortfoliosSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = selectedGuru.latestFilingDate,
-                style = GlacialMicroMono.copy(fontSize = 8.5.sp),
-                color = tokens.textMuted
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        color = if (selectedGuru.isLiveSecFiling) tokens.signalUpTint else tokens.surfaceRecessed,
+                        border = BorderStroke(
+                            tokens.borderWidth,
+                            if (selectedGuru.isLiveSecFiling) tokens.signalUp else tokens.border
+                        )
+                    ) {
+                        Text(
+                            text = if (selectedGuru.isLiveSecFiling) "LIVE SEC EDGAR" else "오프라인 캐시",
+                            style = GlacialMicroMono.copy(fontSize = 7.5.sp, fontWeight = FontWeight.ExtraBold),
+                            color = if (selectedGuru.isLiveSecFiling) tokens.signalUp else tokens.textMuted,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                    Text(
+                        text = "CIK ${selectedGuru.cik}",
+                        style = GlacialMicroMono.copy(fontSize = 7.5.sp),
+                        color = tokens.textMuted
+                    )
+                }
+                Text(
+                    text = selectedGuru.latestFilingDate,
+                    style = GlacialMicroMono.copy(fontSize = 8.5.sp),
+                    color = tokens.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
             Surface(
                 onClick = { onCopyGuruToGroup(selectedGuru) },
                 shape = RoundedCornerShape(tokens.controlRadius),

@@ -74,7 +74,9 @@ data class GuruPortfolio(
     val philosophy: String,
     val latestFilingDate: String,
     val aumLabel: String,
-    val holdings: List<GuruHolding>
+    val holdings: List<GuruHolding>,
+    val isLiveSecFiling: Boolean = false,
+    val fetchedAtMillis: Long = 0L
 ) {
     val weightedDailyChangePct: Double
         get() {
@@ -90,7 +92,7 @@ data class SmartMoneyUiState(
     val isRefreshingQuotes: Boolean = false,
     val positioning: NasdaqFuturesPositioning? = null,
     val gurus: List<GuruPortfolio> = emptyList(),
-    val selectedGuruId: String = "buffett",
+    val selectedGuruId: String = "berkshire",
     val errorMessage: String? = null
 ) {
     val selectedGuru: GuruPortfolio?

@@ -857,13 +857,13 @@ fun DrawingHubOverlay(
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp)) {
                             Text(
-                                text = "유명 투자자 13F",
+                                text = "기관 · 투자자 13F",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = tokens.accent
                             )
                             Text(
-                                text = "버핏 · 우드 · 버리 · 애크먼",
+                                text = "버크셔(아벨) · 우드 · 버리 · 애크먼",
                                 fontSize = 9.sp,
                                 color = tokens.textSecondary
                             )

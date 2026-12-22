@@ -401,6 +401,9 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
     )
     val smartMoneyState: StateFlow<SmartMoneyUiState> = _smartMoneyState.asStateFlow()
 
+    private val sec13fLastFetchedMs = mutableMapOf<String, Long>()
+    private val sec13fCacheTtlMs = 6L * 60L * 60L * 1000L // 6 hours
+
     fun refreshSmartMoneyData() {
         viewModelScope.launch {
             _smartMoneyState.value = _smartMoneyState.value.copy(isLoading = true, errorMessage = null)
@@ -411,21 +414,33 @@ class StockAlertViewModel(application: Application) : AndroidViewModel(applicati
             )
             val currentGuru = _smartMoneyState.value.selectedGuru
             if (currentGuru != null) {
-                hydrateSelectedGuruQuotes(currentGuru.id)
+                refreshSelectedGuruFromSecAndQuotes(currentGuru.id, forceSecRefresh = true)
             }
         }
     }
 
     fun selectGuru(guruId: String) {
         _smartMoneyState.value = _smartMoneyState.value.copy(selectedGuruId = guruId)
-        hydrateSelectedGuruQuotes(guruId)
+        refreshSelectedGuruFromSecAndQuotes(guruId, forceSecRefresh = false)
     }
 
-    private fun hydrateSelectedGuruQuotes(guruId: String) {
+    private fun refreshSelectedGuruFromSecAndQuotes(guruId: String, forceSecRefresh: Boolean) {
         val target = _smartMoneyState.value.gurus.find { it.id == guruId } ?: return
         viewModelScope.launch {
             _smartMoneyState.value = _smartMoneyState.value.copy(isRefreshingQuotes = true)
-            val hydrated = smartMoneyRemote.hydrateGuruPortfolioLiveQuotes(target)
+            val now = System.currentTimeMillis()
+            val lastSecMs = sec13fLastFetchedMs[guruId] ?: 0L
+            val needsSecFetch = forceSecRefresh || !target.isLiveSecFiling || (now - lastSecMs) >= sec13fCacheTtlMs
+            val secUpdated = if (needsSecFetch) {
+                val fetched = smartMoneyRemote.fetchLatestSec13fPortfolio(target)
+                if (fetched.isLiveSecFiling) {
+                    sec13fLastFetchedMs[guruId] = now
+                }
+                fetched
+            } else {
+                target
+            }
+            val hydrated = smartMoneyRemote.hydrateGuruPortfolioLiveQuotes(secUpdated)
             val updatedList = _smartMoneyState.value.gurus.map {
                 if (it.id == guruId) hydrated else it
             }
